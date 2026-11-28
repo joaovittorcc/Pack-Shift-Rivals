@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/pack_data.gd" id="1_pack_script"]
+
+[resource]
+script = ExtResource("1_pack_script")
+id = "pack_cars_turbo"
+display_name = "Pacote Garagem Pro (Classes B & A)"
+description = "1 miniatura de alta performance (Classes B e A) com chance de Épico e Lendário!"
+shop_id = "shop_garagem"
+pack_kind = 0
+price = 180
+items_count = 1
+allowed_classes = Array[String](["B", "A"])
+rarity_weights = {
+"comum": 20,
+"epico": 18,
+"incomum": 30,
+"lendario": 6,
+"raro": 26
+}
+accent_color = Color(0.95, 0.36, 0.24, 1)

@@ -1,15 +1,21 @@
 class_name ContentCatalog
 extends RefCounted
 
-## Catálogo centralizado de conteúdo do jogo (carros, cartas, pistas, pacotes e rivais).
+## Catálogo centralizado completo da V1: 12 carros, 6 cartas, 4 pistas, 5 pacotes (3 lojas) e 8 eventos/rivais.
 
 const CAR_PATHS: Array[String] = [
 	"res://data/cars/car_breeze_c1.tres",
+	"res://data/cars/car_pebble_rally.tres",
+	"res://data/cars/car_kitsune_kei.tres",
 	"res://data/cars/car_vento_gt.tres",
 	"res://data/cars/car_apex_rs.tres",
 	"res://data/cars/car_kuro_s2.tres",
 	"res://data/cars/car_sirocco_gt.tres",
 	"res://data/cars/car_solaris_v8.tres",
+	"res://data/cars/car_tempesta_strada.tres",
+	"res://data/cars/car_valkyrie_aero.tres",
+	"res://data/cars/car_aether_hyper.tres",
+	"res://data/cars/car_nova_specter.tres",
 ]
 
 const CARD_PATHS: Array[String] = [
@@ -18,23 +24,33 @@ const CARD_PATHS: Array[String] = [
 	"res://data/cards/card_freeze.tres",
 	"res://data/cards/card_shield.tres",
 	"res://data/cards/card_recovery.tres",
+	"res://data/cards/card_final_surge.tres",
 ]
 
 const TRACK_PATHS: Array[String] = [
 	"res://data/tracks/track_oval_greybox.tres",
 	"res://data/tracks/track_port_highway.tres",
 	"res://data/tracks/track_plaza_technical.tres",
+	"res://data/tracks/track_championship_arena.tres",
 ]
 
 const PACK_PATHS: Array[String] = [
 	"res://data/packs/pack_cars_basic.tres",
 	"res://data/packs/pack_cards_basic.tres",
+	"res://data/packs/pack_cars_turbo.tres",
+	"res://data/packs/pack_cards_pro.tres",
+	"res://data/packs/pack_collector_special.tres",
 ]
 
 const RIVAL_PATHS: Array[String] = [
 	"res://data/challenges/rival_corner_01.tres",
 	"res://data/challenges/rival_port_02.tres",
 	"res://data/challenges/rival_tech_03.tres",
+	"res://data/challenges/rival_bar_class_c.tres",
+	"res://data/challenges/rival_bar_class_b.tres",
+	"res://data/challenges/rival_bar_class_a.tres",
+	"res://data/challenges/championship_plaza_b.tres",
+	"res://data/challenges/championship_plaza_a.tres",
 ]
 
 const CLASS_ORDER: Dictionary = {
@@ -48,7 +64,8 @@ const RARITY_COLORS: Dictionary = {
 	"comum": Color(0.75, 0.78, 0.84, 1.0),
 	"incomum": Color(0.32, 0.86, 0.48, 1.0),
 	"raro": Color(0.35, 0.68, 1.0, 1.0),
-	"epico": Color(0.98, 0.78, 0.22, 1.0),
+	"epico": Color(0.98, 0.74, 0.22, 1.0),
+	"lendario": Color(1.0, 0.52, 0.96, 1.0),
 }
 
 var cars_by_id: Dictionary = {}
@@ -124,10 +141,47 @@ func get_rival(rival_id: String) -> RivalData:
 	return rivals_by_id.get(rival_id, null) as RivalData
 
 
-func get_cars_by_rarity(rarity: String) -> Array[CarData]:
+func get_packs_for_shop(shop_id: String) -> Array[PackData]:
+	var result: Array[PackData] = []
+	for pack: PackData in packs_list:
+		if pack.shop_id == shop_id:
+			result.append(pack)
+	return result
+
+
+func get_bar_rivals() -> Array[RivalData]:
+	var result: Array[RivalData] = []
+	for rival: RivalData in rivals_list:
+		if rival.location_tag == "Bar Rota 88":
+			result.append(rival)
+	return result
+
+
+func get_championships() -> Array[RivalData]:
+	var result: Array[RivalData] = []
+	for rival: RivalData in rivals_list:
+		if rival.is_championship:
+			result.append(rival)
+	return result
+
+
+func get_cars_by_rarity_and_classes(rarity: String, allowed_classes: Array[String]) -> Array[CarData]:
 	var result: Array[CarData] = []
 	for car: CarData in cars_list:
-		if car.rarity == rarity:
+		if car.rarity != rarity:
+			continue
+		if not allowed_classes.is_empty() and not allowed_classes.has(car.car_class):
+			continue
+		result.append(car)
+	return result
+
+
+func get_cars_by_classes(allowed_classes: Array[String]) -> Array[CarData]:
+	if allowed_classes.is_empty():
+		return cars_list.duplicate()
+	var result: Array[CarData] = []
+	for car: CarData in cars_list:
+		if allowed_classes.has(car.car_class):
 			result.append(car)
 	return result
 

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_bar_class_b"
+display_name = "Renan Noturno"
+title_tagline = "\"Eu disparo tudo logo na largada. Se piscar, já era!\""
+location_tag = "Bar Rota 88"
+max_class = "B"
+track_id = "track_port_highway"
+is_championship = false
+personality = 1
+car_id = "car_kuro_s2"
+card_ids = Array[String](["card_turbo", "card_missile", "card_final_surge"])
+card_stocks = Array[int]([2, 1, 1])
+win_reward = 165
+participation_reward = 45
+accent_color = Color(1, 0.78, 0.2, 1)

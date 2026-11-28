@@ -42,22 +42,25 @@ Baseado na Seção 36 de `docs/PLANO_MESTRE.md`. Novas ideias entram como `[PROP
 - [x] P1-13 Fluxo completo e orientação natural no HUD da cidade
 - [x] P1-14 Playtest do vertical slice completo aprovado pelo criador (2026-11-28)
 
-## P2 — Marco M3 (Expansão Pós-Slice: Pistas, Cartas, Rivais e Cidade — EM ANDAMENTO)
+## P2 — Marco M3, M4 e M5 (V1 Single-Player PC — CONCLUÍDOS)
 
 | ID | Entrega | Status | Objetivo |
 |---|---|---|---|
-| **P2-01** | 2 pistas novas contrastantes (Alta Velocidade + Circuito Técnico de Curvas) | **Concluído** | Carros diferentes da mesma classe brilham em pistas diferentes |
-| **P2-02** | Cartas defensivas (`Escudo` e `Recuperação`) + contrajogadas | **Concluído** | Pelo menos 2 estratégias viáveis na mesma classe |
-| **P2-02b** | Exploração da cidade em **3D Primeira Pessoa** + Praça + 3 rivais (1 por pista) | **Concluído** | Decisão confirmada: cidade/loja em 1ª pessoa, corridas em visão isométrica dinâmica |
-| **P2-03** | Mais rivais (Classes C e A) + personalidades de bot (agressivo/defensivo/oportunista) | Próximo | Progressão real de classes e estilos distintos |
-| **P2-04** | Loja 2 com catálogo distinto (Pacote Premium / Classe A) | Pendente | Cada ponto do mapa tem função real (sem menu duplicado) |
-| **P2-05** | Mais carrinhos (10–12 modelos com silhuetas distintas) + filtros no Álbum | Pendente | Coleção variada com leitura clara de raridade e classe |
-| **P2-06** | Teste do pipeline Blender → `.glb` → Godot (2–3 carros piloto) | Pendente | Validar escala, materiais e visual antes de produzir coleção grande |
+| **P2-01** | 2 pistas novas contrastantes (Avenida do Porto + Circuito Técnico da Praça) | **Concluído** | Carros diferentes da mesma classe brilham em pistas diferentes |
+| **P2-02** | Cartas defensivas e reviravolta (`Escudo`, `Recuperação`, `Impulso Final`) | **Concluído** | 6 cartas com contrajogadas reais e limites auditáveis |
+| **P2-02b** | Exploração da cidade em **3D Primeira Pessoa** + Praça + 3 rivais de rua | **Concluído** | Cidade/lojas em 1ª pessoa, corridas em visão isométrica dinâmica |
+| **P2-03** | Bar Rota 88 (Classes C, B e A) + 4 personalidades de bot | **Concluído** | Progressão de classes com IA agressiva, defensiva, oportunista e equilibrada |
+| **P2-04** | 3 Lojas com catálogos distintos (`MiniBox`, `Garagem Turbo`, `Boutique Colecionador`) | **Concluído** | Cada loja vende pacotes próprios (incluindo Cofre Raro+ Garantido) |
+| **P2-05** | 12 carrinhos originais (5 silhuetas 3D distintas, 5 raridades) + Álbum com filtros + Preview 3D | **Concluído** | Coleção variada exibida na estante 3D, Scanner 3D e Reveal 3D |
+| **P2-06 (M4)** | Campeonatos com 8 carrinhos na Arena (Classes B e A) + seleção de alvo `[T]` + Troféus | **Concluído** | 8 carros simultâneos validados em 60/144 FPS com 28+ eventos |
+| **P2-07 (M5)** | Áudio procedural 100% original (`AudioManager`), Tela de Opções, Contagem 3-2-1 e Pausa segura | **Concluído** | Experiência completa de PC offline com configurações persistentes |
 
-## P2 (Futuro após M3) — M4 e M5
+## M6 — Publicação PC (Etapas Humanas / Arte Final)
 
-- [ ] Campeonato com 8 carrinhos na mesma pista (M4)
-- [ ] Polimento visual, áudio, otimização e beta (M5)
+- [ ] Instalar Export Templates da Godot 4.7.2 e gerar build Windows fora do editor (`docs/RELEASE_CHECKLIST.md`)
+- [ ] Playtest externo com jogadores reais e ajuste fino de economia/balanceamento
+- [ ] (Opcional/Arte) Substituir silhuetas 3D procedurais por modelos `.glb` feitos no Blender (`docs/ART_BIBLE.md`)
+- [ ] Preparar página da loja (itch.io / Steamworks), screenshots e trailer com OBS Studio
 
 ## P3 — Congelado até após lançamento single-player PC
 

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_kitsune_kei"
+display_name = "Kitsune Kei Edição Especial"
+lore_tagline = "Miniatura rara de colecionador: ágil nas curvas da Classe C, mas sem exagerar na reta."
+car_class = "C"
+rarity = "raro"
+body_style = 0
+max_speed = 63.0
+acceleration = 71.0
+handling = 84.0
+body_color = Color(0.96, 0.94, 0.98, 1)
+trim_color = Color(0.92, 0.22, 0.34, 1)

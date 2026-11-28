@@ -1,7 +1,8 @@
 class_name CityUIController
 extends CanvasLayer
 
-## Controla toda a interface da cidade (HUD, Loja/Pacotes, Scanner, Álbum, Ficha do Rival e Pausa).
+## Interface completa da cidade (V1): HUD, 3 Lojas com Preview 3D, Scanner 3D,
+## Álbum com Filtros, Bar Rota 88, Campeonatos de 8 Carros, Loadout e Opções.
 
 var city_hub: CityHubController
 
@@ -21,14 +22,18 @@ var _modal_title: Label
 var _modal_content: VBoxContainer
 var _modal_open: bool = false
 
-# Estado temporário da animação de abertura/scan
+# Animação de abertura/scan e turntables 3D ativos
 var _anim_active: bool = false
 var _anim_elapsed: float = 0.0
 var _anim_duration: float = 1.0
 var _anim_bar: ProgressBar
 var _anim_on_complete: Callable
+var _active_turntables: Array[Node3D] = []
 
-# Estado da tela de seleção de loadout do rival
+# Estado de loja/álbum/rival
+var _current_shop_id: String = "shop_minibox"
+var _current_shop_title: String = "LOJA"
+var _album_filter: String = "TODOS"
 var _active_rival: RivalData
 var _selected_car_id: String = ""
 var _selected_card_ids: Array[String] = []
@@ -47,6 +52,10 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast_panel != null:
 			_toast_panel.visible = false
+
+	for tt: Node3D in _active_turntables:
+		if is_instance_valid(tt):
+			tt.rotate_y(delta * 1.1)
 
 	if _anim_active:
 		_anim_elapsed += delta
@@ -81,7 +90,7 @@ func show_toast(text: String, color: Color = Color(0.85, 0.95, 1.0, 1.0)) -> voi
 	_lbl_toast.text = text
 	_lbl_toast.modulate = color
 	_toast_panel.visible = true
-	_toast_timer = 3.5
+	_toast_timer = 3.6
 
 
 func refresh_hud() -> void:
@@ -93,26 +102,27 @@ func refresh_hud() -> void:
 	var scanned_count: int = prof.get_scanned_car_ids().size()
 
 	_lbl_coins.text = "MOEDAS: %d" % prof.coins
-	_lbl_collection.text = "COLEÇÃO: %d/%d miniaturas (%d escaneadas)  |  Vitórias: %d" % [
+	_lbl_collection.text = "COLEÇÃO: %d/%d (%d escaneadas)  |  Vitórias: %d  |  Troféus: 🏆 %d" % [
 		owned_unique,
 		total_cars,
 		scanned_count,
 		prof.races_won,
+		prof.trophies.size(),
 	]
 
-	# Orientação natural do loop M2
 	if scanned_count == 0:
-		_lbl_objective.text = "Objetivo: Vá até SUA CASA [E] para escanear sua miniatura (ou visite a LOJA para abrir pacotes)."
+		_lbl_objective.text = "Objetivo: Entre em SUA CASA [E] para escanear sua miniatura (ou visite as 3 Lojas na rua)."
 	elif prof.races_played == 0:
-		_lbl_objective.text = "Objetivo: Vá até LUCAS NA ESQUINA [E] para disputar sua primeira corrida 1v1!"
+		_lbl_objective.text = "Objetivo: Desafie LUCAS [E], MARINA, KAIO, o BAR ROTA 88 ou o CAMPEONATO na Praça!"
 	elif prof.get_unscanned_car_ids().size() > 0:
-		_lbl_objective.text = "Dica: Você tem %d miniatura(s) nova(s) aguardando o SCANNER em casa!" % prof.get_unscanned_car_ids().size()
+		_lbl_objective.text = "Dica: %d miniatura(s) nova(s) aguardando o SCANNER em casa! | WASD + Shift + Mouse + E" % prof.get_unscanned_car_ids().size()
 	else:
 		_lbl_objective.text = "1ª Pessoa 3D: WASD Andar · Shift Correr · Mouse Olhar · E Interagir · Tab Álbum · Esc Pausa"
 
 
 func close_all_modals() -> void:
 	_anim_active = false
+	_active_turntables.clear()
 	_modal_open = false
 	_modal_backdrop.visible = false
 	_modal_panel.visible = false
@@ -122,16 +132,20 @@ func close_all_modals() -> void:
 		city_hub.recapture_mouse()
 
 
-# --- 1. LOJA E ABERTURA DE PACOTES ---
+# --- 1. AS 3 LOJAS E ABERTURA DE PACOTES (COM PREVIEW 3D) ---
 
-func open_shop() -> void:
-	_open_modal("LOJA MINIBOX — PACOTES")
+func open_shop(shop_id: String = "shop_minibox", shop_title: String = "LOJA MINIBOX") -> void:
+	_current_shop_id = shop_id
+	_current_shop_title = shop_title
+	_open_modal(shop_title)
+
 	var intro := Label.new()
-	intro.text = "Saldo atual: %d moedas. Escolha um pacote para comprar e abrir:" % GameState.profile.coins
+	intro.text = "Saldo atual: %d moedas. Probabilidades transparentes por pacote:" % GameState.profile.coins
 	intro.modulate = Color(1.0, 0.88, 0.45, 1.0)
 	_modal_content.add_child(intro)
 
-	for pack: PackData in GameState.catalog.packs_list:
+	var shop_packs: Array[PackData] = GameState.catalog.get_packs_for_shop(shop_id)
+	for pack: PackData in shop_packs:
 		var box := PanelContainer.new()
 		_modal_content.add_child(box)
 
@@ -169,13 +183,21 @@ func open_shop() -> void:
 func _on_buy_pack(pack_id: String) -> void:
 	var result: Dictionary = GameState.buy_and_open_pack(pack_id)
 	if not result.get("ok", false):
+		if AudioManager != null:
+			AudioManager.play_sfx("blocked")
 		show_toast(result.get("reason", "Compra recusada."), Color(1.0, 0.45, 0.4, 1.0))
-		open_shop()
+		open_shop(_current_shop_id, _current_shop_title)
 		return
 
+	if AudioManager != null:
+		AudioManager.play_sfx("buy")
 	refresh_hud()
 	if city_hub != null:
 		city_hub.refresh_home_shelf()
+
+	if GameState.settings != null and GameState.settings.auto_skip_animations:
+		_show_pack_reveal(result)
+		return
 
 	var pack: PackData = result["pack"] as PackData
 	_open_modal("ABRINDO: %s" % pack.display_name.to_upper())
@@ -202,7 +224,7 @@ func _on_buy_pack(pack_id: String) -> void:
 	_modal_content.add_child(skip_btn)
 
 	_anim_elapsed = 0.0
-	_anim_duration = 0.9
+	_anim_duration = 0.85
 	_anim_on_complete = func() -> void: _show_pack_reveal(result)
 	_anim_active = true
 
@@ -211,9 +233,16 @@ func _show_pack_reveal(result: Dictionary) -> void:
 	var pack: PackData = result["pack"] as PackData
 	_open_modal("REVELAÇÃO DO PACOTE")
 
+	var best_rarity_sfx: String = "reveal_common"
 	var items: Array = result.get("items", [])
 	for raw_item: Variant in items:
 		var item: Dictionary = raw_item as Dictionary
+		var rarity: String = str(item.get("rarity", "comum")).to_lower()
+		if rarity == "lendario":
+			best_rarity_sfx = "reveal_legendary"
+		elif rarity in ["raro", "epico"] and best_rarity_sfx != "reveal_legendary":
+			best_rarity_sfx = "reveal_rare"
+
 		var card_panel := PanelContainer.new()
 		_modal_content.add_child(card_panel)
 
@@ -221,21 +250,42 @@ func _show_pack_reveal(result: Dictionary) -> void:
 		row.add_theme_constant_override("separation", 14)
 		card_panel.add_child(row)
 
-		var swatch := ColorRect.new()
-		swatch.custom_minimum_size = Vector2(36.0, 48.0)
-		swatch.color = item.get("color", Color.WHITE)
-		row.add_child(swatch)
+		if item.get("kind", "") == "car" and item.get("resource", null) is CarData and DisplayServer.get_name() != "headless":
+			var car_res: CarData = item["resource"] as CarData
+			var vp_box: SubViewportContainer = CarMeshFactory.create_preview_viewport(car_res, Vector2i(180, 120))
+			row.add_child(vp_box)
+			if vp_box.has_meta("turntable"):
+				_active_turntables.append(vp_box.get_meta("turntable") as Node3D)
+		else:
+			var swatch := ColorRect.new()
+			swatch.custom_minimum_size = Vector2(36.0, 52.0)
+			swatch.color = item.get("color", Color.WHITE)
+			row.add_child(swatch)
 
 		var txt := Label.new()
 		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var rarity_str: String = str(item.get("rarity", "comum")).to_upper()
+		txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var rarity_str: String = rarity.to_upper()
 		if item.get("kind", "") == "car":
-			var tag: String = "NOVO NA COLEÇÃO! (Vá ao Scanner em casa)" if item.get("is_new", false) else "DUPLICATA (×%d) · +%d moedas bônus" % [int(item.get("owned_count", 1)), int(item.get("duplicate_bonus", 0))]
-			txt.text = "%s  ·  CLASSE %s  ·  [%s]\n%s" % [item["name"], item["car_class"], rarity_str, tag]
+			var car_res: CarData = item["resource"] as CarData
+			var tag: String = "NOVO NA COLEÇÃO! Passe no Scanner em casa." if item.get("is_new", false) else "DUPLICATA (×%d) · +%d moedas bônus" % [int(item.get("owned_count", 1)), int(item.get("duplicate_bonus", 0))]
+			txt.text = "%s  ·  CLASSE %s  ·  [%s]\n%s\nVel %.0f · Acel %.0f · Curvas %.0f\n%s" % [
+				item["name"], item["car_class"], rarity_str,
+				car_res.lore_tagline if car_res != null else "",
+				car_res.max_speed if car_res != null else 0.0,
+				car_res.acceleration if car_res != null else 0.0,
+				car_res.handling if car_res != null else 0.0,
+				tag,
+			]
 		else:
-			txt.text = "CARTA: %s  ·  [%s]  ·  Estoque atual: ×%d\n%s" % [item["name"], rarity_str, int(item.get("new_stock", 1)), item.get("description", "")]
-		txt.modulate = ContentCatalog.get_rarity_color(str(item.get("rarity", "comum")))
+			txt.text = "CARTA: %s  ·  [%s]  ·  Estoque atual: ×%d\n%s" % [
+				item["name"], rarity_str, int(item.get("new_stock", 1)), item.get("description", ""),
+			]
+		txt.modulate = ContentCatalog.get_rarity_color(rarity)
 		row.add_child(txt)
+
+	if AudioManager != null:
+		AudioManager.play_sfx(best_rarity_sfx)
 
 	var coins_lbl := Label.new()
 	coins_lbl.text = "Saldo restante: %d moedas (salvo automaticamente)" % GameState.profile.coins
@@ -255,7 +305,7 @@ func _show_pack_reveal(result: Dictionary) -> void:
 
 	var btn_shop := Button.new()
 	btn_shop.text = "Voltar à Loja"
-	btn_shop.pressed.connect(open_shop)
+	btn_shop.pressed.connect(func() -> void: open_shop(_current_shop_id, _current_shop_title))
 	actions.add_child(btn_shop)
 
 	var btn_close := Button.new()
@@ -264,21 +314,21 @@ func _show_pack_reveal(result: Dictionary) -> void:
 	actions.add_child(btn_close)
 
 
-# --- 2. COMPUTADOR E SCANNER EM CASA ---
+# --- 2. COMPUTADOR E SCANNER 3D EM CASA ---
 
 func open_scanner() -> void:
 	_open_modal("COMPUTADOR DE CASA — SCANNER DE MINIATURAS")
 	var prof: PlayerProfile = GameState.profile
 
 	var desc := Label.new()
-	desc.text = "Coloque suas miniaturas físicas no scanner para desbloqueá-las permanentemente nas corridas digitais."
+	desc.text = "Escaneie suas miniaturas físicas para desbloqueá-las permanentemente nas corridas e campeonatos."
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_modal_content.add_child(desc)
 
 	var unscanned: Array[String] = prof.get_unscanned_car_ids()
 	if unscanned.is_empty():
 		var ok_lbl := Label.new()
-		ok_lbl.text = "Todas as suas miniaturas já foram escaneadas! Visite a Loja MiniBox para conseguir novos modelos."
+		ok_lbl.text = "Todas as suas miniaturas já foram escaneadas! Visite as 3 lojas da cidade para ampliar a coleção."
 		ok_lbl.modulate = Color(0.45, 0.92, 0.6, 1.0)
 		ok_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_modal_content.add_child(ok_lbl)
@@ -304,6 +354,7 @@ func open_scanner() -> void:
 			var lbl := Label.new()
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			lbl.text = "%s  ·  Classe %s  ·  %s" % [car.display_name, car.car_class, car.rarity.capitalize()]
+			lbl.modulate = ContentCatalog.get_rarity_color(car.rarity)
 			row.add_child(lbl)
 
 			var btn := Button.new()
@@ -351,10 +402,22 @@ func _start_scan_animation(car_id: String) -> void:
 	var car: CarData = GameState.catalog.get_car(car_id)
 	if car == null:
 		return
+	if GameState.settings != null and GameState.settings.auto_skip_animations:
+		_finish_scan(car_id)
+		return
+
 	_open_modal("ESCANEANDO: %s" % car.display_name.to_upper())
 
+	if DisplayServer.get_name() != "headless":
+		var center := CenterContainer.new()
+		_modal_content.add_child(center)
+		var vp_box: SubViewportContainer = CarMeshFactory.create_preview_viewport(car, Vector2i(280, 180))
+		center.add_child(vp_box)
+		if vp_box.has_meta("turntable"):
+			_active_turntables.append(vp_box.get_meta("turntable") as Node3D)
+
 	var info := Label.new()
-	info.text = "Digitalizando chassi, peso e telemetria para o simulador..."
+	info.text = "Varredura 3D em andamento — convertendo miniatura para o simulador..."
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.modulate = Color(0.35, 0.92, 1.0, 1.0)
 	_modal_content.add_child(info)
@@ -363,7 +426,7 @@ func _start_scan_animation(car_id: String) -> void:
 	_anim_bar.min_value = 0.0
 	_anim_bar.max_value = 100.0
 	_anim_bar.value = 0.0
-	_anim_bar.custom_minimum_size = Vector2(460.0, 28.0)
+	_anim_bar.custom_minimum_size = Vector2(460.0, 26.0)
 	_modal_content.add_child(_anim_bar)
 
 	var skip := Button.new()
@@ -375,7 +438,7 @@ func _start_scan_animation(car_id: String) -> void:
 	_modal_content.add_child(skip)
 
 	_anim_elapsed = 0.0
-	_anim_duration = 1.0
+	_anim_duration = 1.05
 	_anim_on_complete = func() -> void: _finish_scan(car_id)
 	_anim_active = true
 
@@ -384,6 +447,8 @@ func _finish_scan(car_id: String) -> void:
 	var res: Dictionary = GameState.scan_car(car_id)
 	var car: CarData = GameState.catalog.get_car(car_id)
 	if res.get("ok", false) and car != null:
+		if AudioManager != null:
+			AudioManager.play_sfx("scan_complete")
 		show_toast("✓ %s digitalizado e pronto para correr!" % car.display_name, Color(0.4, 0.95, 0.72, 1.0))
 	if city_hub != null:
 		city_hub.refresh_home_shelf()
@@ -391,66 +456,169 @@ func _finish_scan(car_id: String) -> void:
 	open_scanner()
 
 
-# --- 3. ÁLBUM E INVENTÁRIO ---
+# --- 3. ÁLBUM COM FILTROS ---
 
 func open_album() -> void:
-	_open_modal("ÁLBUM DE MINIATURAS & ESTOQUE DE CARTAS")
+	_open_modal("ÁLBUM DE COLEÇÃO (%d/%d MINIATURAS)" % [GameState.profile.owned_cars.size(), GameState.catalog.cars_list.size()])
 	var prof: PlayerProfile = GameState.profile
 
-	var car_hdr := Label.new()
-	car_hdr.text = "MINIATURAS (%d/%d descobertas):" % [prof.owned_cars.size(), GameState.catalog.cars_list.size()]
-	car_hdr.modulate = Color(0.45, 0.85, 1.0, 1.0)
-	_modal_content.add_child(car_hdr)
+	# Filtros por status / classe / raridade
+	var filter_row := HFlowContainer.new()
+	filter_row.add_theme_constant_override("h_separation", 8)
+	filter_row.add_theme_constant_override("v_separation", 6)
+	_modal_content.add_child(filter_row)
+
+	for flt: String in ["TODOS", "DESCOBERTOS", "CLASSE C", "CLASSE B", "CLASSE A", "RARO+"]:
+		var fbtn := Button.new()
+		fbtn.text = ("▶ " if _album_filter == flt else "") + flt
+		fbtn.modulate = Color(0.4, 0.92, 1.0, 1.0) if _album_filter == flt else Color(0.82, 0.85, 0.9, 1.0)
+		var captured_f: String = flt
+		fbtn.pressed.connect(func() -> void:
+			_album_filter = captured_f
+			open_album()
+		)
+		filter_row.add_child(fbtn)
 
 	for car: CarData in GameState.catalog.cars_list:
 		var owned: int = prof.get_car_count(car.id)
+		if _album_filter == "DESCOBERTOS" and owned <= 0:
+			continue
+		if _album_filter == "CLASSE C" and car.car_class != "C":
+			continue
+		if _album_filter == "CLASSE B" and car.car_class != "B":
+			continue
+		if _album_filter == "CLASSE A" and car.car_class != "A":
+			continue
+		if _album_filter == "RARO+" and not (car.rarity in ["raro", "epico", "lendario"]):
+			continue
+
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		_modal_content.add_child(row)
 
 		var sw := ColorRect.new()
-		sw.custom_minimum_size = Vector2(20.0, 24.0)
+		sw.custom_minimum_size = Vector2(22.0, 32.0)
 		sw.color = car.body_color if owned > 0 else Color(0.22, 0.24, 0.28, 1.0)
 		row.add_child(sw)
 
 		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if owned > 0:
 			var scan_txt: String = "ESCANEADO" if prof.is_scanned(car.id) else "NÃO ESCANEADO"
-			lbl.text = "%s (×%d) · Classe %s · %s · [%s] · V%.0f / A%.0f / C%.0f" % [
+			lbl.text = "%s (×%d) · Cl.%s · %s · [%s] · V%.0f / A%.0f / C%.0f\n%s" % [
 				car.display_name, owned, car.car_class, car.rarity.capitalize(),
-				scan_txt, car.max_speed, car.acceleration, car.handling,
+				scan_txt, car.max_speed, car.acceleration, car.handling, car.lore_tagline,
 			]
 			lbl.modulate = ContentCatalog.get_rarity_color(car.rarity)
 		else:
-			lbl.text = "???  ·  Classe %s  ·  %s  (ainda não descoberto)" % [car.car_class, car.rarity.capitalize()]
+			lbl.text = "???  ·  Classe %s  ·  %s  (encontre nos pacotes das lojas)" % [car.car_class, car.rarity.capitalize()]
 			lbl.modulate = Color(0.55, 0.58, 0.64, 1.0)
 		row.add_child(lbl)
 
 	var card_hdr := Label.new()
-	card_hdr.text = "\nCARTAS CONSUMÍVEIS EM ESTOQUE:"
+	card_hdr.text = "\nESTOQUE DE CARTAS CONSUMÍVEIS:"
 	card_hdr.modulate = Color(1.0, 0.78, 0.35, 1.0)
 	_modal_content.add_child(card_hdr)
 
 	for card: CardData in GameState.catalog.cards_list:
 		var qty: int = prof.get_card_count(card.id)
 		var lbl := Label.new()
-		lbl.text = "• %s ×%d  (Classe %s · máx. %dx/corrida) — %s" % [
-			card.display_name, qty, card.card_class, card.max_uses_per_race, card.description,
-		]
+		lbl.text = "• %s ×%d  (Cl.%s · máx. %dx) — %s" % [card.display_name, qty, card.card_class, card.max_uses_per_race, card.description]
 		lbl.modulate = card.accent_color if qty > 0 else Color(0.55, 0.58, 0.64, 1.0)
 		_modal_content.add_child(lbl)
 
 	_add_modal_footer_close("Fechar Álbum (Esc)")
 
 
-# --- 4. FICHA DO RIVAL + SELEÇÃO DE LOADOUT ---
+# --- 4. BAR ROTA 88 (DESAFIANTES CLASSES C, B & A) ---
+
+func open_bar_rivals() -> void:
+	_open_modal("BAR ROTA 88 — MESA DOS DESAFIANTES")
+	var intro := Label.new()
+	intro.text = "Rivais de diferentes classes e estilos de jogo se reúnem aqui. Escolha quem desafiar:"
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_modal_content.add_child(intro)
+
+	for rival: RivalData in GameState.catalog.get_bar_rivals():
+		var panel := PanelContainer.new()
+		_modal_content.add_child(panel)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		panel.add_child(row)
+
+		var car: CarData = GameState.catalog.get_car(rival.car_id)
+		var track: TrackData = GameState.catalog.get_track(rival.track_id)
+		var info := Label.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.text = "%s  ·  Teto Classe %s  ·  Estilo: %s\nCarro: %s  |  Pista: %s  |  Vitória: +%d moedas" % [
+			rival.display_name,
+			rival.max_class,
+			rival.get_personality_label(),
+			car.display_name if car != null else rival.car_id,
+			track.display_name if track != null else rival.track_id,
+			rival.win_reward,
+		]
+		info.modulate = rival.accent_color
+		row.add_child(info)
+
+		var btn := Button.new()
+		btn.text = "Inspecionar"
+		btn.custom_minimum_size = Vector2(125.0, 44.0)
+		var captured_id: String = rival.id
+		btn.pressed.connect(func() -> void: open_rival_challenge(captured_id))
+		row.add_child(btn)
+
+	_add_modal_footer_close("Sair do Bar (Esc)")
+
+
+# --- 5. PRAÇA DE CAMPEONATOS (8 CARRINHOS) ---
+
+func open_championships() -> void:
+	_open_modal("PRAÇA CENTRAL — CAMPEONATOS (8 CARRINHOS)")
+	var intro := Label.new()
+	intro.text = "Enfrente 7 rivais simultâneos na Arena do Campeonato! Pódio (1º, 2º e 3º) paga bônus e o 1º lugar conquista um Troféu permanente para sua casa."
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_modal_content.add_child(intro)
+
+	for event: RivalData in GameState.catalog.get_championships():
+		var panel := PanelContainer.new()
+		_modal_content.add_child(panel)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		panel.add_child(row)
+
+		var has_trophy: bool = GameState.profile.trophies.has(event.id)
+		var info := Label.new()
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.text = "%s%s\nTeto: até Classe %s  |  8 Carros · 3 Voltas  |  1º Lugar: +%d moedas" % [
+			"🏆 " if has_trophy else "",
+			event.display_name,
+			event.max_class,
+			event.win_reward,
+		]
+		info.modulate = event.accent_color
+		row.add_child(info)
+
+		var btn := Button.new()
+		btn.text = "Inscrever-se"
+		btn.custom_minimum_size = Vector2(130.0, 46.0)
+		var captured_id: String = event.id
+		btn.pressed.connect(func() -> void: open_rival_challenge(captured_id))
+		row.add_child(btn)
+
+	_add_modal_footer_close("Fechar (Esc)")
+
+
+# --- 6. FICHA DO RIVAL / CAMPEONATO + SELEÇÃO DE LOADOUT ---
 
 func open_rival_challenge(rival_id: String) -> void:
 	_active_rival = GameState.catalog.get_rival(rival_id)
 	if _active_rival == null:
 		return
 
-	# Pré-seleciona o primeiro carro escaneado elegível e até 3 cartas em estoque
 	_selected_car_id = ""
 	for cid: String in GameState.profile.get_scanned_car_ids():
 		var car: CarData = GameState.catalog.get_car(cid)
@@ -472,12 +640,11 @@ func _render_rival_modal() -> void:
 	if _active_rival == null:
 		return
 	var rival: RivalData = _active_rival
-	var rival_car: CarData = GameState.catalog.get_car(rival.car_id)
 	var track: TrackData = GameState.catalog.get_track(rival.track_id)
 
-	_open_modal("DESAFIO 1v1 — %s" % rival.display_name.to_upper())
+	var title_prefix: String = "CAMPEONATO 8 CARROS — " if rival.is_championship else "DESAFIO 1v1 — "
+	_open_modal(title_prefix + rival.display_name.to_upper())
 
-	# Ficha de inspeção do rival (Seção 58)
 	var rival_box := PanelContainer.new()
 	_modal_content.add_child(rival_box)
 	var rival_info := VBoxContainer.new()
@@ -486,31 +653,43 @@ func _render_rival_modal() -> void:
 	var quote := Label.new()
 	quote.text = rival.title_tagline
 	quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	quote.modulate = Color(1.0, 0.82, 0.62, 1.0)
+	quote.modulate = Color(1.0, 0.85, 0.62, 1.0)
 	rival_info.add_child(quote)
 
-	var r_card_names: Array[String] = []
-	for cid: String in rival.card_ids:
-		var c: CardData = GameState.catalog.get_card(cid)
-		if c != null:
-			r_card_names.append(c.display_name)
-
 	var details := Label.new()
-	details.text = "Pista: %s  |  Teto: ATÉ CLASSE %s\nCarrinho do Rival: %s (Classe %s · V%.0f / A%.0f / C%.0f)\nCartas do Rival: %s\nPrêmio: +%d moedas (Vitória)  ·  +%d moedas (Participação)" % [
-		track.display_name if track != null else rival.track_id,
-		rival.max_class,
-		rival_car.display_name if rival_car != null else rival.car_id,
-		rival_car.car_class if rival_car != null else "?",
-		rival_car.max_speed if rival_car != null else 0.0,
-		rival_car.acceleration if rival_car != null else 0.0,
-		rival_car.handling if rival_car != null else 0.0,
-		" | ".join(r_card_names),
-		rival.win_reward,
-		rival.participation_reward,
-	]
+	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if rival.is_championship:
+		details.text = "Pista: %s (%d voltas)  |  Teto: ATÉ CLASSE %s\nParticipantes: Você + 7 Rivais na Arena\nPrêmios: 1º +%d moedas + Troféu 🏆  ·  2º +%d  ·  3º +%d  ·  Participação +%d" % [
+			track.display_name if track != null else rival.track_id,
+			track.total_laps if track != null else 3,
+			rival.max_class,
+			rival.win_reward,
+			int(round(float(rival.win_reward) * 0.62)),
+			int(round(float(rival.win_reward) * 0.42)),
+			rival.participation_reward,
+		]
+	else:
+		var rival_car: CarData = GameState.catalog.get_car(rival.car_id)
+		var r_card_names: Array[String] = []
+		for cid: String in rival.card_ids:
+			var c: CardData = GameState.catalog.get_card(cid)
+			if c != null:
+				r_card_names.append(c.display_name)
+		details.text = "Pista: %s  |  Teto: ATÉ CLASSE %s  |  Estilo: %s\nCarrinho do Rival: %s (Cl.%s · V%.0f / A%.0f / C%.0f)\nCartas do Rival: %s\nPrêmio: +%d moedas (Vitória)  ·  +%d moedas (Participação)" % [
+			track.display_name if track != null else rival.track_id,
+			rival.max_class,
+			rival.get_personality_label(),
+			rival_car.display_name if rival_car != null else rival.car_id,
+			rival_car.car_class if rival_car != null else "?",
+			rival_car.max_speed if rival_car != null else 0.0,
+			rival_car.acceleration if rival_car != null else 0.0,
+			rival_car.handling if rival_car != null else 0.0,
+			" | ".join(r_card_names),
+			rival.win_reward,
+			rival.participation_reward,
+		]
 	rival_info.add_child(details)
 
-	# Seleção do carrinho escaneado
 	var car_hdr := Label.new()
 	car_hdr.text = "1. ESCOLHA SEU CARRINHO ESCANEADO (até Classe %s):" % rival.max_class
 	car_hdr.modulate = Color(0.4, 0.86, 1.0, 1.0)
@@ -519,7 +698,7 @@ func _render_rival_modal() -> void:
 	var scanned_ids: Array[String] = GameState.profile.get_scanned_car_ids()
 	if scanned_ids.is_empty():
 		var warn := Label.new()
-		warn.text = "Nenhum carrinho escaneado ainda! Volte à SUA CASA e passe uma miniatura no Scanner primeiro."
+		warn.text = "Nenhum carrinho escaneado ainda! Volte à SUA CASA e passe uma miniatura no Scanner."
 		warn.modulate = Color(1.0, 0.45, 0.4, 1.0)
 		warn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_modal_content.add_child(warn)
@@ -533,14 +712,16 @@ func _render_rival_modal() -> void:
 			var car: CarData = GameState.catalog.get_car(cid)
 			if car == null:
 				continue
+			var allowed: bool = ContentCatalog.is_class_allowed(car.car_class, rival.max_class)
 			var btn := Button.new()
 			var selected: bool = (cid == _selected_car_id)
-			btn.text = "%s%s (Cl.%s · V%.0f/A%.0f/C%.0f)" % [
+			btn.text = "%s%s (Cl.%s · V%.0f/A%.0f/C%.0f)%s" % [
 				"▶ " if selected else "",
 				car.display_name, car.car_class,
 				car.max_speed, car.acceleration, car.handling,
+				"" if allowed else " [ACIMA DO TETO]",
 			]
-			btn.modulate = Color(0.4, 0.95, 0.72, 1.0) if selected else Color(0.86, 0.88, 0.92, 1.0)
+			btn.modulate = Color(0.4, 0.95, 0.72, 1.0) if selected else (Color(0.86, 0.88, 0.92, 1.0) if allowed else Color(0.6, 0.45, 0.45, 0.8))
 			var captured_cid: String = cid
 			btn.pressed.connect(func() -> void:
 				_selected_car_id = captured_cid
@@ -548,9 +729,8 @@ func _render_rival_modal() -> void:
 			)
 			car_row.add_child(btn)
 
-	# Seleção de até 3 cartas consumíveis
 	var card_hdr := Label.new()
-	card_hdr.text = "2. SUAS CARTAS (%d/3 equipadas — só consome se usar na pista):" % _selected_card_ids.size()
+	card_hdr.text = "2. SUAS CARTAS (%d/3 equipadas — só consome se usar na corrida):" % _selected_card_ids.size()
 	card_hdr.modulate = Color(1.0, 0.78, 0.35, 1.0)
 	_modal_content.add_child(card_hdr)
 
@@ -563,13 +743,14 @@ func _render_rival_modal() -> void:
 		var qty: int = GameState.profile.get_card_count(card.id)
 		var is_equipped: bool = _selected_card_ids.has(card.id)
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(220.0, 56.0)
+		btn.custom_minimum_size = Vector2(225.0, 56.0)
 		btn.text = "%s%s ×%d\n%s" % [
 			"[EQUIPADA] " if is_equipped else "",
 			card.display_name,
 			qty,
 			"Sem estoque" if qty <= 0 else ("Clique para remover" if is_equipped else "Clique para equipar"),
 		]
+		btn.tooltip_text = card.description
 		btn.disabled = (qty <= 0 and not is_equipped)
 		btn.modulate = card.accent_color if is_equipped else Color(0.75, 0.78, 0.84, 1.0)
 		var captured_card_id: String = card.id
@@ -620,7 +801,7 @@ func _on_confirm_race() -> void:
 		_lbl_loadout_error.text = "Erro: " + " | ".join(reasons)
 
 
-# --- 5. MENU DE PAUSA ---
+# --- 7. OPÇÕES E PAUSA ---
 
 func open_pause_menu() -> void:
 	_open_modal("PAUSA")
@@ -630,6 +811,12 @@ func open_pause_menu() -> void:
 	btn_resume.custom_minimum_size = Vector2(280.0, 44.0)
 	btn_resume.pressed.connect(close_all_modals)
 	_modal_content.add_child(btn_resume)
+
+	var btn_opts := Button.new()
+	btn_opts.text = "Opções (Áudio, Tela e Mouse)"
+	btn_opts.custom_minimum_size = Vector2(280.0, 44.0)
+	btn_opts.pressed.connect(open_settings)
+	_modal_content.add_child(btn_opts)
 
 	var btn_save := Button.new()
 	btn_save.text = "Salvar Progresso Agora"
@@ -646,6 +833,73 @@ func open_pause_menu() -> void:
 	btn_menu.custom_minimum_size = Vector2(280.0, 44.0)
 	btn_menu.pressed.connect(func() -> void: GameState.go_to_main_menu())
 	_modal_content.add_child(btn_menu)
+
+
+func open_settings() -> void:
+	_open_modal("OPÇÕES DO JOGO")
+	var s: SettingsService = GameState.settings
+
+	_add_slider_row("Volume Geral", s.master_volume, 0.0, 1.0, func(v: float) -> void:
+		s.master_volume = v
+		GameState.save_settings()
+	)
+	_add_slider_row("Volume Música", s.music_volume, 0.0, 1.0, func(v: float) -> void:
+		s.music_volume = v
+		GameState.save_settings()
+	)
+	_add_slider_row("Volume Efeitos (SFX)", s.sfx_volume, 0.0, 1.0, func(v: float) -> void:
+		s.sfx_volume = v
+		GameState.save_settings()
+		if AudioManager != null:
+			AudioManager.play_sfx("click")
+	)
+	_add_slider_row("Sensibilidade do Mouse (1ª Pessoa)", s.mouse_sensitivity, 0.3, 2.5, func(v: float) -> void:
+		s.mouse_sensitivity = v
+		GameState.save_settings()
+	)
+
+	var chk_fs := CheckButton.new()
+	chk_fs.text = "Tela Cheia (Fullscreen)"
+	chk_fs.button_pressed = s.fullscreen
+	chk_fs.toggled.connect(func(on: bool) -> void:
+		s.fullscreen = on
+		GameState.save_settings()
+	)
+	_modal_content.add_child(chk_fs)
+
+	var chk_skip := CheckButton.new()
+	chk_skip.text = "Pular animações de pacote, scan e contagem automaticamente"
+	chk_skip.button_pressed = s.auto_skip_animations
+	chk_skip.toggled.connect(func(on: bool) -> void:
+		s.auto_skip_animations = on
+		GameState.save_settings()
+	)
+	_modal_content.add_child(chk_skip)
+
+	var btn_back := Button.new()
+	btn_back.text = "Voltar"
+	btn_back.pressed.connect(open_pause_menu)
+	_modal_content.add_child(btn_back)
+
+
+func _add_slider_row(label_text: String, initial: float, min_v: float, max_v: float, on_change: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_modal_content.add_child(row)
+
+	var lbl := Label.new()
+	lbl.text = label_text
+	lbl.custom_minimum_size = Vector2(280.0, 24.0)
+	row.add_child(lbl)
+
+	var slider := HSlider.new()
+	slider.min_value = min_v
+	slider.max_value = max_v
+	slider.step = 0.05
+	slider.value = initial
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.value_changed.connect(on_change)
+	row.add_child(slider)
 
 
 # --- Construção da HUD e Modal ---
@@ -683,7 +937,6 @@ func _build_hud() -> void:
 	btn_menu.pressed.connect(open_pause_menu)
 	top_row.add_child(btn_menu)
 
-	# Faixa de objetivo/orientação
 	var obj_panel := PanelContainer.new()
 	obj_panel.anchor_left = 0.0
 	obj_panel.anchor_right = 1.0
@@ -697,12 +950,11 @@ func _build_hud() -> void:
 	_lbl_objective.modulate = Color(0.84, 0.92, 1.0, 1.0)
 	obj_panel.add_child(_lbl_objective)
 
-	# Toast de notificação
 	_toast_panel = PanelContainer.new()
 	_toast_panel.anchor_left = 0.5
 	_toast_panel.anchor_right = 0.5
-	_toast_panel.offset_left = -280.0
-	_toast_panel.offset_right = 280.0
+	_toast_panel.offset_left = -300.0
+	_toast_panel.offset_right = 300.0
 	_toast_panel.offset_top = 108.0
 	_toast_panel.offset_bottom = 148.0
 	_toast_panel.visible = false
@@ -713,14 +965,13 @@ func _build_hud() -> void:
 	_lbl_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_toast_panel.add_child(_lbl_toast)
 
-	# Prompt de interação [E]
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.anchor_left = 0.5
 	_prompt_panel.anchor_right = 0.5
 	_prompt_panel.anchor_top = 1.0
 	_prompt_panel.anchor_bottom = 1.0
-	_prompt_panel.offset_left = -220.0
-	_prompt_panel.offset_right = 220.0
+	_prompt_panel.offset_left = -260.0
+	_prompt_panel.offset_right = 260.0
 	_prompt_panel.offset_top = -68.0
 	_prompt_panel.offset_bottom = -20.0
 	_prompt_panel.visible = false
@@ -733,7 +984,6 @@ func _build_hud() -> void:
 	_lbl_prompt.modulate = Color(1.0, 0.92, 0.45, 1.0)
 	_prompt_panel.add_child(_lbl_prompt)
 
-	# Mira central discreta para exploração em primeira pessoa
 	_crosshair = ColorRect.new()
 	_crosshair.anchor_left = 0.5
 	_crosshair.anchor_right = 0.5
@@ -760,10 +1010,10 @@ func _build_modal_shell() -> void:
 	_modal_panel.anchor_right = 0.5
 	_modal_panel.anchor_top = 0.5
 	_modal_panel.anchor_bottom = 0.5
-	_modal_panel.offset_left = -390.0
-	_modal_panel.offset_right = 390.0
-	_modal_panel.offset_top = -270.0
-	_modal_panel.offset_bottom = 270.0
+	_modal_panel.offset_left = -420.0
+	_modal_panel.offset_right = 420.0
+	_modal_panel.offset_top = -290.0
+	_modal_panel.offset_bottom = 290.0
 	_modal_panel.visible = false
 	add_child(_modal_panel)
 
@@ -796,6 +1046,7 @@ func _build_modal_shell() -> void:
 
 func _open_modal(title: String) -> void:
 	_anim_active = false
+	_active_turntables.clear()
 	_modal_open = true
 	_modal_backdrop.visible = true
 	_modal_panel.visible = true
@@ -817,10 +1068,13 @@ func _show_post_race_banner_if_any() -> void:
 		return
 	var rep: Dictionary = GameState.last_race_report
 	var won: bool = bool(rep.get("player_won", false))
+	var placement: int = int(rep.get("player_placement", 2))
 	var coins: int = int(rep.get("coins_earned", 0))
 	var rival_name: String = str(rep.get("rival_name", "Rival"))
+	var new_trophy: bool = bool(rep.get("earned_new_trophy", false))
 	if won:
-		show_toast("VITÓRIA sobre %s! +%d moedas (salvo automaticamente)" % [rival_name, coins], Color(0.42, 0.96, 0.62, 1.0))
+		var trophy_txt: String = " 🏆 Troféu na sua casa!" if new_trophy else ""
+		show_toast("VITÓRIA em %s! +%d moedas%s" % [rival_name, coins, trophy_txt], Color(0.42, 0.96, 0.62, 1.0))
 	else:
-		show_toast("Corrida contra %s concluída · +%d moedas de participação (salvo)" % [rival_name, coins], Color(1.0, 0.82, 0.45, 1.0))
+		show_toast("%dº lugar em %s · +%d moedas (progresso salvo)" % [placement, rival_name, coins], Color(1.0, 0.82, 0.45, 1.0))
 	GameState.last_race_report.clear()

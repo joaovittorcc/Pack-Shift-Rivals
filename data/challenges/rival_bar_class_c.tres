@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_bar_class_c"
+display_name = "Duda do Bar"
+title_tagline = "\"Classe C é raiz! Quem manda aqui é timing de carta, não motor caro.\""
+location_tag = "Bar Rota 88"
+max_class = "C"
+track_id = "track_oval_greybox"
+is_championship = false
+personality = 3
+car_id = "car_pebble_rally"
+card_ids = Array[String](["card_turbo", "card_recovery", "card_missile"])
+card_stocks = Array[int]([1, 1, 1])
+win_reward = 95
+participation_reward = 30
+accent_color = Color(0.95, 0.62, 0.2, 1)

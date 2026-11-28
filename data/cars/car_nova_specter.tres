@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_nova_specter"
+display_name = "Nova Specter 01"
+lore_tagline = "Peça LENDÁRIA numerada — acabamento perolado com detalhes luminosos. Jóia máxima da coleção."
+car_class = "A"
+rarity = "lendario"
+body_style = 4
+max_speed = 90.0
+acceleration = 86.0
+handling = 90.0
+body_color = Color(0.98, 0.95, 1, 1)
+trim_color = Color(1, 0.78, 0.18, 1)

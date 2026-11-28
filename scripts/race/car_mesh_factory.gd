@@ -1,0 +1,308 @@
+class_name CarMeshFactory
+extends RefCounted
+
+## Fábrica compartilhada de miniaturas 3D estilizadas com silhuetas distintas por BodyStyle e Raridade.
+## Usada em corridas, estante da casa, pedestais de rivais e pré-visualização 3D no Scanner/Pacote.
+
+
+static func build_car_visual(car: CarData, include_race_vfx: bool = false, is_player_highlight: bool = false) -> Dictionary:
+	var root := Node3D.new()
+	root.name = "CarVisual_%s" % (car.id if car != null else "default")
+
+	var body_color: Color = car.body_color if car != null else Color(0.3, 0.7, 1.0, 1.0)
+	var trim_color: Color = car.trim_color if car != null else Color.WHITE
+	var style: CarData.BodyStyle = car.body_style if car != null else CarData.BodyStyle.SPORT_COUPE
+	var rarity: String = car.rarity.to_lower() if car != null else "comum"
+
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = body_color
+	body_mat.roughness = 0.22 if rarity in ["epico", "lendario"] else 0.36
+	body_mat.metallic = 0.55 if rarity == "lendario" else (0.38 if rarity == "epico" else 0.2)
+	if rarity == "lendario":
+		body_mat.emission_enabled = true
+		body_mat.emission = trim_color * 0.16
+
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = trim_color
+	trim_mat.roughness = 0.3
+	if rarity in ["raro", "epico", "lendario"]:
+		trim_mat.emission_enabled = true
+		trim_mat.emission = trim_color * (0.45 if rarity == "lendario" else 0.22)
+
+	var glass_mat := StandardMaterial3D.new()
+	glass_mat.albedo_color = Color(0.1, 0.14, 0.22, 1.0)
+	glass_mat.roughness = 0.12
+	glass_mat.metallic = 0.4
+
+	# Silhueta por BodyStyle (sem copiar marcas reais — proporções originais estilizadas)
+	match style:
+		CarData.BodyStyle.COMPACT:
+			_add_box(root, Vector3(0.0, 0.44, 0.0), Vector3(1.25, 0.55, 2.25), body_mat)
+			_add_box(root, Vector3(0.0, 0.88, 0.1), Vector3(1.05, 0.48, 1.25), glass_mat)
+			_add_box(root, Vector3(0.0, 1.12, 0.1), Vector3(1.0, 0.08, 1.15), trim_mat)
+		CarData.BodyStyle.RALLY_HATCH:
+			_add_box(root, Vector3(0.0, 0.48, 0.0), Vector3(1.42, 0.58, 2.55), body_mat)
+			_add_box(root, Vector3(0.0, 0.92, 0.18), Vector3(1.18, 0.46, 1.38), glass_mat)
+			# Barra de teto + aerofólio curto de rali
+			_add_box(root, Vector3(0.0, 1.18, 0.78), Vector3(1.24, 0.12, 0.28), trim_mat)
+			_add_box(root, Vector3(0.0, 0.52, 0.0), Vector3(1.46, 0.14, 1.6), trim_mat)
+		CarData.BodyStyle.SUPERCAR:
+			_add_box(root, Vector3(0.0, 0.38, 0.0), Vector3(1.52, 0.46, 2.95), body_mat)
+			_add_box(root, Vector3(0.0, 0.72, -0.05), Vector3(1.12, 0.36, 1.32), glass_mat)
+			# Aerofólio traseiro elevado com suportes
+			_add_box(root, Vector3(0.0, 0.96, 1.24), Vector3(1.48, 0.09, 0.34), trim_mat)
+			_add_box(root, Vector3(-0.46, 0.74, 1.24), Vector3(0.08, 0.38, 0.14), trim_mat)
+			_add_box(root, Vector3(0.46, 0.74, 1.24), Vector3(0.08, 0.38, 0.14), trim_mat)
+		CarData.BodyStyle.HYPERCAR:
+			_add_box(root, Vector3(0.0, 0.35, 0.0), Vector3(1.6, 0.4, 3.12), body_mat)
+			_add_box(root, Vector3(0.0, 0.66, -0.1), Vector3(1.06, 0.32, 1.48), glass_mat)
+			# Barbatana central + difusor + faixa luminosa esportiva
+			_add_box(root, Vector3(0.0, 0.78, 0.78), Vector3(0.1, 0.36, 1.0), trim_mat)
+			_add_box(root, Vector3(0.0, 0.9, 1.34), Vector3(1.62, 0.08, 0.36), trim_mat)
+			_add_box(root, Vector3(0.0, 0.57, -0.5), Vector3(0.32, 0.05, 1.9), trim_mat)
+		_:
+			# SPORT_COUPE
+			_add_box(root, Vector3(0.0, 0.42, 0.0), Vector3(1.38, 0.52, 2.75), body_mat)
+			_add_box(root, Vector3(0.0, 0.84, 0.12), Vector3(1.1, 0.4, 1.35), glass_mat)
+			_add_box(root, Vector3(0.0, 0.7, 1.18), Vector3(1.26, 0.08, 0.24), trim_mat)
+
+	# Faróis dianteiros (-Z) e lanternas traseiras (+Z)
+	var front_z: float = -1.56 if style == CarData.BodyStyle.HYPERCAR else (-1.48 if style == CarData.BodyStyle.SUPERCAR else (-1.15 if style == CarData.BodyStyle.COMPACT else -1.38))
+	var rear_z: float = -front_z
+
+	var headlight_mat := StandardMaterial3D.new()
+	headlight_mat.albedo_color = Color(1.0, 0.96, 0.78, 1.0)
+	headlight_mat.emission_enabled = true
+	headlight_mat.emission = Color(1.0, 0.94, 0.7, 1.0)
+	headlight_mat.emission_energy_multiplier = 1.6
+	_add_box(root, Vector3(0.0, 0.45, front_z), Vector3(1.12, 0.14, 0.1), headlight_mat)
+
+	var taillight_mat := StandardMaterial3D.new()
+	taillight_mat.albedo_color = Color(1.0, 0.18, 0.16, 1.0)
+	taillight_mat.emission_enabled = true
+	taillight_mat.emission = Color(1.0, 0.16, 0.14, 1.0)
+	taillight_mat.emission_energy_multiplier = 1.4
+	_add_box(root, Vector3(0.0, 0.46, rear_z), Vector3(1.08, 0.12, 0.1), taillight_mat)
+
+	# 4 rodas proporcionais
+	var wheel_mat := StandardMaterial3D.new()
+	wheel_mat.albedo_color = Color(0.08, 0.08, 0.1, 1.0)
+	wheel_mat.roughness = 0.88
+	var wx: float = 0.78 if style in [CarData.BodyStyle.SUPERCAR, CarData.BodyStyle.HYPERCAR] else 0.7
+	var wz: float = 0.92 if style in [CarData.BodyStyle.SUPERCAR, CarData.BodyStyle.HYPERCAR] else (0.72 if style == CarData.BodyStyle.COMPACT else 0.84)
+	for wpos: Vector3 in [
+		Vector3(-wx, 0.24, -wz),
+		Vector3(wx, 0.24, -wz),
+		Vector3(-wx, 0.24, wz),
+		Vector3(wx, 0.24, wz),
+	]:
+		var wheel := MeshInstance3D.new()
+		var wmesh := CylinderMesh.new()
+		wmesh.top_radius = 0.24
+		wmesh.bottom_radius = 0.24
+		wmesh.height = 0.22
+		wheel.mesh = wmesh
+		wheel.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+		wheel.position = wpos
+		wheel.material_override = wheel_mat
+		root.add_child(wheel)
+
+	# Indicador discreto do jogador na pista (útil principalmente no campeonato com 8 carros!)
+	if is_player_highlight:
+		var marker := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.35
+		cone.bottom_radius = 0.0
+		cone.height = 0.55
+		marker.mesh = cone
+		marker.position = Vector3(0.0, 2.05, 0.0)
+		var m_mat := StandardMaterial3D.new()
+		m_mat.albedo_color = Color(0.25, 0.95, 1.0, 1.0)
+		m_mat.emission_enabled = true
+		m_mat.emission = Color(0.25, 0.95, 1.0, 1.0)
+		m_mat.emission_energy_multiplier = 2.0
+		marker.material_override = m_mat
+		root.add_child(marker)
+
+	var vfx: Dictionary = {}
+	if include_race_vfx:
+		vfx = _attach_race_vfx(root)
+
+	return {"root": root, "vfx": vfx}
+
+
+static func create_preview_viewport(car: CarData, viewport_size: Vector2i = Vector2i(220, 150)) -> SubViewportContainer:
+	var container := SubViewportContainer.new()
+	container.custom_minimum_size = Vector2(viewport_size.x, viewport_size.y)
+	container.stretch = true
+
+	var vp := SubViewport.new()
+	vp.size = viewport_size
+	vp.own_world_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.transparent_bg = false
+	container.add_child(vp)
+
+	var world_root := Node3D.new()
+	vp.add_child(world_root)
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.08, 0.11, 0.17, 1.0)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75, 0.82, 0.95, 1.0)
+	env.ambient_light_energy = 0.75
+	var we := WorldEnvironment.new()
+	we.environment = env
+	world_root.add_child(we)
+
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-42.0, 35.0, 0.0)
+	light.light_energy = 1.4
+	world_root.add_child(light)
+
+	var platform := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = 2.1
+	disc.bottom_radius = 2.25
+	disc.height = 0.16
+	platform.mesh = disc
+	platform.position = Vector3(0.0, -0.08, 0.0)
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color(0.16, 0.22, 0.3, 1.0)
+	pmat.emission_enabled = true
+	pmat.emission = ContentCatalog.get_rarity_color(car.rarity if car != null else "comum") * 0.22
+	platform.material_override = pmat
+	world_root.add_child(platform)
+
+	var turntable := Node3D.new()
+	turntable.name = "Turntable"
+	world_root.add_child(turntable)
+	var car_visual: Node3D = build_car_visual(car, false, false)["root"]
+	turntable.add_child(car_visual)
+
+	var cam := Camera3D.new()
+	cam.fov = 38.0
+	cam.position = Vector3(3.6, 2.3, 4.0)
+	world_root.add_child(cam)
+	cam.look_at(Vector3(0.0, 0.45, 0.0), Vector3.UP)
+	cam.make_current()
+
+	# Armazena referência para o chamador girar o carro se desejar
+	container.set_meta("turntable", turntable)
+	return container
+
+
+static func _attach_race_vfx(root: Node3D) -> Dictionary:
+	var vfx_turbo := MeshInstance3D.new()
+	var flame_mesh := BoxMesh.new()
+	flame_mesh.size = Vector3(0.95, 0.35, 2.2)
+	vfx_turbo.mesh = flame_mesh
+	vfx_turbo.position = Vector3(0.0, 0.45, 2.35)
+	var turbo_mat := StandardMaterial3D.new()
+	turbo_mat.albedo_color = Color(1.0, 0.6, 0.1, 0.95)
+	turbo_mat.emission_enabled = true
+	turbo_mat.emission = Color(1.0, 0.55, 0.05, 1.0)
+	turbo_mat.emission_energy_multiplier = 3.0
+	vfx_turbo.material_override = turbo_mat
+	vfx_turbo.visible = false
+	root.add_child(vfx_turbo)
+
+	var vfx_missile := MeshInstance3D.new()
+	var missile_mesh := SphereMesh.new()
+	missile_mesh.radius = 0.9
+	missile_mesh.height = 1.8
+	vfx_missile.mesh = missile_mesh
+	vfx_missile.position = Vector3(0.0, 1.55, 0.0)
+	var missile_mat := StandardMaterial3D.new()
+	missile_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	missile_mat.albedo_color = Color(1.0, 0.18, 0.15, 0.65)
+	missile_mat.emission_enabled = true
+	missile_mat.emission = Color(1.0, 0.2, 0.15, 1.0)
+	missile_mat.emission_energy_multiplier = 2.6
+	vfx_missile.material_override = missile_mat
+	vfx_missile.visible = false
+	root.add_child(vfx_missile)
+
+	var vfx_freeze := MeshInstance3D.new()
+	var ice_mesh := BoxMesh.new()
+	ice_mesh.size = Vector3(1.95, 1.35, 3.4)
+	vfx_freeze.mesh = ice_mesh
+	vfx_freeze.position = Vector3(0.0, 0.68, 0.0)
+	var ice_mat := StandardMaterial3D.new()
+	ice_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ice_mat.albedo_color = Color(0.35, 0.9, 1.0, 0.5)
+	ice_mat.emission_enabled = true
+	ice_mat.emission = Color(0.25, 0.82, 1.0, 1.0)
+	ice_mat.emission_energy_multiplier = 1.8
+	vfx_freeze.material_override = ice_mat
+	vfx_freeze.visible = false
+	root.add_child(vfx_freeze)
+
+	var vfx_shield := MeshInstance3D.new()
+	var shield_mesh := SphereMesh.new()
+	shield_mesh.radius = 1.95
+	shield_mesh.height = 2.1
+	vfx_shield.mesh = shield_mesh
+	vfx_shield.position = Vector3(0.0, 0.72, 0.0)
+	var shield_mat := StandardMaterial3D.new()
+	shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shield_mat.albedo_color = Color(0.28, 0.94, 0.56, 0.34)
+	shield_mat.emission_enabled = true
+	shield_mat.emission = Color(0.25, 0.9, 0.55, 1.0)
+	shield_mat.emission_energy_multiplier = 1.7
+	vfx_shield.material_override = shield_mat
+	vfx_shield.visible = false
+	root.add_child(vfx_shield)
+
+	var vfx_recovery := MeshInstance3D.new()
+	var rec_mesh := CylinderMesh.new()
+	rec_mesh.top_radius = 1.65
+	rec_mesh.bottom_radius = 1.65
+	rec_mesh.height = 0.25
+	vfx_recovery.mesh = rec_mesh
+	vfx_recovery.position = Vector3(0.0, 0.35, 0.0)
+	var rec_mat := StandardMaterial3D.new()
+	rec_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rec_mat.albedo_color = Color(0.86, 0.52, 1.0, 0.65)
+	rec_mat.emission_enabled = true
+	rec_mat.emission = Color(0.86, 0.52, 1.0, 1.0)
+	rec_mat.emission_energy_multiplier = 2.4
+	vfx_recovery.material_override = rec_mat
+	vfx_recovery.visible = false
+	root.add_child(vfx_recovery)
+
+	# Mira de alvo selecionado (para campeonatos com 8 carros!)
+	var vfx_target := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 1.45
+	ring_mesh.outer_radius = 1.85
+	vfx_target.mesh = ring_mesh
+	vfx_target.position = Vector3(0.0, 0.22, 0.0)
+	var target_mat := StandardMaterial3D.new()
+	target_mat.albedo_color = Color(1.0, 0.25, 0.22, 0.92)
+	target_mat.emission_enabled = true
+	target_mat.emission = Color(1.0, 0.22, 0.18, 1.0)
+	target_mat.emission_energy_multiplier = 2.8
+	vfx_target.material_override = target_mat
+	vfx_target.visible = false
+	root.add_child(vfx_target)
+
+	return {
+		"turbo": vfx_turbo,
+		"missile": vfx_missile,
+		"freeze": vfx_freeze,
+		"shield": vfx_shield,
+		"recovery": vfx_recovery,
+		"target": vfx_target,
+	}
+
+
+static func _add_box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.position = pos
+	mi.material_override = mat
+	parent.add_child(mi)

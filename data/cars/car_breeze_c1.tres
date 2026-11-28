@@ -6,9 +6,12 @@
 script = ExtResource("1_car_script")
 id = "car_breeze_c1"
 display_name = "Breeze C1"
+lore_tagline = "Compacto urbano leve — clássico de entrada para aprender o ritmo da pista."
 car_class = "C"
 rarity = "comum"
+body_style = 0
 max_speed = 64.0
 acceleration = 66.0
 handling = 68.0
-body_color = Color(0.45, 0.78, 0.48, 1)
+body_color = Color(0.42, 0.78, 0.48, 1)
+trim_color = Color(0.95, 0.98, 0.95, 1)

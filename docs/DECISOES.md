@@ -44,3 +44,13 @@ Registro oficial das decisões **confirmadas** pelo criador. Em caso de conflito
   - 3 pistas contrastantes: `Circuito Oval Greybox`, `Avenida do Porto` (velocidade) e `Circuito Técnico da Praça` (curvas).
   - 5 cartas consumíveis: `Turbo`, `Míssil`, `Gelo`, `Escudo` (bloqueia 1 ataque por `4.5s`) e `Recuperação` (limpa debuff ativo + `+15%` por `1.2s`; recusa sem debuff ativo).
   - 3 rivais Classe B no bairro (`Lucas da Esquina`, `Marina do Porto`, `Kaio da Praça`), um para cada pista.
+
+## 2026-11-28 — Conclusão M3, M4 e M5 (Pré-aprovação do criador para V1 Offline)
+
+- **Escopo V1 implementado integralmente (sem P3 congelado):**
+  - **12 carrinhos originais** em 3 classes (`C`, `B`, `A`), 5 raridades (`Comum`, `Incomum`, `Raro`, `Épico`, `Lendário`) e 5 silhuetas 3D procedurais distintas (`CarMeshFactory`) — raridade permanece independente de desempenho.
+  - **6 cartas consumíveis:** `Turbo`, `Míssil`, `Gelo`, `Escudo`, `Recuperação` e `Impulso Final` (só ativa na última volta).
+  - **3 Lojas distintas:** `MiniBox Clássica`, `Garagem Turbo Pro` e `Boutique Colecionador` (Cofre Raro+ garantido).
+  - **Bar Rota 88:** 3 desafiantes (`Classes C, B e A`) com 4 personalidades de bot (`Equilibrado`, `Agressivo`, `Defensivo`, `Oportunista`).
+  - **Praça de Campeonatos (M4):** 2 eventos de **8 carrinhos simultâneos** (`Classe B` e `Classe A`) na `Arena do Campeonato` (3 voltas, pista larga `13.5m`), seleção de alvo `[T]` com mira 3D, prêmios de pódio (1º/2º/3º) e **Troféus dourados** exibidos em casa.
+  - **Polimento PC (M5):** `AudioManager` 100% procedural (zero risco de copyright), `SettingsService` persistente (`user://settings_v1.json`), contagem regressiva `3-2-1-VAI`, Pausa segura na corrida (`Esc`) que impede consumo de cartas, Preview 3D giratório no Scanner/Reveal e filtros no Álbum.

@@ -5,10 +5,13 @@
 [resource]
 script = ExtResource("1_car_script")
 id = "car_apex_rs"
-display_name = "Apex RS (Rival)"
+display_name = "Apex RS"
+lore_tagline = "Chassis firme e boa aceleração — favorito dos duelos de esquina."
 car_class = "B"
 rarity = "comum"
+body_style = 2
 max_speed = 70.0
 acceleration = 76.0
 handling = 84.0
 body_color = Color(0.95, 0.3, 0.22, 1)
+trim_color = Color(0.98, 0.92, 0.25, 1)

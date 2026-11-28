@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "championship_plaza_a"
+display_name = "Copa dos Campeões (8 Carros · Cl. A)"
+title_tagline = "A prova máxima da cidade: 8 carros até Classe A na Arena de Campeonato!"
+location_tag = "Praça Central"
+max_class = "A"
+track_id = "track_championship_arena"
+is_championship = true
+personality = 1
+car_id = "car_nova_specter"
+card_ids = Array[String](["card_turbo", "card_freeze", "card_final_surge"])
+card_stocks = Array[int]([2, 1, 1])
+championship_car_ids = Array[String](["car_nova_specter", "car_aether_hyper", "car_valkyrie_aero", "car_tempesta_strada", "car_solaris_v8", "car_sirocco_gt", "car_kuro_s2"])
+championship_bot_names = Array[String](["Campeão Leo", "Valentina", "Sora", "Dante", "Marina", "Kaio", "Renan"])
+win_reward = 480
+participation_reward = 90
+accent_color = Color(0.98, 0.45, 0.95, 1)

@@ -6,9 +6,12 @@
 script = ExtResource("1_car_script")
 id = "car_solaris_v8"
 display_name = "Solaris V8 Edição Ouro"
+lore_tagline = "Acabamento dourado exclusivo com aerofólio traseiro — presença de destaque na estante."
 car_class = "B"
 rarity = "epico"
+body_style = 3
 max_speed = 81.0
 acceleration = 68.0
 handling = 76.0
-body_color = Color(1, 0.84, 0.25, 1)
+body_color = Color(1, 0.82, 0.22, 1)
+trim_color = Color(0.14, 0.14, 0.18, 1)

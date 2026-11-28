@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_pebble_rally"
+display_name = "Pebble Rally"
+lore_tagline = "Hatch largo de rali com retomada rápida na saída de curvas."
+car_class = "C"
+rarity = "incomum"
+body_style = 2
+max_speed = 61.0
+acceleration = 76.0
+handling = 74.0
+body_color = Color(0.95, 0.52, 0.16, 1)
+trim_color = Color(0.16, 0.2, 0.28, 1)

@@ -1,9 +1,7 @@
 class_name PackService
 extends RefCounted
 
-## Lógica centralizada de compra e abertura de pacotes (M2).
-## Resultado é determinado na transação antes de qualquer animação visual.
-## Bônus de duplicata (+25 moedas) é [PROPOSTA M2] sujeita a aprovação futura.
+## Lógica centralizada de compra e abertura de pacotes nas 3 lojas da cidade.
 
 const DUPLICATE_CAR_BONUS_COINS: int = 25
 
@@ -39,7 +37,9 @@ static func buy_and_open_pack(
 		var chosen_rarity: String = _roll_rarity(pack.rarity_weights, local_rng)
 
 		if pack.pack_kind == PackData.PackKind.CARS:
-			var pool: Array[CarData] = catalog.get_cars_by_rarity(chosen_rarity)
+			var pool: Array[CarData] = catalog.get_cars_by_rarity_and_classes(chosen_rarity, pack.allowed_classes)
+			if pool.is_empty():
+				pool = catalog.get_cars_by_classes(pack.allowed_classes)
 			if pool.is_empty():
 				pool = catalog.cars_list
 			var car: CarData = pool[local_rng.randi_range(0, pool.size() - 1)]

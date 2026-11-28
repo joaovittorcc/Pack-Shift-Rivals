@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_bar_class_a"
+display_name = "Valentina Aero"
+title_tagline = "\"Bem-vindo à Classe A. Escudo sempre pronto e precisão cirúrgica.\""
+location_tag = "Bar Rota 88"
+max_class = "A"
+track_id = "track_plaza_technical"
+is_championship = false
+personality = 2
+car_id = "car_valkyrie_aero"
+card_ids = Array[String](["card_shield", "card_recovery", "card_freeze"])
+card_stocks = Array[int]([1, 1, 1])
+win_reward = 230
+participation_reward = 60
+accent_color = Color(0.18, 0.88, 0.78, 1)

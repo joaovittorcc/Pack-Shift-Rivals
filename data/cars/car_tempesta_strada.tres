@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_tempesta_strada"
+display_name = "Tempesta Strada"
+lore_tagline = "Superesportivo italiano fictício focado em velocidade sustentada na Classe A."
+car_class = "A"
+rarity = "incomum"
+body_style = 3
+max_speed = 88.0
+acceleration = 78.0
+handling = 76.0
+body_color = Color(0.86, 0.16, 0.22, 1)
+trim_color = Color(0.95, 0.95, 0.95, 1)

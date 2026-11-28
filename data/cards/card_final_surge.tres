@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/card_data.gd" id="1_card_script"]
+
+[resource]
+script = ExtResource("1_card_script")
+id = "card_final_surge"
+display_name = "Impulso Final"
+description = "+60% velocidade por 2.5s (só na última volta! máx. 1x)"
+card_class = "B"
+rarity = "epico"
+effect_type = 5
+target_mode = 0
+speed_multiplier = 1.6
+duration_seconds = 2.5
+max_uses_per_race = 1
+cooldown_seconds = 5.0
+accent_color = Color(1, 0.84, 0.18, 1)

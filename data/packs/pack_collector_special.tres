@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/pack_data.gd" id="1_pack_script"]
+
+[resource]
+script = ExtResource("1_pack_script")
+id = "pack_collector_special"
+display_name = "Cofre do Colecionador (Raro+ Garantido)"
+description = "Zero comuns! Garante no mínimo 1 miniatura Rara, Épica ou LENDÁRIA."
+shop_id = "shop_boutique"
+pack_kind = 0
+price = 280
+items_count = 1
+allowed_classes = Array[String]([])
+rarity_weights = {
+"epico": 32,
+"lendario": 16,
+"raro": 52
+}
+accent_color = Color(1, 0.84, 0.22, 1)

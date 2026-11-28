@@ -6,9 +6,12 @@
 script = ExtResource("1_car_script")
 id = "car_kuro_s2"
 display_name = "Kuro Street S2"
+lore_tagline = "Cupê noturno com arrancada forte e estilo street marcante."
 car_class = "B"
 rarity = "incomum"
+body_style = 1
 max_speed = 74.0
 acceleration = 78.0
 handling = 74.0
 body_color = Color(0.95, 0.76, 0.18, 1)
+trim_color = Color(0.12, 0.14, 0.18, 1)

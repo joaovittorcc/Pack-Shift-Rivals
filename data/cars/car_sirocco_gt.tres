@@ -6,9 +6,12 @@
 script = ExtResource("1_car_script")
 id = "car_sirocco_gt"
 display_name = "Sirocco GT"
+lore_tagline = "Rei das curvas fechadas: sacrifica um pouco de final para dominar circuitos técnicos."
 car_class = "B"
 rarity = "raro"
+body_style = 3
 max_speed = 73.0
 acceleration = 71.0
 handling = 88.0
 body_color = Color(0.68, 0.34, 0.96, 1)
+trim_color = Color(0.35, 0.95, 1, 1)

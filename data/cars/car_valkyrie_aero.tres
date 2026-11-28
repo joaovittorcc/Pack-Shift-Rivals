@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_valkyrie_aero"
+display_name = "Valkyrie Aero"
+lore_tagline = "Aerodinâmica extrema da Classe A — corta curvas de alta como um bisturi."
+car_class = "A"
+rarity = "raro"
+body_style = 4
+max_speed = 84.0
+acceleration = 83.0
+handling = 93.0
+body_color = Color(0.14, 0.84, 0.76, 1)
+trim_color = Color(0.1, 0.16, 0.24, 1)

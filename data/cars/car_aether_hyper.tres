@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_aether_hyper"
+display_name = "Aether Hyper"
+lore_tagline = "Protótipo de baixo arrasto e aceleração brutal na saída de chicanes."
+car_class = "A"
+rarity = "epico"
+body_style = 4
+max_speed = 91.0
+acceleration = 88.0
+handling = 82.0
+body_color = Color(0.24, 0.36, 0.96, 1)
+trim_color = Color(0.45, 0.95, 1, 1)

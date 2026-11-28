@@ -21,6 +21,8 @@ var card_inventory: Dictionary = {}
 
 var races_played: int = 0
 var races_won: int = 0
+var championships_won: int = 0
+var trophies: Array[String] = []
 var packs_opened: int = 0
 var completed_race_ids: Array[String] = []
 
@@ -31,6 +33,7 @@ static func create_new() -> PlayerProfile:
 	profile.coins = INITIAL_COINS
 	profile.owned_cars = {
 		INITIAL_CAR_ID: 1,
+		"car_breeze_c1": 1,
 	}
 	profile.scanned_cars = {}
 	profile.card_inventory = {
@@ -39,9 +42,12 @@ static func create_new() -> PlayerProfile:
 		"card_freeze": 2,
 		"card_shield": 2,
 		"card_recovery": 2,
+		"card_final_surge": 1,
 	}
 	profile.races_played = 0
 	profile.races_won = 0
+	profile.championships_won = 0
+	profile.trophies = []
 	profile.packs_opened = 0
 	profile.completed_race_ids = []
 	return profile
@@ -184,14 +190,13 @@ func validate_race_loadout(catalog: ContentCatalog, rival: RivalData, car_id: St
 
 # --- Transação Idempotente de Resultado de Corrida (Seção 21.5 / 60.4) ---
 
-func apply_race_outcome(race_id: String, player_won: bool, used_cards: Dictionary, reward_coins: int) -> Dictionary:
+func apply_race_outcome(race_id: String, player_won: bool, used_cards: Dictionary, reward_coins: int, trophy_id: String = "") -> Dictionary:
 	if race_id.is_empty():
 		return {"applied": false, "reason": "race_id vazio."}
 	if completed_race_ids.has(race_id):
 		return {"applied": false, "reason": "Resultado desta corrida já foi contabilizado."}
 
 	completed_race_ids.append(race_id)
-	# Mantém histórico recente enxuto (últimas 200 corridas)
 	if completed_race_ids.size() > 200:
 		completed_race_ids.pop_front()
 
@@ -206,14 +211,21 @@ func apply_race_outcome(race_id: String, player_won: bool, used_cards: Dictionar
 				spent_log[cid] = actual
 
 	races_played += 1
+	var earned_new_trophy: bool = false
 	if player_won:
 		races_won += 1
+		if not trophy_id.is_empty():
+			championships_won += 1
+			if not trophies.has(trophy_id):
+				trophies.append(trophy_id)
+				earned_new_trophy = true
 	add_coins(reward_coins)
 
 	return {
 		"applied": true,
 		"coins_earned": reward_coins,
 		"spent_cards": spent_log,
+		"earned_new_trophy": earned_new_trophy,
 	}
 
 
@@ -228,6 +240,8 @@ func to_dict() -> Dictionary:
 		"card_inventory": card_inventory.duplicate(),
 		"races_played": races_played,
 		"races_won": races_won,
+		"championships_won": championships_won,
+		"trophies": trophies.duplicate(),
 		"packs_opened": packs_opened,
 		"completed_race_ids": completed_race_ids.duplicate(),
 	}
@@ -266,6 +280,12 @@ static func from_dict(data: Dictionary, catalog: ContentCatalog) -> PlayerProfil
 
 	profile.races_played = maxi(int(data.get("races_played", 0)), 0)
 	profile.races_won = maxi(int(data.get("races_won", 0)), 0)
+	profile.championships_won = maxi(int(data.get("championships_won", 0)), 0)
+	profile.trophies = []
+	var raw_trophies: Variant = data.get("trophies", [])
+	if raw_trophies is Array:
+		for t: Variant in (raw_trophies as Array):
+			profile.trophies.append(str(t))
 	profile.packs_opened = maxi(int(data.get("packs_opened", 0)), 0)
 
 	profile.completed_race_ids = []

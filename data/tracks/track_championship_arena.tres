@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="TrackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/track_data.gd" id="1_track_script"]
+
+[resource]
+script = ExtResource("1_track_script")
+id = "track_championship_arena"
+display_name = "Arena do Campeonato (8 Carros)"
+description = "Circuito especial de campeonato com pista larga, retões e curvas de alta."
+layout_shape = 3
+total_laps = 3
+lap_length = 290.0
+track_width = 13.5
+curve_zones = Array[Vector3]([Vector3(0.16, 0.34, 0.8), Vector3(0.46, 0.62, 0.9), Vector3(0.76, 0.94, 0.85)])
+ground_color = Color(0.15, 0.19, 0.27, 1)
+road_color = Color(0.16, 0.17, 0.21, 1)

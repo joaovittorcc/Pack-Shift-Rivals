@@ -1,8 +1,8 @@
 class_name RacePresenter
 extends Node3D
 
-## Apresentação 3D + HUD da corrida greybox com cartas de habilidade (M1).
-## Consome exclusivamente o estado da RaceSimulation; nenhuma regra de jogo vive aqui.
+## Apresentação 3D + HUD para 1v1 e Campeonatos de 8 carrinhos (M1–M5).
+## Consome exclusivamente RaceSimulation; nenhuma regra de corrida vive aqui.
 
 const DEFAULT_TRACK_PATH: String = "res://data/tracks/track_oval_greybox.tres"
 const DEFAULT_CAR_PATHS: Array[String] = [
@@ -19,8 +19,7 @@ const RIVAL_STOCKS: Array[int] = [2, 1, 1]
 
 const OVAL_STRAIGHT_HALF: float = 24.0
 const OVAL_TURN_RADIUS: float = 14.0
-const TRACK_WIDTH: float = 7.0
-const CURVE_SAMPLE_COUNT: int = 96
+const CURVE_SAMPLE_COUNT: int = 112
 
 enum CameraMode {
 	DYNAMIC_BROADCAST,
@@ -35,19 +34,19 @@ const DYNAMIC_SHOTS: Array[Dictionary] = [
 	{
 		"name": "Diagonal Direita",
 		"type": "fixed",
-		"pos": Vector3(52.0, 56.0, 64.0),
+		"pos": Vector3(54.0, 58.0, 66.0),
 		"target": Vector3(2.0, 0.0, 2.0),
 	},
 	{
 		"name": "Vista de Cima",
 		"type": "fixed",
-		"pos": Vector3(0.0, 74.0, 42.0),
+		"pos": Vector3(0.0, 78.0, 44.0),
 		"target": Vector3(0.0, 0.0, 2.0),
 	},
 	{
 		"name": "Diagonal Esquerda",
 		"type": "fixed",
-		"pos": Vector3(-52.0, 56.0, 64.0),
+		"pos": Vector3(-54.0, 58.0, 66.0),
 		"target": Vector3(-2.0, 0.0, 2.0),
 	},
 	{
@@ -66,13 +65,17 @@ var camera_mode: CameraMode = CameraMode.DYNAMIC_BROADCAST
 var camera_zoom: float = 1.0
 var bot_enabled: bool = true
 var campaign_mode: bool = false
+var is_championship: bool = false
+
 var _campaign_rival: RivalData
 var _campaign_outcome: Dictionary = {}
+var _competitor_labels: Array[String] = []
+var _bot_personalities: Array[RivalData.BotPersonality] = []
+var _bot_loadouts_cards: Array[Array] = []
+var _bot_loadouts_stocks: Array[Array] = []
 
-## Estoque temporário em sessão (usado apenas no modo sandbox M1).
 var player_session_stocks: Array[int] = []
-var _rival_cards: Array[CardData] = []
-var _rival_card_stocks: Array[int] = []
+var selected_target_index: int = 1
 
 var _dynamic_shot_index: int = 0
 var _dynamic_shot_timer: float = 0.0
@@ -80,6 +83,11 @@ var _camera_look_current: Vector3 = Vector3(2.0, 0.0, 2.0)
 var _last_seen_event_count: int = 0
 var _toast_timer: float = 0.0
 var _race_stock_committed: bool = false
+
+# Contagem regressiva 3-2-1-VAI e Pausa offline
+var _countdown_remaining: float = 0.0
+var _last_countdown_int: int = -1
+var _race_paused: bool = false
 
 var _track_path: Path3D
 var _camera: Camera3D
@@ -95,8 +103,11 @@ var _lbl_rival_cards: Label
 var _lbl_camera: Label
 var _lbl_toast: Label
 var _toast_panel: PanelContainer
+var _lbl_countdown: Label
 var _card_buttons: Array[Button] = []
 var _btn_bot_toggle: Button
+var _btn_target: Button
+var _pause_panel: PanelContainer
 var _result_panel: PanelContainer
 var _lbl_result: Label
 
@@ -105,59 +116,45 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_configure_from_game_state_or_defaults()
 	_build_environment()
-	_build_oval_track()
+	_build_track()
 	_build_camera()
 	_build_hud()
 	start_new_race()
-
-
-func _configure_from_game_state_or_defaults() -> void:
-	campaign_mode = false
-	_campaign_rival = null
-	_campaign_outcome.clear()
-	_rival_cards.clear()
-	_rival_card_stocks.clear()
-
-	if GameState != null and not GameState.pending_race.is_empty():
-		var req: Dictionary = GameState.pending_race
-		var track: TrackData = GameState.catalog.get_track(req.get("track_id", ""))
-		var player_car: CarData = GameState.catalog.get_car(req.get("player_car_id", ""))
-		var rival: RivalData = GameState.catalog.get_rival(req.get("rival_id", ""))
-		var rival_car: CarData = GameState.catalog.get_car(rival.car_id) if rival != null else null
-
-		if track != null and player_car != null and rival != null and rival_car != null:
-			campaign_mode = true
-			_campaign_rival = rival
-			bot_enabled = true
-			track_data = track
-			cars_data = [player_car, rival_car]
-
-			cards_data.clear()
-			player_session_stocks.clear()
-			for cid: Variant in req.get("player_card_ids", []):
-				var card: CardData = GameState.catalog.get_card(str(cid))
-				if card != null:
-					cards_data.append(card)
-					player_session_stocks.append(GameState.profile.get_card_count(card.id))
-
-			for idx: int in range(rival.card_ids.size()):
-				var rc: CardData = GameState.catalog.get_card(rival.card_ids[idx])
-				if rc != null:
-					_rival_cards.append(rc)
-					var st: int = rival.card_stocks[idx] if idx < rival.card_stocks.size() else 1
-					_rival_card_stocks.append(st)
-			return
-
-	_load_defaults_if_needed()
-	_reset_session_stocks()
-	_rival_cards = cards_data.duplicate()
-	_rival_card_stocks = RIVAL_STOCKS.duplicate()
+	if AudioManager != null:
+		AudioManager.set_music_mode("championship" if is_championship else "race")
 
 
 func _physics_process(delta: float) -> void:
 	if simulation == null:
 		return
+
+	if _race_paused:
+		return
+
+	if _countdown_remaining > 0.0:
+		_countdown_remaining = maxf(_countdown_remaining - delta, 0.0)
+		var step_int: int = int(ceil(_countdown_remaining))
+		if step_int != _last_countdown_int:
+			_last_countdown_int = step_int
+			if step_int > 0:
+				_lbl_countdown.text = str(step_int)
+				_lbl_countdown.visible = true
+				if AudioManager != null:
+					AudioManager.play_sfx("countdown_tick")
+			else:
+				_lbl_countdown.text = "VAI!"
+				if AudioManager != null:
+					AudioManager.play_sfx("countdown_go")
+				_show_toast("LARGADA! Teclas 1, 2, 3 ativam cartas" + (" · [T] troca alvo" if is_championship else ""), Color(0.85, 0.95, 1.0, 1.0))
+		if _countdown_remaining <= 0.0:
+			_lbl_countdown.visible = false
+		_update_camera(delta)
+		_update_toast(delta)
+		_update_hud()
+		return
+
 	simulation.advance_time(delta)
+	_ensure_valid_target_index()
 	_sync_car_transforms()
 	_sync_car_vfx()
 	_consume_new_events()
@@ -169,6 +166,12 @@ func _physics_process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key_event: InputEventKey = event as InputEventKey
+		if key_event.keycode == KEY_ESCAPE:
+			if simulation != null and not simulation.race_finished:
+				_set_race_paused(not _race_paused)
+			return
+		if _race_paused:
+			return
 		match key_event.keycode:
 			KEY_R:
 				if not campaign_mode:
@@ -177,6 +180,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toggle_camera_mode()
 			KEY_V:
 				_next_dynamic_shot()
+			KEY_T:
+				_cycle_target()
 			KEY_1, KEY_KP_1:
 				_try_use_player_card(0)
 			KEY_2, KEY_KP_2:
@@ -187,7 +192,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				camera_zoom = clampf(camera_zoom - 0.1, 0.5, 1.8)
 			KEY_MINUS, KEY_KP_SUBTRACT:
 				camera_zoom = clampf(camera_zoom + 0.1, 0.5, 1.8)
-	elif event is InputEventMouseButton and event.pressed:
+	elif event is InputEventMouseButton and event.pressed and not _race_paused:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			camera_zoom = clampf(camera_zoom - 0.08, 0.5, 1.8)
@@ -195,15 +200,119 @@ func _unhandled_input(event: InputEvent) -> void:
 			camera_zoom = clampf(camera_zoom + 0.08, 0.5, 1.8)
 
 
+func _configure_from_game_state_or_defaults() -> void:
+	campaign_mode = false
+	is_championship = false
+	_campaign_rival = null
+	_campaign_outcome.clear()
+	_competitor_labels.clear()
+	_bot_personalities.clear()
+	_bot_loadouts_cards.clear()
+	_bot_loadouts_stocks.clear()
+
+	if GameState != null and not GameState.pending_race.is_empty():
+		var req: Dictionary = GameState.pending_race
+		var track: TrackData = GameState.catalog.get_track(req.get("track_id", ""))
+		var player_car: CarData = GameState.catalog.get_car(req.get("player_car_id", ""))
+		var rival: RivalData = GameState.catalog.get_rival(req.get("rival_id", ""))
+
+		if track != null and player_car != null and rival != null:
+			campaign_mode = true
+			is_championship = rival.is_championship
+			_campaign_rival = rival
+			bot_enabled = true
+			track_data = track
+
+			cars_data = [player_car]
+			_competitor_labels = ["Você (%s)" % player_car.display_name]
+
+			cards_data.clear()
+			player_session_stocks.clear()
+			for cid: Variant in req.get("player_card_ids", []):
+				var card: CardData = GameState.catalog.get_card(str(cid))
+				if card != null:
+					cards_data.append(card)
+					player_session_stocks.append(GameState.profile.get_card_count(card.id))
+
+			if rival.is_championship and not rival.championship_car_ids.is_empty():
+				var personalities: Array[RivalData.BotPersonality] = [
+					RivalData.BotPersonality.AGGRESSIVE,
+					RivalData.BotPersonality.DEFENSIVE,
+					RivalData.BotPersonality.OPPORTUNIST,
+					RivalData.BotPersonality.BALANCED,
+				]
+				var card_presets: Array[Array] = [
+					["card_turbo", "card_missile", "card_shield"],
+					["card_turbo", "card_freeze", "card_recovery"],
+					["card_shield", "card_recovery", "card_final_surge"],
+					["card_turbo", "card_missile", "card_final_surge"],
+				]
+				for b_idx: int in range(rival.championship_car_ids.size()):
+					var b_car: CarData = GameState.catalog.get_car(rival.championship_car_ids[b_idx])
+					if b_car == null:
+						continue
+					cars_data.append(b_car)
+					var b_name: String = rival.championship_bot_names[b_idx] if b_idx < rival.championship_bot_names.size() else "Piloto %d" % (b_idx + 1)
+					_competitor_labels.append("%s (%s)" % [b_name, b_car.display_name])
+					_bot_personalities.append(personalities[b_idx % personalities.size()])
+
+					var preset_ids: Array = card_presets[b_idx % card_presets.size()]
+					var b_cards: Array[CardData] = []
+					var b_stocks: Array[int] = []
+					for pid: Variant in preset_ids:
+						var c: CardData = GameState.catalog.get_card(str(pid))
+						if c != null:
+							b_cards.append(c)
+							b_stocks.append(2 if c.effect_type == CardData.EffectType.TURBO else 1)
+					_bot_loadouts_cards.append(b_cards)
+					_bot_loadouts_stocks.append(b_stocks)
+			else:
+				var rival_car: CarData = GameState.catalog.get_car(rival.car_id)
+				if rival_car != null:
+					cars_data.append(rival_car)
+					_competitor_labels.append("%s (%s)" % [rival.display_name, rival_car.display_name])
+					_bot_personalities.append(rival.personality)
+					var r_cards: Array[CardData] = []
+					var r_stocks: Array[int] = []
+					for idx: int in range(rival.card_ids.size()):
+						var rc: CardData = GameState.catalog.get_card(rival.card_ids[idx])
+						if rc != null:
+							r_cards.append(rc)
+							r_stocks.append(rival.card_stocks[idx] if idx < rival.card_stocks.size() else 1)
+					_bot_loadouts_cards.append(r_cards)
+					_bot_loadouts_stocks.append(r_stocks)
+			return
+
+	_load_defaults_if_needed()
+	_reset_session_stocks()
+	_competitor_labels = ["Você (Vento GT)", "Rival (Apex RS)"]
+	_bot_personalities = [RivalData.BotPersonality.BALANCED]
+	_bot_loadouts_cards = [cards_data.duplicate()]
+	_bot_loadouts_stocks = [RIVAL_STOCKS.duplicate()]
+
+
 func start_new_race() -> void:
 	if not campaign_mode:
 		_commit_player_stocks_if_needed()
 
 	simulation = RaceSimulation.new()
-	simulation.setup(track_data, cars_data, 0)
+	simulation.setup(track_data, cars_data, 0, _competitor_labels)
 	simulation.set_competitor_loadout(0, cards_data, player_session_stocks)
-	if cars_data.size() > 1:
-		simulation.set_competitor_loadout(1, _rival_cards, _rival_card_stocks)
+
+	for b_offset: int in range(_bot_loadouts_cards.size()):
+		var comp_idx: int = b_offset + 1
+		if comp_idx >= simulation.competitors.size():
+			break
+		var typed_cards: Array[CardData] = []
+		for c: Variant in _bot_loadouts_cards[b_offset]:
+			typed_cards.append(c as CardData)
+		var typed_stocks: Array[int] = []
+		for s: Variant in _bot_loadouts_stocks[b_offset]:
+			typed_stocks.append(int(s))
+		simulation.set_competitor_loadout(comp_idx, typed_cards, typed_stocks)
+		if b_offset < _bot_personalities.size():
+			simulation.set_competitor_personality(comp_idx, _bot_personalities[b_offset])
+
 	if bot_enabled:
 		simulation.set_bot_controller(RaceBotController.new())
 
@@ -211,15 +320,56 @@ func start_new_race() -> void:
 	_dynamic_shot_timer = 0.0
 	_last_seen_event_count = 0
 	_race_stock_committed = false
+	_race_paused = false
+	selected_target_index = 1 if simulation.competitors.size() > 1 else -1
+
+	var skip_countdown: bool = DisplayServer.get_name() == "headless" or (GameState != null and GameState.settings != null and GameState.settings.auto_skip_animations)
+	_countdown_remaining = 0.0 if skip_countdown else 2.2
+	_last_countdown_int = -1
 
 	_rebuild_car_nodes()
 	_sync_car_transforms()
 	_sync_car_vfx()
 	if _result_panel != null:
 		_result_panel.visible = false
-	_show_toast("Largada! Use teclas 1, 2 e 3 para ativar suas cartas.", Color(0.85, 0.92, 1.0, 1.0))
+	if _pause_panel != null:
+		_pause_panel.visible = false
+	if _lbl_countdown != null:
+		_lbl_countdown.visible = (_countdown_remaining > 0.0)
 	_update_camera_label()
 	_update_hud()
+
+
+func _set_race_paused(should_pause: bool) -> void:
+	_race_paused = should_pause
+	if simulation != null:
+		simulation.paused = should_pause
+	if _pause_panel != null:
+		_pause_panel.visible = should_pause
+	if AudioManager != null:
+		AudioManager.play_sfx("click")
+
+
+func _ensure_valid_target_index() -> void:
+	if simulation == null or simulation.competitors.size() <= 1:
+		selected_target_index = -1
+		return
+	if selected_target_index <= 0 or selected_target_index >= simulation.competitors.size() or simulation.competitors[selected_target_index].finished:
+		selected_target_index = simulation.find_best_offensive_target(0)
+
+
+func _cycle_target() -> void:
+	if simulation == null or simulation.competitors.size() <= 2:
+		return
+	var start: int = maxi(selected_target_index, 0)
+	for step: int in range(1, simulation.competitors.size()):
+		var candidate: int = (start + step) % simulation.competitors.size()
+		if candidate != 0 and not simulation.competitors[candidate].finished:
+			selected_target_index = candidate
+			if AudioManager != null:
+				AudioManager.play_sfx("click")
+			_show_toast("Alvo selecionado: %s" % simulation.competitors[candidate].display_label, Color(1.0, 0.48, 0.42, 1.0))
+			return
 
 
 func _reset_session_stocks() -> void:
@@ -230,7 +380,6 @@ func _refill_stocks_and_restart() -> void:
 	_race_stock_committed = true
 	_reset_session_stocks()
 	start_new_race()
-	_show_toast("Estoque reposto (Turbo ×4, Míssil ×3, Gelo ×2).", Color(0.55, 0.95, 0.65, 1.0))
 
 
 func _commit_player_stocks_if_needed() -> void:
@@ -244,13 +393,19 @@ func _commit_player_stocks_if_needed() -> void:
 
 
 func _try_use_player_card(slot_index: int) -> void:
-	if simulation == null:
+	if simulation == null or _race_paused:
 		return
-	var res: Dictionary = simulation.use_card(0, slot_index)
+	if _countdown_remaining > 0.0:
+		_show_toast("Aguarde a largada!", Color(1.0, 0.82, 0.35, 1.0))
+		return
+	_ensure_valid_target_index()
+	var res: Dictionary = simulation.use_card(0, slot_index, selected_target_index)
 	if res.get("accepted", false):
 		_consume_new_events()
 		_update_hud()
 	else:
+		if AudioManager != null:
+			AudioManager.play_sfx("blocked")
 		var reason: String = res.get("reason", "Carta indisponível.")
 		_show_toast("Bloqueado: %s" % reason, Color(1.0, 0.55, 0.45, 1.0))
 
@@ -297,16 +452,16 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunLight"
 	sun.rotation_degrees = Vector3(-52.0, 32.0, 0.0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.3
 	sun.shadow_enabled = true
 	add_child(sun)
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.14, 0.17, 0.22, 1.0)
+	env.background_color = Color(0.08, 0.11, 0.17, 1.0) if is_championship else Color(0.14, 0.17, 0.22, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.65, 0.72, 0.82, 1.0)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_color = Color(0.68, 0.76, 0.88, 1.0)
+	env.ambient_light_energy = 0.6
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -316,7 +471,7 @@ func _build_environment() -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(220.0, 170.0)
+	plane.size = Vector2(240.0, 190.0)
 	ground.mesh = plane
 	ground.position = Vector3(0.0, -0.05, 0.0)
 	var ground_mat := StandardMaterial3D.new()
@@ -325,8 +480,39 @@ func _build_environment() -> void:
 	ground.material_override = ground_mat
 	add_child(ground)
 
+	# Torres de iluminação de estádio na Arena do Campeonato
+	if track_data != null and track_data.layout_shape == TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
+		for tower_pos: Vector3 in [
+			Vector3(-42.0, 0.0, -24.0),
+			Vector3(42.0, 0.0, -24.0),
+			Vector3(-42.0, 0.0, 24.0),
+			Vector3(42.0, 0.0, 24.0),
+		]:
+			var pylon := MeshInstance3D.new()
+			var pbox := BoxMesh.new()
+			pbox.size = Vector3(1.4, 15.0, 1.4)
+			pylon.mesh = pbox
+			pylon.position = tower_pos + Vector3(0.0, 7.5, 0.0)
+			var pmat := StandardMaterial3D.new()
+			pmat.albedo_color = Color(0.26, 0.3, 0.38, 1.0)
+			pylon.material_override = pmat
+			add_child(pylon)
 
-func _build_oval_track() -> void:
+			var lamp := MeshInstance3D.new()
+			var lbox := BoxMesh.new()
+			lbox.size = Vector3(3.4, 1.2, 1.8)
+			lamp.mesh = lbox
+			lamp.position = tower_pos + Vector3(0.0, 15.4, 0.0)
+			var lmat := StandardMaterial3D.new()
+			lmat.albedo_color = Color(1.0, 0.96, 0.82, 1.0)
+			lmat.emission_enabled = true
+			lmat.emission = Color(1.0, 0.92, 0.72, 1.0)
+			lmat.emission_energy_multiplier = 2.4
+			lamp.material_override = lmat
+			add_child(lamp)
+
+
+func _build_track() -> void:
 	_track_path = Path3D.new()
 	_track_path.name = "TrackPath"
 	var curve := Curve3D.new()
@@ -340,8 +526,9 @@ func _build_oval_track() -> void:
 	_track_path.curve = curve
 	add_child(_track_path)
 
-	_build_road_mesh(curve)
-	_build_start_finish_line(curve)
+	var width: float = track_data.track_width if track_data != null else 7.0
+	_build_road_mesh(curve, width)
+	_build_start_finish_line(curve, width)
 
 
 func _generate_track_points() -> Array[Vector3]:
@@ -349,28 +536,22 @@ func _generate_track_points() -> Array[Vector3]:
 	var points: Array[Vector3] = []
 
 	if shape == TrackData.LayoutShape.SPEEDWAY:
-		# Avenida do Porto: retões bem longos e curvas mais fechadas nas pontas
 		var straight_half: float = 34.0
 		var turn_radius: float = 11.5
 		for i: int in range(20):
-			var t: float = float(i) / 20.0
-			points.append(Vector3(lerpf(-straight_half, straight_half, t), 0.0, turn_radius))
+			points.append(Vector3(lerpf(-straight_half, straight_half, float(i) / 20.0), 0.0, turn_radius))
 		for i: int in range(20):
-			var t: float = float(i) / 20.0
-			var angle: float = lerpf(PI * 0.5, -PI * 0.5, t)
+			var angle: float = lerpf(PI * 0.5, -PI * 0.5, float(i) / 20.0)
 			points.append(Vector3(straight_half + cos(angle) * turn_radius, 0.0, sin(angle) * turn_radius))
 		for i: int in range(20):
-			var t: float = float(i) / 20.0
-			points.append(Vector3(lerpf(straight_half, -straight_half, t), 0.0, -turn_radius))
+			points.append(Vector3(lerpf(straight_half, -straight_half, float(i) / 20.0), 0.0, -turn_radius))
 		for i: int in range(20):
-			var t: float = float(i) / 20.0
-			var angle: float = lerpf(-PI * 0.5, -PI * 1.5, t)
+			var angle: float = lerpf(-PI * 0.5, -PI * 1.5, float(i) / 20.0)
 			points.append(Vector3(-straight_half + cos(angle) * turn_radius, 0.0, sin(angle) * turn_radius))
 		return points
 
 	if shape == TrackData.LayoutShape.TECHNICAL:
-		# Circuito Técnico da Praça: loop sinuoso fechado com chicanes e curvas fechadas
-		var waypoints: Array[Vector3] = [
+		return _smooth_closed_waypoints([
 			Vector3(-24.0, 0.0, 15.0),
 			Vector3(-6.0, 0.0, 15.0),
 			Vector3(4.0, 0.0, 7.0),
@@ -383,40 +564,49 @@ func _generate_track_points() -> Array[Vector3]:
 			Vector3(-22.0, 0.0, -15.0),
 			Vector3(-33.0, 0.0, -4.0),
 			Vector3(-31.0, 0.0, 10.0),
-		]
-		# Subdivisão Catmull-Rom simples para curvas fluidas sem quinas duras
-		var n: int = waypoints.size()
-		var sub_steps: int = 8
-		for i: int in range(n):
-			var p0: Vector3 = waypoints[(i - 1 + n) % n]
-			var p1: Vector3 = waypoints[i]
-			var p2: Vector3 = waypoints[(i + 1) % n]
-			var p3: Vector3 = waypoints[(i + 2) % n]
-			for s: int in range(sub_steps):
-				var t: float = float(s) / float(sub_steps)
-				var pt: Vector3 = _catmull_rom(p0, p1, p2, p3, t)
-				pt.y = 0.0
-				points.append(pt)
-		return points
+		], 8)
+
+	if shape == TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
+		return _smooth_closed_waypoints([
+			Vector3(-30.0, 0.0, 19.0),
+			Vector3(0.0, 0.0, 20.0),
+			Vector3(30.0, 0.0, 18.0),
+			Vector3(41.0, 0.0, 4.0),
+			Vector3(33.0, 0.0, -15.0),
+			Vector3(12.0, 0.0, -19.0),
+			Vector3(0.0, 0.0, -9.0),
+			Vector3(-16.0, 0.0, -20.0),
+			Vector3(-37.0, 0.0, -13.0),
+			Vector3(-41.0, 0.0, 6.0),
+		], 10)
 
 	# Padrão: OVAL
-	var straight_steps: int = 16
-	var turn_steps: int = 24
-	for i: int in range(straight_steps):
-		var t: float = float(i) / float(straight_steps)
-		points.append(Vector3(lerpf(-OVAL_STRAIGHT_HALF, OVAL_STRAIGHT_HALF, t), 0.0, OVAL_TURN_RADIUS))
-	for i: int in range(turn_steps):
-		var t: float = float(i) / float(turn_steps)
-		var angle: float = lerpf(PI * 0.5, -PI * 0.5, t)
+	for i: int in range(16):
+		points.append(Vector3(lerpf(-OVAL_STRAIGHT_HALF, OVAL_STRAIGHT_HALF, float(i) / 16.0), 0.0, OVAL_TURN_RADIUS))
+	for i: int in range(24):
+		var angle: float = lerpf(PI * 0.5, -PI * 0.5, float(i) / 24.0)
 		points.append(Vector3(OVAL_STRAIGHT_HALF + cos(angle) * OVAL_TURN_RADIUS, 0.0, sin(angle) * OVAL_TURN_RADIUS))
-	for i: int in range(straight_steps):
-		var t: float = float(i) / float(straight_steps)
-		points.append(Vector3(lerpf(OVAL_STRAIGHT_HALF, -OVAL_STRAIGHT_HALF, t), 0.0, -OVAL_TURN_RADIUS))
-	for i: int in range(turn_steps):
-		var t: float = float(i) / float(turn_steps)
-		var angle: float = lerpf(-PI * 0.5, -PI * 1.5, t)
+	for i: int in range(16):
+		points.append(Vector3(lerpf(OVAL_STRAIGHT_HALF, -OVAL_STRAIGHT_HALF, float(i) / 16.0), 0.0, -OVAL_TURN_RADIUS))
+	for i: int in range(24):
+		var angle: float = lerpf(-PI * 0.5, -PI * 1.5, float(i) / 24.0)
 		points.append(Vector3(-OVAL_STRAIGHT_HALF + cos(angle) * OVAL_TURN_RADIUS, 0.0, sin(angle) * OVAL_TURN_RADIUS))
 	return points
+
+
+func _smooth_closed_waypoints(waypoints: Array[Vector3], sub_steps: int) -> Array[Vector3]:
+	var pts: Array[Vector3] = []
+	var n: int = waypoints.size()
+	for i: int in range(n):
+		var p0: Vector3 = waypoints[(i - 1 + n) % n]
+		var p1: Vector3 = waypoints[i]
+		var p2: Vector3 = waypoints[(i + 1) % n]
+		var p3: Vector3 = waypoints[(i + 2) % n]
+		for s: int in range(sub_steps):
+			var pt: Vector3 = _catmull_rom(p0, p1, p2, p3, float(s) / float(sub_steps))
+			pt.y = 0.0
+			pts.append(pt)
+	return pts
 
 
 func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
@@ -430,17 +620,16 @@ func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) 
 	)
 
 
-func _build_road_mesh(curve: Curve3D) -> void:
+func _build_road_mesh(curve: Curve3D, width: float) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	var total_len: float = curve.get_baked_length()
-	var half_w: float = TRACK_WIDTH * 0.5
+	var half_w: float = width * 0.5
 
 	for i: int in range(CURVE_SAMPLE_COUNT):
 		var d0: float = (float(i) / float(CURVE_SAMPLE_COUNT)) * total_len
 		var d1: float = (float(i + 1) / float(CURVE_SAMPLE_COUNT)) * total_len
-
 		var xf0: Transform3D = curve.sample_baked_with_rotation(d0, true)
 		var xf1: Transform3D = curve.sample_baked_with_rotation(d1, true)
 
@@ -469,15 +658,16 @@ func _build_road_mesh(curve: Curve3D) -> void:
 	road_mesh.material_override = road_mat
 	add_child(road_mesh)
 
-	_build_border_strip(curve, half_w + 0.35, Color(0.76, 0.78, 0.82, 1.0))
-	_build_border_strip(curve, -(half_w + 0.35), Color(0.76, 0.78, 0.82, 1.0))
+	var border_col: Color = Color(0.95, 0.78, 0.22, 1.0) if is_championship else Color(0.76, 0.78, 0.82, 1.0)
+	_build_border_strip(curve, half_w + 0.4, border_col)
+	_build_border_strip(curve, -(half_w + 0.4), border_col)
 
 
 func _build_border_strip(curve: Curve3D, lateral_offset: float, color: Color) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var total_len: float = curve.get_baked_length()
-	var strip_half: float = 0.35
+	var strip_half: float = 0.4
 
 	for i: int in range(CURVE_SAMPLE_COUNT):
 		var d0: float = (float(i) / float(CURVE_SAMPLE_COUNT)) * total_len
@@ -510,14 +700,13 @@ func _build_border_strip(curve: Curve3D, lateral_offset: float, color: Color) ->
 	add_child(strip)
 
 
-func _build_start_finish_line(curve: Curve3D) -> void:
+func _build_start_finish_line(curve: Curve3D, width: float) -> void:
 	var line := MeshInstance3D.new()
 	line.name = "StartFinishLine"
 	var box := BoxMesh.new()
-	box.size = Vector3(TRACK_WIDTH, 0.05, 1.1)
+	box.size = Vector3(width, 0.05, 1.2)
 	line.mesh = box
-	var xf: Transform3D = curve.sample_baked_with_rotation(0.0, true)
-	line.transform = xf
+	line.transform = curve.sample_baked_with_rotation(0.0, true)
 	line.position.y = 0.04
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.96, 0.96, 0.96, 1.0)
@@ -551,170 +740,13 @@ func _rebuild_car_nodes() -> void:
 		follower.rotation_mode = PathFollow3D.ROTATION_ORIENTED
 		_track_path.add_child(follower)
 
-		var visual_bundle: Dictionary = _create_placeholder_car(state.car)
-		var visual: Node3D = visual_bundle["root"]
+		var bundle: Dictionary = CarMeshFactory.build_car_visual(state.car, true, state.is_player)
+		var visual: Node3D = bundle["root"]
 		visual.position = Vector3(state.lane_offset, 0.0, 0.0)
 		follower.add_child(visual)
 
 		_car_followers.append(follower)
-		_car_vfx_nodes.append(visual_bundle["vfx"])
-
-
-func _create_placeholder_car(car: CarData) -> Dictionary:
-	var root := Node3D.new()
-	root.name = "CarVisual_%s" % car.id
-
-	var body := MeshInstance3D.new()
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(1.35, 0.55, 2.75)
-	body.mesh = body_mesh
-	body.position = Vector3(0.0, 0.42, 0.0)
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = car.body_color
-	body_mat.roughness = 0.35
-	body_mat.metallic = 0.25
-	body.material_override = body_mat
-	root.add_child(body)
-
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.1, 0.42, 1.35)
-	cabin.mesh = cabin_mesh
-	cabin.position = Vector3(0.0, 0.85, 0.12)
-	var cabin_mat := StandardMaterial3D.new()
-	cabin_mat.albedo_color = Color(0.12, 0.15, 0.2, 1.0)
-	cabin_mat.roughness = 0.2
-	cabin.material_override = cabin_mat
-	root.add_child(cabin)
-
-	var nose := MeshInstance3D.new()
-	var nose_mesh := BoxMesh.new()
-	nose_mesh.size = Vector3(1.15, 0.16, 0.14)
-	nose.mesh = nose_mesh
-	nose.position = Vector3(0.0, 0.48, -1.36)
-	var nose_mat := StandardMaterial3D.new()
-	nose_mat.albedo_color = Color(1.0, 0.95, 0.72, 1.0)
-	nose_mat.emission_enabled = true
-	nose_mat.emission = Color(1.0, 0.92, 0.65, 1.0)
-	nose_mat.emission_energy_multiplier = 1.2
-	nose.material_override = nose_mat
-	root.add_child(nose)
-
-	var wheel_mat := StandardMaterial3D.new()
-	wheel_mat.albedo_color = Color(0.08, 0.08, 0.1, 1.0)
-	wheel_mat.roughness = 0.9
-	var wheel_positions: Array[Vector3] = [
-		Vector3(-0.72, 0.24, -0.82),
-		Vector3(0.72, 0.24, -0.82),
-		Vector3(-0.72, 0.24, 0.82),
-		Vector3(0.72, 0.24, 0.82),
-	]
-	for wpos: Vector3 in wheel_positions:
-		var wheel := MeshInstance3D.new()
-		var wmesh := CylinderMesh.new()
-		wmesh.top_radius = 0.24
-		wmesh.bottom_radius = 0.24
-		wmesh.height = 0.22
-		wheel.mesh = wmesh
-		wheel.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-		wheel.position = wpos
-		wheel.material_override = wheel_mat
-		root.add_child(wheel)
-
-	# --- VFX 3D de Cartas (visíveis apenas quando o efeito está ativo) ---
-	# 1. Chama de Turbo atrás do carrinho (+Z)
-	var vfx_turbo := MeshInstance3D.new()
-	var flame_mesh := BoxMesh.new()
-	flame_mesh.size = Vector3(0.95, 0.35, 2.2)
-	vfx_turbo.mesh = flame_mesh
-	vfx_turbo.position = Vector3(0.0, 0.45, 2.2)
-	var turbo_mat := StandardMaterial3D.new()
-	turbo_mat.albedo_color = Color(1.0, 0.6, 0.1, 0.95)
-	turbo_mat.emission_enabled = true
-	turbo_mat.emission = Color(1.0, 0.55, 0.05, 1.0)
-	turbo_mat.emission_energy_multiplier = 3.0
-	vfx_turbo.material_override = turbo_mat
-	vfx_turbo.visible = false
-	root.add_child(vfx_turbo)
-
-	# 2. Alerta/Impacto de Míssil (halo vermelho acima do carro)
-	var vfx_missile := MeshInstance3D.new()
-	var missile_mesh := SphereMesh.new()
-	missile_mesh.radius = 0.9
-	missile_mesh.height = 1.8
-	vfx_missile.mesh = missile_mesh
-	vfx_missile.position = Vector3(0.0, 1.55, 0.0)
-	var missile_mat := StandardMaterial3D.new()
-	missile_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	missile_mat.albedo_color = Color(1.0, 0.18, 0.15, 0.65)
-	missile_mat.emission_enabled = true
-	missile_mat.emission = Color(1.0, 0.2, 0.15, 1.0)
-	missile_mat.emission_energy_multiplier = 2.6
-	vfx_missile.material_override = missile_mat
-	vfx_missile.visible = false
-	root.add_child(vfx_missile)
-
-	# 3. Bloco translúcido de Congelamento em volta do carro
-	var vfx_freeze := MeshInstance3D.new()
-	var ice_mesh := BoxMesh.new()
-	ice_mesh.size = Vector3(1.9, 1.35, 3.35)
-	vfx_freeze.mesh = ice_mesh
-	vfx_freeze.position = Vector3(0.0, 0.68, 0.0)
-	var ice_mat := StandardMaterial3D.new()
-	ice_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ice_mat.albedo_color = Color(0.35, 0.9, 1.0, 0.5)
-	ice_mat.emission_enabled = true
-	ice_mat.emission = Color(0.25, 0.82, 1.0, 1.0)
-	ice_mat.emission_energy_multiplier = 1.8
-	vfx_freeze.material_override = ice_mat
-	vfx_freeze.visible = false
-	root.add_child(vfx_freeze)
-
-	# 4. Domo protetor do Escudo
-	var vfx_shield := MeshInstance3D.new()
-	var shield_mesh := SphereMesh.new()
-	shield_mesh.radius = 1.95
-	shield_mesh.height = 2.1
-	vfx_shield.mesh = shield_mesh
-	vfx_shield.position = Vector3(0.0, 0.72, 0.0)
-	var shield_mat := StandardMaterial3D.new()
-	shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shield_mat.albedo_color = Color(0.28, 0.94, 0.56, 0.34)
-	shield_mat.emission_enabled = true
-	shield_mat.emission = Color(0.25, 0.9, 0.55, 1.0)
-	shield_mat.emission_energy_multiplier = 1.7
-	vfx_shield.material_override = shield_mat
-	vfx_shield.visible = false
-	root.add_child(vfx_shield)
-
-	# 5. Pulso de Recuperação
-	var vfx_recovery := MeshInstance3D.new()
-	var rec_mesh := CylinderMesh.new()
-	rec_mesh.top_radius = 1.65
-	rec_mesh.bottom_radius = 1.65
-	rec_mesh.height = 0.25
-	vfx_recovery.mesh = rec_mesh
-	vfx_recovery.position = Vector3(0.0, 0.35, 0.0)
-	var rec_mat := StandardMaterial3D.new()
-	rec_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rec_mat.albedo_color = Color(0.86, 0.52, 1.0, 0.65)
-	rec_mat.emission_enabled = true
-	rec_mat.emission = Color(0.86, 0.52, 1.0, 1.0)
-	rec_mat.emission_energy_multiplier = 2.4
-	vfx_recovery.material_override = rec_mat
-	vfx_recovery.visible = false
-	root.add_child(vfx_recovery)
-
-	return {
-		"root": root,
-		"vfx": {
-			"turbo": vfx_turbo,
-			"missile": vfx_missile,
-			"freeze": vfx_freeze,
-			"shield": vfx_shield,
-			"recovery": vfx_recovery,
-		},
-	}
+		_car_vfx_nodes.append(bundle["vfx"])
 
 
 func _sync_car_transforms() -> void:
@@ -741,10 +773,12 @@ func _sync_car_vfx() -> void:
 		var freeze_node: MeshInstance3D = vfx["freeze"]
 		var shield_node: MeshInstance3D = vfx["shield"]
 		var recovery_node: MeshInstance3D = vfx["recovery"]
+		var target_node: MeshInstance3D = vfx["target"]
 
-		turbo_node.visible = state.has_active_effect_type(CardData.EffectType.TURBO)
-		if turbo_node.visible:
-			turbo_node.scale = Vector3(1.0, 1.0, pulse)
+		var has_boost: bool = state.has_active_effect_type(CardData.EffectType.TURBO) or state.has_active_effect_type(CardData.EffectType.FINAL_SURGE)
+		turbo_node.visible = has_boost
+		if has_boost:
+			turbo_node.scale = Vector3(1.15 if state.has_active_effect_type(CardData.EffectType.FINAL_SURGE) else 1.0, 1.0, pulse)
 
 		missile_node.visible = state.has_active_effect_type(CardData.EffectType.MISSILE)
 		if missile_node.visible:
@@ -760,6 +794,10 @@ func _sync_car_vfx() -> void:
 		if recovery_node.visible:
 			recovery_node.scale = Vector3(pulse, 1.0, pulse)
 
+		target_node.visible = (is_championship and i == selected_target_index and not state.finished and not simulation.race_finished)
+		if target_node.visible:
+			target_node.scale = Vector3.ONE * (0.94 + 0.1 * sin(simulation.elapsed_time * 10.0))
+
 
 func _consume_new_events() -> void:
 	if simulation == null:
@@ -769,6 +807,21 @@ func _consume_new_events() -> void:
 		_last_seen_event_count += 1
 		var color: Color = ev.get("accent_color", Color.WHITE)
 		_show_toast(ev.get("message", ""), color)
+		if AudioManager != null:
+			if ev.get("type", "") == "shield_blocked":
+				AudioManager.play_sfx("shield", 1.25)
+			else:
+				match int(ev.get("effect_type", 0)):
+					CardData.EffectType.TURBO, CardData.EffectType.FINAL_SURGE:
+						AudioManager.play_sfx("turbo")
+					CardData.EffectType.MISSILE:
+						AudioManager.play_sfx("missile")
+					CardData.EffectType.FREEZE:
+						AudioManager.play_sfx("freeze")
+					CardData.EffectType.SHIELD:
+						AudioManager.play_sfx("shield")
+					CardData.EffectType.RECOVERY:
+						AudioManager.play_sfx("recovery")
 
 
 func _show_toast(text: String, color: Color) -> void:
@@ -796,7 +849,7 @@ func _update_camera(delta: float) -> void:
 	var lerp_speed: float = 3.2
 
 	if camera_mode == CameraMode.DYNAMIC_BROADCAST:
-		if simulation != null and not simulation.race_finished:
+		if simulation != null and not simulation.race_finished and _countdown_remaining <= 0.0:
 			_dynamic_shot_timer += delta
 			if _dynamic_shot_timer >= DYNAMIC_SHOT_DURATION:
 				_dynamic_shot_timer = 0.0
@@ -807,11 +860,12 @@ func _update_camera(delta: float) -> void:
 		if shot["type"] == "fixed":
 			var base_target: Vector3 = shot["target"]
 			var base_pos: Vector3 = shot["pos"]
+			var arena_scale: float = 1.15 if is_championship else 1.0
 			desired_target = base_target
-			desired_pos = base_target + (base_pos - base_target) * camera_zoom
+			desired_pos = base_target + (base_pos - base_target) * (camera_zoom * arena_scale)
 			lerp_speed = 2.6
 		else:
-			var mid: Vector3 = _get_peloton_midpoint()
+			var mid: Vector3 = _get_focus_midpoint()
 			var shot_offset: Vector3 = shot["offset"]
 			desired_target = mid
 			desired_pos = mid + (shot_offset * camera_zoom)
@@ -828,13 +882,19 @@ func _update_camera(delta: float) -> void:
 	_camera.look_at(_camera_look_current, Vector3.UP)
 
 
-func _get_peloton_midpoint() -> Vector3:
+func _get_focus_midpoint() -> Vector3:
 	if _car_followers.is_empty():
 		return Vector3.ZERO
-	var sum := Vector3.ZERO
-	for follower: PathFollow3D in _car_followers:
-		sum += follower.global_position
-	return sum / float(_car_followers.size())
+	if not is_championship:
+		var sum := Vector3.ZERO
+		for follower: PathFollow3D in _car_followers:
+			sum += follower.global_position
+		return sum / float(_car_followers.size())
+	# Em campeonatos de 8 carros, acompanha o jogador e o alvo selecionado para manter leitura clara!
+	var p_pos: Vector3 = _car_followers[0].global_position
+	if selected_target_index > 0 and selected_target_index < _car_followers.size():
+		return p_pos.lerp(_car_followers[selected_target_index].global_position, 0.35)
+	return p_pos
 
 
 func _build_hud() -> void:
@@ -842,7 +902,7 @@ func _build_hud() -> void:
 	canvas.name = "RaceHUD"
 	add_child(canvas)
 
-	# 1. Barra superior (volta, posição, cronômetro)
+	# 1. Barra superior
 	var top_panel := PanelContainer.new()
 	top_panel.anchor_left = 0.0
 	top_panel.anchor_right = 1.0
@@ -870,12 +930,12 @@ func _build_hud() -> void:
 	_lbl_timer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(_lbl_timer)
 
-	# 2. Banner de eventos (ativação de cartas / alertas)
+	# 2. Banner de eventos
 	_toast_panel = PanelContainer.new()
 	_toast_panel.anchor_left = 0.5
 	_toast_panel.anchor_right = 0.5
-	_toast_panel.offset_left = -260.0
-	_toast_panel.offset_right = 260.0
+	_toast_panel.offset_left = -280.0
+	_toast_panel.offset_right = 280.0
 	_toast_panel.offset_top = 62.0
 	_toast_panel.offset_bottom = 100.0
 	_toast_panel.visible = false
@@ -886,42 +946,98 @@ func _build_hud() -> void:
 	_lbl_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_toast_panel.add_child(_lbl_toast)
 
-	# 3. Painel superior-esquerdo (classificação + efeitos ativos)
+	# 3. Classificação ao vivo (adapta altura para 8 carros)
 	var info_panel := PanelContainer.new()
 	info_panel.offset_left = 16.0
 	info_panel.offset_top = 64.0
-	info_panel.offset_right = 430.0
-	info_panel.offset_bottom = 188.0
+	info_panel.offset_right = 410.0
+	info_panel.offset_bottom = 310.0 if is_championship else 188.0
 	canvas.add_child(info_panel)
 
 	_lbl_standings = Label.new()
 	_lbl_standings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_panel.add_child(_lbl_standings)
 
-	# 4. Painel superior-direito (cartas conhecidas do rival)
+	# 4. Painel superior-direito (cartas do rival ou alvo do campeonato)
 	var rival_panel := PanelContainer.new()
 	rival_panel.anchor_left = 1.0
 	rival_panel.anchor_right = 1.0
-	rival_panel.offset_left = -300.0
+	rival_panel.offset_left = -310.0
 	rival_panel.offset_top = 64.0
 	rival_panel.offset_right = -16.0
-	rival_panel.offset_bottom = 188.0
+	rival_panel.offset_bottom = 196.0
 	canvas.add_child(rival_panel)
 
 	_lbl_rival_cards = Label.new()
 	_lbl_rival_cards.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rival_panel.add_child(_lbl_rival_cards)
 
-	# 5. Painel central de resultado
+	# 5. Contagem regressiva central (3... 2... 1... VAI!)
+	_lbl_countdown = Label.new()
+	_lbl_countdown.anchor_left = 0.5
+	_lbl_countdown.anchor_right = 0.5
+	_lbl_countdown.anchor_top = 0.5
+	_lbl_countdown.anchor_bottom = 0.5
+	_lbl_countdown.offset_left = -120.0
+	_lbl_countdown.offset_right = 120.0
+	_lbl_countdown.offset_top = -60.0
+	_lbl_countdown.offset_bottom = 60.0
+	_lbl_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_countdown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_countdown.add_theme_font_size_override("font_size", 76)
+	_lbl_countdown.modulate = Color(1.0, 0.88, 0.28, 1.0)
+	_lbl_countdown.visible = false
+	canvas.add_child(_lbl_countdown)
+
+	# 6. Painel de Pausa Offline (Esc)
+	_pause_panel = PanelContainer.new()
+	_pause_panel.anchor_left = 0.5
+	_pause_panel.anchor_right = 0.5
+	_pause_panel.anchor_top = 0.5
+	_pause_panel.anchor_bottom = 0.5
+	_pause_panel.offset_left = -210.0
+	_pause_panel.offset_right = 210.0
+	_pause_panel.offset_top = -120.0
+	_pause_panel.offset_bottom = 120.0
+	_pause_panel.visible = false
+	canvas.add_child(_pause_panel)
+
+	var pause_box := VBoxContainer.new()
+	pause_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	pause_box.add_theme_constant_override("separation", 12)
+	_pause_panel.add_child(pause_box)
+
+	var pause_title := Label.new()
+	pause_title.text = "CORRIDA PAUSADA"
+	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pause_title.add_theme_font_size_override("font_size", 22)
+	pause_box.add_child(pause_title)
+
+	var btn_resume := Button.new()
+	btn_resume.text = "Retomar Corrida (Esc)"
+	btn_resume.pressed.connect(func() -> void: _set_race_paused(false))
+	pause_box.add_child(btn_resume)
+
+	var btn_leave := Button.new()
+	btn_leave.text = "Voltar para a Cidade" if campaign_mode else "Reiniciar Corrida"
+	btn_leave.pressed.connect(func() -> void:
+		if campaign_mode:
+			GameState.go_to_city()
+		else:
+			start_new_race()
+	)
+	pause_box.add_child(btn_leave)
+
+	# 7. Painel central de resultado
 	_result_panel = PanelContainer.new()
 	_result_panel.anchor_left = 0.5
 	_result_panel.anchor_right = 0.5
 	_result_panel.anchor_top = 0.5
 	_result_panel.anchor_bottom = 0.5
-	_result_panel.offset_left = -280.0
-	_result_panel.offset_right = 280.0
-	_result_panel.offset_top = -140.0
-	_result_panel.offset_bottom = 140.0
+	_result_panel.offset_left = -310.0
+	_result_panel.offset_right = 310.0
+	_result_panel.offset_top = -195.0
+	_result_panel.offset_bottom = 195.0
 	_result_panel.visible = false
 	canvas.add_child(_result_panel)
 
@@ -956,7 +1072,7 @@ func _build_hud() -> void:
 		btn_refill_result.pressed.connect(_refill_stocks_and_restart)
 		result_btns.add_child(btn_refill_result)
 
-	# 6. Área inferior: 3 botões de cartas + controles de câmera/teste
+	# 8. Área inferior: 3 botões de cartas + utilidades
 	var bottom_vbox := VBoxContainer.new()
 	bottom_vbox.anchor_left = 0.0
 	bottom_vbox.anchor_right = 1.0
@@ -969,7 +1085,6 @@ func _build_hud() -> void:
 	bottom_vbox.add_theme_constant_override("separation", 6)
 	canvas.add_child(bottom_vbox)
 
-	# Fileira dos 3 slots de cartas
 	var cards_row := HBoxContainer.new()
 	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards_row.add_theme_constant_override("separation", 14)
@@ -978,13 +1093,12 @@ func _build_hud() -> void:
 	_card_buttons.clear()
 	for idx: int in range(3):
 		var cbtn := Button.new()
-		cbtn.custom_minimum_size = Vector2(230.0, 62.0)
+		cbtn.custom_minimum_size = Vector2(235.0, 62.0)
 		var captured_idx: int = idx
 		cbtn.pressed.connect(func() -> void: _try_use_player_card(captured_idx))
 		cards_row.add_child(cbtn)
 		_card_buttons.append(cbtn)
 
-	# Barra de utilidades
 	var bottom_panel := PanelContainer.new()
 	bottom_vbox.add_child(bottom_panel)
 
@@ -1008,10 +1122,16 @@ func _build_hud() -> void:
 		_btn_bot_toggle.pressed.connect(_toggle_bot)
 		bottom_bar.add_child(_btn_bot_toggle)
 	else:
-		var btn_abort := Button.new()
-		btn_abort.text = "Abandonar → Cidade"
-		btn_abort.pressed.connect(func() -> void: GameState.go_to_city())
-		bottom_bar.add_child(btn_abort)
+		var btn_pause := Button.new()
+		btn_pause.text = "Pausa (Esc)"
+		btn_pause.pressed.connect(func() -> void: _set_race_paused(true))
+		bottom_bar.add_child(btn_pause)
+
+	if is_championship:
+		_btn_target = Button.new()
+		_btn_target.text = "Trocar Alvo (T)"
+		_btn_target.pressed.connect(_cycle_target)
+		bottom_bar.add_child(_btn_target)
 
 	var btn_cam := Button.new()
 	btn_cam.text = "Travar Carro (C)"
@@ -1048,24 +1168,30 @@ func _update_hud() -> void:
 		return
 
 	var player: RaceSimulation.CompetitorState = simulation.competitors[0]
+	var total_racers: int = simulation.competitors.size()
 	_lbl_lap.text = "%s  |  VOLTA %d/%d" % [track_data.display_name, player.current_lap, track_data.total_laps]
-	_lbl_pos.text = "JOGADOR: %dº LUGAR" % player.placement
+	_lbl_pos.text = "POSIÇÃO: %dº / %d" % [player.placement, total_racers]
 	_lbl_timer.text = "TEMPO %s" % _format_time(simulation.elapsed_time)
 
-	# Telemetria / Classificação
 	var lines: Array[String] = []
 	for state: RaceSimulation.CompetitorState in simulation.get_standings():
 		var pct: float = simulation.get_total_progress_ratio(state) * 100.0
-		var status_str: String = "CHEGOU (%s)" % _format_time(state.finish_time) if state.finished else "V%d/%d · %.0f%% · %.1f m/s" % [state.current_lap, track_data.total_laps, pct, state.current_speed]
+		var tag_self: String = "▶ " if state.is_player else ("🎯 " if (is_championship and state.index == selected_target_index) else "   ")
+		var status_str: String = _format_time(state.finish_time) if state.finished else "V%d · %.0f%%" % [state.current_lap, pct]
 		var fx_tags: Array[String] = []
 		for eff: RaceSimulation.ActiveEffect in state.active_effects:
-			fx_tags.append("%s %.1fs" % [eff.card_name.to_upper(), eff.remaining_time])
-		var fx_str: String = "" if fx_tags.is_empty() else " [%s]" % ", ".join(fx_tags)
-		lines.append("%dº %s — %s%s" % [state.placement, state.car.display_name, status_str, fx_str])
+			fx_tags.append("%s" % eff.card_name.to_upper())
+		var fx_str: String = "" if fx_tags.is_empty() else " [%s]" % ",".join(fx_tags)
+		lines.append("%s%dº %s — %s%s" % [tag_self, state.placement, state.display_label, status_str, fx_str])
 	_lbl_standings.text = "\n".join(lines)
 
-	# Cartas do Rival (visíveis ao jogador conforme decisão confirmada)
-	if simulation.competitors.size() > 1:
+	if is_championship:
+		var target_name: String = "Nenhum"
+		if selected_target_index > 0 and selected_target_index < simulation.competitors.size():
+			var t_state: RaceSimulation.CompetitorState = simulation.competitors[selected_target_index]
+			target_name = "%dº %s" % [t_state.placement, t_state.display_label]
+		_lbl_rival_cards.text = "CAMPEONATO (8 CARROS)\nAlvo ofensivo [T]:\n🎯 %s\n\nPódio: 1º/2º/3º ganham prêmio maior!" % target_name
+	elif simulation.competitors.size() > 1:
 		var rival: RaceSimulation.CompetitorState = simulation.competitors[1]
 		var r_lines: Array[String] = ["CARTAS DO RIVAL (%s):" % ("BOT ON" if bot_enabled else "BOT OFF")]
 		for slot: RaceSimulation.CardSlotState in rival.card_slots:
@@ -1073,7 +1199,6 @@ func _update_hud() -> void:
 			r_lines.append("• %s — %s" % [slot.card.display_name, r_state])
 		_lbl_rival_cards.text = "\n".join(r_lines)
 
-	# Botões das 3 cartas do jogador
 	for i: int in range(_card_buttons.size()):
 		var btn: Button = _card_buttons[i]
 		if i >= player.card_slots.size():
@@ -1082,7 +1207,7 @@ func _update_hud() -> void:
 		btn.visible = true
 		var slot: RaceSimulation.CardSlotState = player.card_slots[i]
 		var state_tag: String = "PRONTO"
-		var usable: bool = simulation.can_use_card_slot(0, i)
+		var usable: bool = _countdown_remaining <= 0.0 and not _race_paused and simulation.can_use_card_slot(0, i, selected_target_index)
 		if slot.stock_remaining <= 0:
 			state_tag = "SEM ESTOQUE"
 		elif slot.uses_this_race >= slot.card.max_uses_per_race:
@@ -1091,6 +1216,8 @@ func _update_hud() -> void:
 			state_tag = "RECARGA %.1fs" % slot.cooldown_remaining
 		elif slot.card.effect_type == CardData.EffectType.RECOVERY and not player.has_debuff():
 			state_tag = "AGUARD. DEBUFF"
+		elif slot.card.effect_type == CardData.EffectType.FINAL_SURGE and player.current_lap < track_data.total_laps:
+			state_tag = "SÓ NA ÚLT. VOLTA"
 		else:
 			state_tag = "PRONTO (%d/%d)" % [slot.uses_this_race, slot.card.max_uses_per_race]
 
@@ -1100,29 +1227,32 @@ func _update_hud() -> void:
 
 	# Resultado final
 	if simulation.race_finished and not _result_panel.visible:
-		var winner: RaceSimulation.CompetitorState = simulation.get_winner()
-		var player_won: bool = (winner != null and winner.index == 0)
+		var player_placement: int = player.placement
+		var player_won: bool = (player_placement == 1)
 
 		if campaign_mode and GameState != null:
 			var used_cards: Dictionary = simulation.get_used_cards_summary(0)
-			_campaign_outcome = GameState.complete_pending_race(player_won, used_cards)
+			_campaign_outcome = GameState.complete_pending_race(player_placement, used_cards)
 			_race_stock_committed = true
 		else:
 			_commit_player_stocks_if_needed()
 
-		var header: String = "VITÓRIA!" if player_won else "DERROTA"
-		var summary: Array[String] = [
-			header,
-			"Vencedor: %s" % winner.car.display_name,
-			"",
-		]
-		for state: RaceSimulation.CompetitorState in simulation.get_standings():
-			summary.append("%dº %s — %s" % [state.placement, state.car.display_name, _format_time(state.finish_time)])
+		if AudioManager != null:
+			AudioManager.play_sfx("victory" if player_won else "finish")
+
+		var header: String = "CAMPEÃO! (1º LUGAR)" if (is_championship and player_won) else ("VITÓRIA!" if player_won else "CLASSIFICAÇÃO: %dº LUGAR" % player_placement)
+		var summary: Array[String] = [header, ""]
+		var standings: Array[RaceSimulation.CompetitorState] = simulation.get_standings()
+		var show_limit: int = mini(standings.size(), 8)
+		for idx: int in range(show_limit):
+			var st: RaceSimulation.CompetitorState = standings[idx]
+			summary.append("%dº %s — %s" % [st.placement, st.display_label, _format_time(st.finish_time)])
 
 		if campaign_mode:
 			var coins_earned: int = int(_campaign_outcome.get("coins_earned", 0))
+			var trophy_line: String = "  🏆 NOVO TROFÉU DE CAMPEONATO!" if bool(_campaign_outcome.get("earned_new_trophy", false)) else ""
 			summary.append("")
-			summary.append("Recompensa: +%d moedas (Saldo atual: %d)" % [coins_earned, GameState.profile.coins])
+			summary.append("Recompensa: +%d moedas (Saldo: %d)%s" % [coins_earned, GameState.profile.coins, trophy_line])
 
 		var spent_parts: Array[String] = []
 		var kept_parts: Array[String] = []

@@ -1,34 +1,33 @@
 # Pack Shift Rivals
 
-Jogo 3D estilizado de coleção de miniaturas de carrinhos, digitalização por scanner e corridas estratégicas automáticas com cartas consumíveis, desenvolvido em **Godot 4.7.2 (GDScript)** para PC (single-player offline na V1).
+Jogo 3D estilizado de coleção de miniaturas de carrinhos, exploração urbana em primeira pessoa, digitalização por scanner e corridas estratégicas automáticas (1v1 e Campeonatos de 8 carrinhos) com cartas consumíveis, desenvolvido em **Godot 4.7.2 (GDScript)** para PC (**100% single-player offline**).
 
-> **Situação atual:** Marco **M0** (preparação inicial e documentação base). Nenhum sistema de gameplay foi implementado ainda.
+> **Situação atual:** Marcos **M0 a M5 concluídos e validados** (25/25 testes automatizados passando). Próxima etapa: playtest geral e preparação de build/arte final (**M6**, ver [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)).
 
-## Documentação (Fonte Única de Verdade)
+## O que está jogável
 
-- [docs/PLANO_MESTRE.md](docs/PLANO_MESTRE.md) — visão completa (GDD, TDD inicial, roadmap e regras de escopo).
-- [docs/DECISOES.md](docs/DECISOES.md) — decisões confirmadas pelo criador, com data.
-- [docs/BACKLOG.md](docs/BACKLOG.md) — tarefas priorizadas por marco (P0–P3).
-- [docs/STACK.md](docs/STACK.md) — versões exatas das ferramentas e ambiente local.
-- [docs/TESTES.md](docs/TESTES.md) — roteiros e critérios de validação.
-- [AGENTS.md](AGENTS.md) e [CLAUDE.md](CLAUDE.md) — regras compartilhadas de trabalho com agentes de IA.
+- **Menu Principal & Opções:** `Continuar`, `Novo Jogo`, `Opções` (volumes independentes, tela cheia, sensibilidade do mouse, pular animações) e save offline automático (`user://save_v1.json` + backup `.bak`).
+- **Cidade 3D em Primeira Pessoa (`WASD` + `Shift` + Mouse + `E`):**
+  - **Sua Casa:** computador, **Scanner 3D** com preview giratório, estante 3D com suas miniaturas e mesa com seus **Troféus de Campeonato**.
+  - **3 Lojas distintas:** **MiniBox Clássica** (Série 1 & Cartas), **Garagem Turbo Pro** (Classes B/A & Cartas Pro) e **Boutique Colecionador** (Cofre Raro/Épico/Lendário garantido).
+  - **Bar Rota 88:** 3 rivais de **Classes C, B e A** com personalidades de IA distintas.
+  - **3 Rivais de Rua:** Lucas (Circuito Oval), Marina (Avenida do Porto — Velocidade) e Kaio (Circuito Técnico — Curvas).
+  - **Praça de Campeonatos:** 2 eventos de **8 carrinhos simultâneos** (Classe B e Classe A) na Arena do Campeonato.
+- **Corridas 3D Isométricas Dinâmicas (`1`, `2`, `3` Cartas · `T` Alvo · `C` Travar Carro · `V` Ângulo · `Scroll` Zoom · `Esc` Pausa):**
+  - 12 carros originais (5 silhuetas 3D, 5 raridades), 6 cartas consumíveis (`Turbo`, `Míssil`, `Gelo`, `Escudo`, `Recuperação`, `Impulso Final`), 4 pistas 3D e áudio 100% procedural original.
 
-## Requisitos
+## Como abrir e rodar testes
 
-- **Godot Engine 4.7.2-stable** (edição padrão GDScript, não .NET).
-- **Git** (com Git LFS disponível se necessário para assets binários futuros).
-
-## Como abrir e validar
-
-1. Abra a **Godot 4.7.2** e importe o arquivo `project.godot` na raiz deste repositório.
-2. Pelo terminal (com `godot` no `PATH`):
+1. Abra a **Godot 4.7.2** → se o editor já estava aberto, clique em **Projeto → Recarregar Projeto Atual** (para carregar os autoloads `AudioManager` e `GameState`) → aperte **F5**.
+2. Pelo terminal:
 
 ```bash
-godot --version
 godot --headless --path . --editor --quit
-godot --path .
+godot --headless --path . --script res://tests/unit/test_race_simulation.gd
+godot --headless --path . --script res://tests/unit/test_m2_systems.gd
+godot --headless --path . --script res://tests/unit/test_m4_m5_championship_and_polish.gd
 ```
 
-## Próximo passo
+## Documentação
 
-Após aprovar o M0, iniciar o **Marco M1** (protótipo greybox da corrida automática 1v1 com tempo-base previsível e cartas).
+- [docs/PLANO_MESTRE.md](docs/PLANO_MESTRE.md) · [docs/DECISOES.md](docs/DECISOES.md) · [docs/BACKLOG.md](docs/BACKLOG.md) · [docs/STACK.md](docs/STACK.md) · [docs/TESTES.md](docs/TESTES.md) · [docs/ART_BIBLE.md](docs/ART_BIBLE.md) · [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)

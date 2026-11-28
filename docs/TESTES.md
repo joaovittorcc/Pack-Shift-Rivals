@@ -43,3 +43,14 @@ Registro dos testes executados por marco. Nenhuma tarefa deve ser marcada como c
 - [x] Pistas contrastantes: `Vento GT` vence `Sirocco GT` na `Avenida do Porto` (`37.65s` vs `38.27s`), e `Sirocco GT` vence `Vento GT` no `Circuito Técnico da Praça` (`34.55s` vs `35.48s`).
 - [x] Catálogo expandido (6 carros, 5 cartas, 3 pistas, 2 pacotes, 3 rivais) e boot headless de `city_hub.tscn` em 1ª pessoa com `0` erros.
 - [ ] Playtest visual da cidade em 1ª pessoa + 3 pistas + Escudo/Recuperação pelo criador.
+
+## Casos Técnicos Executados para M4 + M5 (`tests/unit/test_m4_m5_championship_and_polish.gd`, 2026-11-28)
+
+- [x] Campeonato com 8 carrinhos conclui 3 voltas sem intervenção humana, 100% determinístico entre 60 e 144 FPS (`28` eventos de bots), zero disparos após a chegada.
+- [x] Seleção de alvo em corrida de 8 carros atinge exatamente o competidor escolhido.
+- [x] `Impulso Final` é recusado nas voltas anteriores sem gastar estoque e ativa corretamente na última volta.
+- [x] Pausa (`paused = true`) congela ticks e impede qualquer ativação/consumo de carta.
+- [x] 3 lojas têm catálogos próprios e o Cofre da Boutique garante 100% Raro/Épico/Lendário em 30 sorteios.
+- [x] Persistência de Troféus de Campeonato (`save_v1.json`) e Configurações de PC (`settings_v1.json`) validada.
+- [x] Total: **25/25 testes automatizados passando** + boot headless de `main_menu.tscn`, `city_hub.tscn` e `race_greybox.tscn` com `0` erros.
+- [ ] Playtest geral do criador (1ª pessoa, 3 lojas, Bar Rota 88, Campeonato 8 carros, áudio e opções).

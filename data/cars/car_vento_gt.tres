@@ -5,10 +5,13 @@
 [resource]
 script = ExtResource("1_car_script")
 id = "car_vento_gt"
-display_name = "Vento GT (Jogador)"
+display_name = "Vento GT"
+lore_tagline = "Cupê esportivo equilibrado com ótima velocidade final em retões."
 car_class = "B"
 rarity = "comum"
+body_style = 1
 max_speed = 78.0
 acceleration = 64.0
 handling = 66.0
 body_color = Color(0.16, 0.62, 0.98, 1)
+trim_color = Color(0.92, 0.96, 1, 1)
