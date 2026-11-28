@@ -25,6 +25,7 @@ enum CameraMode {
 
 var simulation: RaceSimulation
 var camera_mode: CameraMode = CameraMode.OVERVIEW_TILTED
+var camera_zoom: float = 1.0
 
 var _track_path: Path3D
 var _camera: Camera3D
@@ -66,6 +67,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			start_new_race()
 		elif key_event.keycode == KEY_C:
 			_toggle_camera_mode()
+	elif event is InputEventMouseButton and event.pressed:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera_zoom = clampf(camera_zoom - 0.08, 0.55, 1.8)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera_zoom = clampf(camera_zoom + 0.08, 0.55, 1.8)
 
 
 func start_new_race() -> void:
@@ -277,15 +284,15 @@ func _build_start_finish_line() -> void:
 	add_child(line)
 
 
-const OVERVIEW_CAMERA_POS: Vector3 = Vector3(34.0, 38.0, 38.0)
-const OVERVIEW_CAMERA_TARGET: Vector3 = Vector3(-2.0, 0.0, 0.0)
-const FOLLOW_CAMERA_OFFSET: Vector3 = Vector3(16.0, 20.0, 18.0)
+const OVERVIEW_CAMERA_POS: Vector3 = Vector3(52.0, 60.0, 68.0)
+const OVERVIEW_CAMERA_TARGET: Vector3 = Vector3(4.0, 0.0, 4.0)
+const FOLLOW_CAMERA_OFFSET: Vector3 = Vector3(24.0, 28.0, 26.0)
 
 
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "RaceCamera"
-	_camera.fov = 42.0
+	_camera.fov = 45.0
 	_camera.position = OVERVIEW_CAMERA_POS
 	add_child(_camera)
 	_camera.look_at(OVERVIEW_CAMERA_TARGET, Vector3.UP)
@@ -396,11 +403,13 @@ func _update_camera(delta: float) -> void:
 	if _camera == null:
 		return
 	if camera_mode == CameraMode.OVERVIEW_TILTED:
-		_camera.position = _camera.position.lerp(OVERVIEW_CAMERA_POS, clampf(delta * 5.0, 0.0, 1.0))
+		var offset: Vector3 = (OVERVIEW_CAMERA_POS - OVERVIEW_CAMERA_TARGET) * camera_zoom
+		var target_pos: Vector3 = OVERVIEW_CAMERA_TARGET + offset
+		_camera.position = _camera.position.lerp(target_pos, clampf(delta * 6.0, 0.0, 1.0))
 		_camera.look_at(OVERVIEW_CAMERA_TARGET, Vector3.UP)
 	elif not _car_followers.is_empty():
 		var player_pos: Vector3 = _car_followers[0].global_position
-		var follow_pos: Vector3 = player_pos + FOLLOW_CAMERA_OFFSET
+		var follow_pos: Vector3 = player_pos + (FOLLOW_CAMERA_OFFSET * camera_zoom)
 		_camera.position = _camera.position.lerp(follow_pos, clampf(delta * 6.0, 0.0, 1.0))
 		_camera.look_at(player_pos, Vector3.UP)
 
