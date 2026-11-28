@@ -27,6 +27,7 @@ const WORLD_LIMIT: float = 114.0
 
 var _manifest: Dictionary = {}
 var _markers: Dictionary = {}
+var _sky_controller: DayNightSkyController
 var _city_root: Node3D
 var _garage_door: Node3D
 var _garage_door_open: bool = true
@@ -131,6 +132,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key: Key = (event as InputEventKey).keycode
 		if key == KEY_E and not _active_interactable.is_empty():
 			_trigger_interactable(_active_interactable)
+		elif key == KEY_N and _sky_controller != null:
+			var clock_txt: String = _sky_controller.advance_phase()
+			if AudioManager != null:
+				AudioManager.play_sfx("click")
+			if _ui != null:
+				_ui.show_toast("Horário alterado: %s" % clock_txt, Color(1.0, 0.88, 0.42, 1.0))
 		elif key == KEY_G or key == KEY_M:
 			_set_gps_open(true)
 		elif key == KEY_TAB or key == KEY_I:
@@ -184,55 +191,30 @@ func _marker_vec(marker_name: String, fallback: Vector3 = Vector3.ZERO) -> Vecto
 	return fallback
 
 
-# --- 1. ATMOSFERA & ILUMINAÇÃO (DIREÇÃO V3 — SIMULADOR INDIE DA STEAM) ---
+# --- 1. ATMOSFERA & CÉU VIVO COM CICLO DIA/NOITE ---
 
 func _build_environment() -> void:
-	var sun := DirectionalLight3D.new()
-	sun.name = "SunLight"
-	sun.rotation_degrees = Vector3(-44.0, 38.0, 0.0)
-	sun.light_color = Color(1.0, 0.94, 0.84, 1.0)
-	sun.light_energy = 1.45
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.6
-	sun.shadow_bias = 0.08
-	sun.directional_shadow_max_distance = 165.0
-	add_child(sun)
+	_sky_controller = DayNightSkyController.new()
+	_sky_controller.name = "DayNightSky"
+	add_child(_sky_controller)
 
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.24, 0.56, 0.92, 1.0)
-	sky_mat.sky_horizon_color = Color(0.76, 0.88, 0.98, 1.0)
-	sky_mat.ground_bottom_color = Color(0.32, 0.36, 0.34, 1.0)
-	sky_mat.ground_horizon_color = Color(0.68, 0.78, 0.88, 1.0)
-	sky_mat.sun_angle_max = 26.0
-	sky_mat.sun_curve = 0.14
-
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.62
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.86
-	env.ssao_enabled = true
-	env.ssao_radius = 1.15
-	env.ssao_intensity = 1.65
-	env.ssil_enabled = true
-	env.ssil_radius = 2.8
-	env.ssil_intensity = 0.75
-	env.glow_enabled = true
-	env.glow_intensity = 0.35
-	env.glow_bloom = 0.08
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.74, 0.84, 0.95, 1.0)
-	env.fog_density = 0.0018
-
-	var world_env := WorldEnvironment.new()
-	world_env.name = "WorldEnvironment"
-	world_env.environment = env
-	add_child(world_env)
+	# Postes noturnos curados nos pontos de maior movimento (acendem suavemente ao anoitecer)
+	_sky_controller.register_night_street_lights([
+		Vector3(-78.8, 5.2, 56.0),  # Frente da Casa / Garagem
+		Vector3(-56.0, 5.4, 48.0),  # Avenida Oeste
+		Vector3(-25.0, 5.4, 48.0),  # Frente MiniBox
+		Vector3(0.0, 5.4, 48.0),    # Avenida Central
+		Vector3(30.0, 5.4, 48.0),   # Avenida Leste
+		Vector3(60.0, 5.4, 52.0),   # Frente Bar Rota 88
+		Vector3(-25.0, 5.4, 30.0),  # Avenida lado Praça Oeste
+		Vector3(0.0, 5.4, 30.0),    # Entrada Praça Central
+		Vector3(25.0, 5.4, 30.0),   # Avenida lado Praça Leste
+		Vector3(0.0, 6.0, 12.0),    # Palco Rivals Cup
+		Vector3(0.0, 6.0, -4.0),    # Fonte Central
+		Vector3(-48.0, 5.4, -12.0), # Frente Garagem Turbo Pro
+		Vector3(48.0, 5.4, -12.0),  # Frente Boutique Colecionador
+		Vector3(70.0, 5.8, -55.0),  # Posto Octane
+	])
 
 
 # --- 2. GEOMETRIA CIDADE V3 (.GLB OTIMIZADO POR SETOR + PBR + COLISÕES) ---
@@ -304,6 +286,10 @@ func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
 				var src_mat: Material = mi.get_active_material(surf_idx)
 				var pbr_mat: StandardMaterial3D = PBRMaterialFactory.upgrade_city_v3_material(src_mat)
 				mi.set_surface_override_material(surf_idx, pbr_mat)
+				if _sky_controller != null:
+					var mname: String = pbr_mat.resource_name.to_lower()
+					if "lamp" in mname or "window2" in mname:
+						_sky_controller.register_night_emissive_material(pbr_mat)
 
 		if mi.name == "Prop_PortaoGaragem":
 			_garage_door = mi
@@ -875,7 +861,8 @@ func _update_nearest_interactable() -> void:
 
 	_active_interactable = best
 	if best.is_empty():
-		_ui.set_interact_prompt("[G] GPS Rápido · [Tab] Álbum · [WASD + Shift] Andar/Correr")
+		var clock_str: String = _sky_controller.get_formatted_clock() if _sky_controller != null else ""
+		_ui.set_interact_prompt("%s  ·  [N] Dia/Noite  ·  [G] GPS  ·  [Tab] Álbum" % clock_str)
 	else:
 		_ui.set_interact_prompt("[E] %s" % best["label"])
 
