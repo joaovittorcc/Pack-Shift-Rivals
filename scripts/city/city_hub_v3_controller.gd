@@ -442,7 +442,8 @@ func _build_markers_and_npcs() -> void:
 			"prompt": "Comprar Pacotes na MiniBox",
 			"interact_marker": "INTERACT_LOJA_MINIBOX",
 			"npc_marker": "NPC_BALCAO_MINIBOX",
-			"npc_yaw": PI,
+			"npc_offset": Vector3(0.95, 0.0, 0.0), # Ao lado do caixa, visível da entrada do balcão.
+			"npc_yaw": PI + 0.45,
 			"color": Color(1.0, 0.8, 0.28, 1.0),
 			"shirt": Color(0.92, 0.34, 0.24, 1.0),
 			"gps_name": "Loja MiniBox (Pacotes Iniciais)",
@@ -476,8 +477,16 @@ func _build_markers_and_npcs() -> void:
 	for sd: Dictionary in shop_defs:
 		var ipos: Vector3 = _marker_vec(sd["interact_marker"])
 		var npos: Vector3 = _marker_vec(sd["npc_marker"])
+		var npc_offset: Vector3 = sd.get("npc_offset", Vector3.ZERO)
 		var npc_id: String = "npc_%s" % str(sd["shop_id"]).replace("shop_", "")
-		var keeper: Node3D = _spawn_animated_npc(npc_id, npos, float(sd["npc_yaw"]), sd["shirt"], Color(0.16, 0.2, 0.3, 1.0), sd["color"], sd["shirt"].darkened(0.2))
+		var keeper: Node3D = _spawn_animated_npc(npc_id, npos + npc_offset, float(sd["npc_yaw"]), sd["shirt"], Color(0.16, 0.2, 0.3, 1.0), sd["color"], sd["shirt"].darkened(0.2))
+		var vendor_animation: AnimationPlayer = null
+		if npc_id == "npc_minibox":
+			var player: AnimationPlayer = keeper.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if player != null and player.has_animation(&"Idle_A") and player.has_animation(&"Interact"):
+				player.get_animation(&"Idle_A").loop_mode = Animation.LOOP_LINEAR
+				player.set_blend_time(&"Interact", &"Idle_A", 0.15)
+				vendor_animation = player
 		_add_floating_label(self, sd["title"], ipos + Vector3(0.0, 2.35, 0.0), sd["color"])
 		var ring: MeshInstance3D = _add_interact_ring(ipos, sd["color"], 1.1)
 		_interactables.append({
@@ -488,6 +497,7 @@ func _build_markers_and_npcs() -> void:
 			"pos": ipos,
 			"radius": 3.8,
 			"ring": ring,
+			"vendor_animation": vendor_animation,
 		})
 
 	# Bar Rota 88 (os 3 rivais C / B / A lá dentro)
@@ -881,6 +891,10 @@ func _trigger_interactable(item: Dictionary) -> void:
 				_ui.open_album()
 		"shop":
 			if _ui != null:
+				var vendor_animation: AnimationPlayer = item.get("vendor_animation") as AnimationPlayer
+				if vendor_animation != null and vendor_animation.current_animation != &"Interact":
+					vendor_animation.play(&"Interact", 0.12)
+					vendor_animation.queue(&"Idle_A")
 				_ui.open_shop(item.get("shop_id", "shop_minibox"), item.get("shop_title", "LOJA"))
 		"bar":
 			if _ui != null:
