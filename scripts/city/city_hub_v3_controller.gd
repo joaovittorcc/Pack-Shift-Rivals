@@ -14,6 +14,12 @@ const KENNEY_TRUCKS: Array[String] = [
 	"res://assets/kenney_racing/models/vehicle-truck-red.glb",
 	"res://assets/kenney_racing/models/vehicle-truck-purple.glb",
 ]
+const PROP_PLANT: String = "res://assets/models/props/prop_potted_plant.glb"
+const PROP_CAFE_SET: String = "res://assets/models/props/prop_cafe_table_set.glb"
+const PROP_PEDESTAL: String = "res://assets/models/props/prop_display_pedestal.glb"
+const PROP_PACK_STACK: String = "res://assets/models/props/prop_pack_box_stack.glb"
+const PROP_AFRAME: String = "res://assets/models/props/prop_aframe_sign.glb"
+const PROP_CHERRY_TREE: String = "res://assets/models/props/prop_cherry_blossom_tree.glb"
 
 const WALK_SPEED: float = 8.2
 const SPRINT_SPEED: float = 15.0
@@ -52,6 +58,9 @@ var _gps_destinations: Array[Dictionary] = []
 var _interactables: Array[Dictionary] = []
 var _active_interactable: Dictionary = {}
 var _traffic_agents: Array[Dictionary] = []
+var _animated_npcs: Array[Dictionary] = []
+var _spinning_showcases: Array[Node3D] = []
+var _anim_clock: float = 0.0
 
 var _yaw: float = 0.0
 var _pitch: float = -0.04
@@ -64,6 +73,7 @@ func _ready() -> void:
 	_build_city_v3_geometry()
 	_build_interior_lighting()
 	_build_markers_and_npcs()
+	_build_concept_art_polish()
 	_build_traffic_from_manifest()
 	_build_player_first_person()
 	_build_ui()
@@ -79,7 +89,16 @@ func _exit_tree() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_anim_clock += delta
 	_update_traffic(delta)
+
+	var ppos: Vector3 = get_player_position()
+	for npc_anim: Dictionary in _animated_npcs:
+		NpcCharacterFactory.update_npc_idle(npc_anim, _anim_clock, ppos, delta)
+
+	for sc: Node3D in _spinning_showcases:
+		if is_instance_valid(sc):
+			sc.rotate_y(delta * 0.9)
 
 	if _scanner_ring != null:
 		_scanner_ring.rotate_y(delta * 1.6)
@@ -457,10 +476,8 @@ func _build_markers_and_npcs() -> void:
 	for sd: Dictionary in shop_defs:
 		var ipos: Vector3 = _marker_vec(sd["interact_marker"])
 		var npos: Vector3 = _marker_vec(sd["npc_marker"])
-		var keeper: Node3D = _create_character_mesh(sd["shirt"], Color(0.15, 0.17, 0.22, 1.0))
-		keeper.position = npos
-		keeper.rotation.y = float(sd["npc_yaw"])
-		add_child(keeper)
+		var npc_id: String = "npc_%s" % str(sd["shop_id"]).replace("shop_", "")
+		var keeper: Node3D = _spawn_animated_npc(npc_id, npos, float(sd["npc_yaw"]), sd["shirt"], Color(0.16, 0.2, 0.3, 1.0), sd["color"], sd["shirt"].darkened(0.2))
 		_add_floating_label(self, sd["title"], ipos + Vector3(0.0, 2.35, 0.0), sd["color"])
 		var ring: MeshInstance3D = _add_interact_ring(ipos, sd["color"], 1.1)
 		_interactables.append({
@@ -475,17 +492,14 @@ func _build_markers_and_npcs() -> void:
 
 	# Bar Rota 88 (os 3 rivais C / B / A lá dentro)
 	var bar_colors: Array[Color] = [
-		Color(0.95, 0.62, 0.2, 1.0),
-		Color(1.0, 0.78, 0.22, 1.0),
-		Color(0.2, 0.88, 0.78, 1.0),
+		Color(0.95, 0.52, 0.16, 1.0),
+		Color(1.0, 0.78, 0.18, 1.0),
+		Color(0.16, 0.86, 0.78, 1.0),
 	]
 	for b_i: int in range(3):
 		var m_name: String = "RIVAL_BAR_%d" % (b_i + 1)
 		var bpos: Vector3 = _marker_vec(m_name)
-		var bnpc: Node3D = _create_character_mesh(bar_colors[b_i], Color(0.14, 0.16, 0.2, 1.0))
-		bnpc.position = bpos
-		bnpc.rotation.y = PI
-		add_child(bnpc)
+		_spawn_animated_npc("npc_bar_%d" % (b_i + 1), bpos, PI, bar_colors[b_i], Color(0.14, 0.17, 0.24, 1.0), Color(1.0, 0.88, 0.32, 1.0), bar_colors[b_i].darkened(0.3))
 		if b_i == 1:
 			_add_floating_label(self, "BAR ROTA 88\n[E] Desafiantes Classes C, B & A", bpos + Vector3(0.0, 2.55, 0.0), Color(1.0, 0.56, 0.48, 1.0))
 			var bring: MeshInstance3D = _add_interact_ring(bpos + Vector3(0.0, 0.0, -1.5), Color(1.0, 0.44, 0.54, 1.0), 1.35)
@@ -509,54 +523,49 @@ func _build_markers_and_npcs() -> void:
 		"ring": champ_ring,
 	})
 
-	# 3 Rivais de Rua (Lucas, Marina, Kaio) com suas miniaturas .glb ao lado
+	# 3 Rivais de Rua (Lucas, Marina, Kaio) com pedestais estilizados + miniaturas .glb girando
 	var street_rivals: Array[Dictionary] = [
 		{
 			"marker": "RIVAL_RUA_LUCAS",
+			"npc_id": "npc_lucas",
 			"rival_id": "rival_corner_01",
 			"yaw": 0.0,
 			"label": "LUCAS DA ESQUINA\n(Oval · Classe B)",
 			"prompt": "Desafiar Lucas (Circuito Oval)",
-			"color": Color(0.95, 0.32, 0.24, 1.0),
+			"color": Color(0.95, 0.28, 0.22, 1.0),
 		},
 		{
 			"marker": "RIVAL_RUA_MARINA",
+			"npc_id": "npc_marina",
 			"rival_id": "rival_port_02",
 			"yaw": -PI * 0.5,
 			"label": "MARINA DO PORTO\n(Velocidade · Classe B)",
 			"prompt": "Desafiar Marina (Avenida do Porto)",
-			"color": Color(0.24, 0.74, 1.0, 1.0),
+			"color": Color(0.16, 0.68, 1.0, 1.0),
 		},
 		{
 			"marker": "RIVAL_RUA_KAIO",
+			"npc_id": "npc_kaio",
 			"rival_id": "rival_tech_03",
 			"yaw": PI * 0.5,
 			"label": "KAIO DA PRAÇA\n(Curvas · Classe B)",
 			"prompt": "Desafiar Kaio (Circuito Técnico)",
-			"color": Color(0.76, 0.42, 1.0, 1.0),
+			"color": Color(0.68, 0.34, 1.0, 1.0),
 		},
 	]
 	for sr: Dictionary in street_rivals:
 		var rpos: Vector3 = _marker_vec(sr["marker"])
-		var rnpc: Node3D = _create_character_mesh(sr["color"], Color(0.15, 0.16, 0.2, 1.0))
-		rnpc.position = rpos
-		rnpc.rotation.y = float(sr["yaw"])
-		add_child(rnpc)
-		_add_floating_label(self, sr["label"], rpos + Vector3(0.0, 2.65, 0.0), sr["color"])
+		_spawn_animated_npc(sr["npc_id"], rpos, float(sr["yaw"]), sr["color"], Color(0.15, 0.18, 0.26, 1.0), Color(1.0, 0.88, 0.24, 1.0), sr["color"].darkened(0.15))
+		_add_floating_label(self, sr["label"], rpos + Vector3(0.0, 2.55, 0.0), sr["color"])
 
-		# Pedestal com o carrinho .glb do rival
+		# Pedestal estilizado com o carrinho .glb girando
 		if GameState != null and GameState.catalog != null:
 			var rdata: RivalData = GameState.catalog.get_rival(sr["rival_id"])
 			if rdata != null:
 				var rcar: CarData = GameState.catalog.get_car(rdata.car_id)
 				if rcar != null:
-					var stand_pos: Vector3 = rpos + Vector3(1.25, 0.0, 0.0)
-					_add_box_to(self, "Stand_%s" % sr["rival_id"], stand_pos + Vector3(0.0, 0.4, 0.0), Vector3(1.4, 0.8, 1.4), Color(0.18, 0.22, 0.28, 1.0))
-					var cvis: Node3D = CarMeshFactory.build_car_visual(rcar, false, false)["root"]
-					cvis.scale = Vector3.ONE * 0.32
-					cvis.position = stand_pos + Vector3(0.0, 0.82, 0.0)
-					cvis.rotation.y = float(sr["yaw"]) + 0.4
-					add_child(cvis)
+					var stand_pos: Vector3 = rpos + Vector3(1.35, 0.0, 0.0)
+					_spawn_car_on_pedestal(rcar, stand_pos, 0.34)
 
 		var rring: MeshInstance3D = _add_interact_ring(rpos, sr["color"], 1.3)
 		_interactables.append({
@@ -569,15 +578,8 @@ func _build_markers_and_npcs() -> void:
 		})
 
 	# NPCs de ambiente (Praça e Posto Octane)
-	var npc_praca: Node3D = _create_character_mesh(Color(0.32, 0.74, 0.46, 1.0), Color(0.2, 0.22, 0.28, 1.0))
-	npc_praca.position = _marker_vec("NPC_PRACA", Vector3(-8.0, 0.31, 15.0))
-	npc_praca.rotation.y = 0.5
-	add_child(npc_praca)
-
-	var npc_posto: Node3D = _create_character_mesh(Color(0.92, 0.36, 0.16, 1.0), Color(0.18, 0.2, 0.24, 1.0))
-	npc_posto.position = _marker_vec("NPC_POSTO", Vector3(58.0, 0.31, -51.0))
-	npc_posto.rotation.y = 1.2
-	add_child(npc_posto)
+	_spawn_animated_npc("npc_praca", _marker_vec("NPC_PRACA", Vector3(-8.0, 0.31, 15.0)), 0.5, Color(0.24, 0.78, 0.42, 1.0), Color(0.2, 0.24, 0.32, 1.0), Color(1.0, 0.84, 0.22, 1.0), Color(0.18, 0.56, 0.3, 1.0))
+	_spawn_animated_npc("npc_posto", _marker_vec("NPC_POSTO", Vector3(58.0, 0.31, -51.0)), 1.2, Color(0.96, 0.34, 0.14, 1.0), Color(0.16, 0.18, 0.24, 1.0), Color(1.0, 0.86, 0.2, 1.0), Color(0.84, 0.2, 0.12, 1.0))
 
 	# Destinos do GPS Rápido [G]
 	_gps_destinations = [
@@ -1030,64 +1032,197 @@ func _refresh_gps_list() -> void:
 		_gps_list.add_child(btn)
 
 
-# --- 8. HELPERS VISUAIS ---
+# --- 8. POLIMENTO CONCEITUAL V3 (TOLDOS, PALCO RIVALS CUP, TERRAÇO BAR, INTERIORS & PROPS) ---
 
-func _create_character_mesh(shirt_color: Color, pants_color: Color) -> Node3D:
-	var root := Node3D.new()
-	var skin_mat := StandardMaterial3D.new()
-	skin_mat.albedo_color = Color(0.94, 0.78, 0.66, 1.0)
-	skin_mat.roughness = 0.65
+func _build_concept_art_polish() -> void:
+	var decor := Node3D.new()
+	decor.name = "ConceptArtDecor"
+	add_child(decor)
 
-	var shirt_mat := StandardMaterial3D.new()
-	shirt_mat.albedo_color = shirt_color
-	shirt_mat.roughness = 0.72
+	var cars_list: Array[CarData] = GameState.catalog.cars_list if (GameState != null and GameState.catalog != null) else []
 
-	var pants_mat := StandardMaterial3D.new()
-	pants_mat.albedo_color = pants_color
-	pants_mat.roughness = 0.8
+	# A) GARAGEM-HUB & CASA DO PROTAGONISTA (fiel à referência 06/07)
+	# Fitas de LED quentes sob as 4 prateleiras da coleção
+	for row_y: float in [2.23, 2.51, 2.79, 3.07]:
+		_add_emissive_box(decor, "ShelfLED_%.2f" % row_y, Vector3(-78.8, row_y, 71.95), Vector3(3.8, 0.03, 0.05), Color(1.0, 0.86, 0.56, 1.0), 1.6)
 
-	var hair_mat := StandardMaterial3D.new()
-	hair_mat.albedo_color = shirt_color.darkened(0.55)
-	hair_mat.roughness = 0.75
+	# Caixas e pacotes centralizados em cima da mesa de abertura de pacotes na garagem
+	var pack_pos: Vector3 = _marker_vec("INTERACT_PACK_OPEN", Vector3(-78.3, 0.36, 66.1))
+	_spawn_prop_glb(decor, PROP_PACK_STACK, Vector3(pack_pos.x + 0.72, 1.14, pack_pos.z), 0.25, 0.92)
 
-	for sx: float in [-0.16, 0.16]:
-		_add_capsule(root, Vector3(sx, 0.44, 0.0), 0.11, 0.82, pants_mat)
-		_add_box_to(root, "Shoe", Vector3(sx, 0.08, 0.06), Vector3(0.2, 0.15, 0.32), Color(0.92, 0.94, 0.96, 1.0))
+	# Pôsteres automotivos coloridos nas paredes da garagem
+	_add_poster(decor, Vector3(-76.38, 2.28, 68.4), Vector3(0.05, 0.85, 1.3), Color(0.96, 0.28, 0.22, 1.0), Color(0.16, 0.26, 0.52, 1.0))
+	_add_poster(decor, Vector3(-76.38, 2.28, 65.8), Vector3(0.05, 0.85, 1.25), Color(1.0, 0.78, 0.16, 1.0), Color(0.12, 0.32, 0.44, 1.0))
 
-	_add_capsule(root, Vector3(0.0, 1.18, 0.0), 0.28, 0.8, shirt_mat)
-	for sx: float in [-0.35, 0.35]:
-		_add_capsule(root, Vector3(sx, 1.14, 0.0), 0.095, 0.68, shirt_mat)
+	# Vasos de plantas cartunescos na entrada da casa, garagem e canto interno
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-81.65, 0.36, 61.95), 0.2, 0.95)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-84.35, 0.36, 61.95), 1.4, 0.95)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-76.35, 0.36, 61.95), 2.1, 1.0)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-76.75, 0.34, 71.3), 0.7, 0.9)
 
-	var head := MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = 0.24
-	sp.height = 0.48
-	head.mesh = sp
-	head.position = Vector3(0.0, 1.82, 0.0)
-	head.material_override = skin_mat
-	root.add_child(head)
+	# B) LOJA 1 — MINIBOX (toldo amarelo vivo + ilhas de pacotes + 2 pedestais com carros girando)
+	_add_sloped_awning(decor, Vector3(-16.0, 3.65, 55.9), Vector3(11.6, 0.16, 1.5), 0.0, Color(1.0, 0.76, 0.12, 1.0))
+	_add_emissive_box(decor, "MiniBoxGlowSign", Vector3(-16.0, 4.35, 56.25), Vector3(7.2, 0.22, 0.16), Color(1.0, 0.82, 0.18, 1.0), 1.7)
+	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-13.2, 0.32, 55.3), PI + 0.25, 1.05)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-18.6, 0.32, 56.0), 0.4, 1.1)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-13.4, 0.32, 56.0), 1.8, 1.1)
+	_build_shop_display_island(decor, Vector3(-14.6, 0.32, 63.4), 0.0, Color(1.0, 0.78, 0.18, 1.0))
+	_build_shop_display_island(decor, Vector3(-14.6, 0.32, 67.2), 0.4, Color(0.24, 0.72, 1.0, 1.0))
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-10.8, 0.32, 70.6), 0.9, 1.05)
+	if cars_list.size() >= 2:
+		_spawn_car_on_pedestal(cars_list[0], Vector3(-18.6, 0.32, 63.2), 0.34)
+		_spawn_car_on_pedestal(cars_list[1], Vector3(-11.4, 0.32, 65.2), 0.34)
 
-	var cap := MeshInstance3D.new()
-	var csp := SphereMesh.new()
-	csp.radius = 0.255
-	csp.height = 0.3
-	cap.mesh = csp
-	cap.position = Vector3(0.0, 1.94, -0.02)
-	cap.material_override = hair_mat
-	root.add_child(cap)
-	_add_box_to(root, "CapVisor", Vector3(0.0, 1.9, 0.22), Vector3(0.34, 0.055, 0.18), shirt_color.darkened(0.25))
-	return root
+	# C) LOJA 2 — GARAGEM TURBO PRO (toldo azul esportivo + ilhas + carros classe B/A girando)
+	_add_sloped_awning(decor, Vector3(-50.4, 3.65, -12.0), Vector3(11.6, 0.16, 1.5), PI * 0.5, Color(0.12, 0.54, 0.98, 1.0))
+	_add_emissive_box(decor, "TurboProGlowSign", Vector3(-50.75, 4.35, -12.0), Vector3(0.16, 0.22, 7.6), Color(0.24, 0.82, 1.0, 1.0), 1.8)
+	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-49.8, 0.32, -9.2), -PI * 0.5 + 0.2, 1.05)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-50.5, 0.32, -14.6), 0.6, 1.1)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-50.5, 0.32, -9.4), 2.2, 1.1)
+	_build_shop_display_island(decor, Vector3(-57.6, 0.32, -10.8), PI * 0.5, Color(0.18, 0.64, 1.0, 1.0))
+	_build_shop_display_island(decor, Vector3(-61.8, 0.32, -10.8), PI * 0.5, Color(0.96, 0.36, 0.2, 1.0))
+	if cars_list.size() >= 6:
+		_spawn_car_on_pedestal(cars_list[4], Vector3(-58.2, 0.32, -15.6), 0.34)
+		_spawn_car_on_pedestal(cars_list[5], Vector3(-62.2, 0.32, -14.8), 0.34)
+
+	# D) LOJA 3 — BOUTIQUE COLECIONADOR (toldo roxo + detalhes dourados + vitrines premium)
+	_add_sloped_awning(decor, Vector3(52.4, 3.65, -12.0), Vector3(11.6, 0.16, 1.5), -PI * 0.5, Color(0.58, 0.24, 0.88, 1.0))
+	_add_emissive_box(decor, "BoutiqueGlowSign", Vector3(52.75, 4.35, -12.0), Vector3(0.16, 0.22, 7.6), Color(1.0, 0.8, 0.24, 1.0), 1.8)
+	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(51.8, 0.32, -9.2), PI * 0.5 - 0.2, 1.05)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(52.5, 0.32, -14.6), 1.1, 1.1)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(52.5, 0.32, -9.4), 2.5, 1.1)
+	_build_shop_display_island(decor, Vector3(58.4, 0.32, -9.0), PI * 0.5, Color(0.76, 0.42, 1.0, 1.0))
+	if cars_list.size() >= 11:
+		_spawn_car_on_pedestal(cars_list[8], Vector3(59.4, 0.32, -13.0), 0.35)
+		_spawn_car_on_pedestal(cars_list[10], Vector3(63.2, 0.32, -14.6), 0.35)
+		_spawn_car_on_pedestal(cars_list[11], Vector3(63.2, 0.32, -9.4), 0.35)
+
+	# E) BAR ROTA 88 (terraço com mesas de bistrô + toldo vermelho quente + neon + plantas)
+	_add_sloped_awning(decor, Vector3(60.0, 3.55, 56.9), Vector3(11.8, 0.16, 1.55), 0.0, Color(0.9, 0.22, 0.18, 1.0))
+	_add_emissive_box(decor, "BarNeonStrip", Vector3(60.0, 4.2, 57.2), Vector3(9.0, 0.22, 0.16), Color(1.0, 0.48, 0.16, 1.0), 2.4)
+	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(55.4, 0.32, 54.4), 0.3, 1.0)
+	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(64.6, 0.32, 54.4), -0.35, 1.0)
+	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(62.4, 0.32, 56.2), PI - 0.2, 1.05)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(57.7, 0.32, 57.0), 0.5, 1.1)
+	_spawn_prop_glb(decor, PROP_PLANT, Vector3(62.3, 0.32, 57.0), 2.0, 1.1)
+
+	# F) PRAÇA CENTRAL / PALCO RIVALS CUP (arco metálico de festival, bandeiras, cerejeiras rosa e mesas!)
+	var stage_center := Vector3(0.0, 0.32, 18.0)
+	# Torres laterais + viga superior do palco Rivals Cup
+	for side: float in [-5.8, 5.8]:
+		_add_box_to(decor, "TrussPillar_%.1f" % side, stage_center + Vector3(side, 3.2, 0.0), Vector3(0.45, 6.4, 0.45), Color(0.22, 0.26, 0.34, 1.0))
+		_add_emissive_box(decor, "StageBanner_%.1f" % side, stage_center + Vector3(side, 3.6, -0.35), Vector3(1.1, 3.2, 0.08), Color(0.58, 0.24, 0.94, 1.0), 1.1)
+	_add_box_to(decor, "TrussTopBeam", stage_center + Vector3(0.0, 6.3, 0.0), Vector3(12.2, 0.5, 0.5), Color(0.22, 0.26, 0.34, 1.0))
+	_add_emissive_box(decor, "RivalsCupNeonHeader", stage_center + Vector3(0.0, 5.85, -0.32), Vector3(10.6, 0.9, 0.14), Color(0.48, 0.2, 0.92, 1.0), 1.45)
+	_add_emissive_box(decor, "RivalsCupGoldTrim", stage_center + Vector3(0.0, 5.35, -0.36), Vector3(10.8, 0.14, 0.16), Color(1.0, 0.84, 0.2, 1.0), 2.2)
+
+	# Carro campeão girando em pedestal no palco Rivals Cup
+	if not cars_list.is_empty():
+		_spawn_car_on_pedestal(cars_list[cars_list.size() - 1], Vector3(4.2, 0.32, 15.6), 0.38)
+
+	# 2 Árvores cerejeiras rosa vibrantes (marca registrada do concept 03_praca_rivals_cup.png!)
+	_spawn_prop_glb(decor, PROP_CHERRY_TREE, Vector3(-15.5, 0.32, 10.5), 0.6, 1.15)
+	_spawn_prop_glb(decor, PROP_CHERRY_TREE, Vector3(15.5, 0.32, 10.5), 2.4, 1.15)
+
+	# Mesas de convivência com guarda-sol perto da pérgola + vasos em volta da fonte
+	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(-12.5, 0.32, -16.0), 0.4, 1.0)
+	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(12.5, 0.32, -16.0), -0.5, 1.0)
+	for fpos: Vector3 in [
+		Vector3(-6.2, 0.32, -6.2), Vector3(6.2, 0.32, -6.2),
+		Vector3(-6.2, 0.32, 6.2), Vector3(6.2, 0.32, 6.2),
+	]:
+		_spawn_prop_glb(decor, PROP_PLANT, fpos, fpos.x * 0.3, 1.15)
 
 
-func _add_capsule(parent: Node3D, pos: Vector3, r: float, h: float, mat: Material) -> void:
+func _spawn_animated_npc(
+	custom_id: String,
+	pos: Vector3,
+	yaw: float,
+	shirt_col: Color,
+	pants_col: Color,
+	accent_col: Color,
+	cap_col: Color
+) -> Node3D:
+	var anim_data: Dictionary = NpcCharacterFactory.build_npc(custom_id, shirt_col, pants_col, accent_col, cap_col)
+	var npc_root: Node3D = anim_data["root"] as Node3D
+	npc_root.position = pos
+	npc_root.rotation.y = yaw
+	add_child(npc_root)
+	_animated_npcs.append(anim_data)
+	return npc_root
+
+
+func _spawn_prop_glb(parent: Node3D, res_path: String, pos: Vector3, yaw: float = 0.0, prop_scale: float = 1.0) -> Node3D:
+	if not ResourceLoader.exists(res_path):
+		return null
+	var packed: PackedScene = load(res_path) as PackedScene
+	if packed == null:
+		return null
+	var inst: Node = packed.instantiate()
+	if inst is Node3D:
+		var n3: Node3D = inst as Node3D
+		n3.position = pos
+		n3.rotation.y = yaw
+		n3.scale = Vector3.ONE * prop_scale
+		parent.add_child(n3)
+		return n3
+	inst.queue_free()
+	return null
+
+
+func _spawn_car_on_pedestal(car: CarData, pos: Vector3, car_scale: float = 0.34) -> void:
+	_spawn_prop_glb(self, PROP_PEDESTAL, pos, 0.0, 1.0)
+	var holder := Node3D.new()
+	holder.position = pos + Vector3(0.0, 0.96, 0.0)
+	add_child(holder)
+	var cvis: Node3D = CarMeshFactory.build_car_visual(car, false, false)["root"]
+	cvis.scale = Vector3.ONE * car_scale
+	holder.add_child(cvis)
+	_spinning_showcases.append(holder)
+
+
+func _build_shop_display_island(parent: Node3D, pos: Vector3, yaw: float, accent: Color) -> void:
+	var island := Node3D.new()
+	island.position = pos
+	island.rotation.y = yaw
+	parent.add_child(island)
+	_add_box_to(island, "IslandBase", Vector3(0.0, 0.44, 0.0), Vector3(1.65, 0.88, 1.05), Color(0.2, 0.24, 0.32, 1.0))
+	_add_emissive_box(island, "IslandTrim", Vector3(0.0, 0.84, 0.0), Vector3(1.7, 0.08, 1.1), accent, 0.75)
+	_spawn_prop_glb(island, PROP_PACK_STACK, Vector3(-0.35, 0.88, 0.0), 0.15, 1.05)
+	_spawn_prop_glb(island, PROP_PACK_STACK, Vector3(0.38, 0.88, 0.05), -0.35, 0.95)
+
+
+func _add_sloped_awning(parent: Node3D, pos: Vector3, sz: Vector3, yaw: float, col: Color) -> void:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation.y = yaw
+	parent.add_child(holder)
+	var mi: MeshInstance3D = _add_box_to(holder, "AwningSlope", Vector3.ZERO, sz, col)
+	mi.rotation.x = 0.28
+
+
+func _add_poster(parent: Node3D, pos: Vector3, sz: Vector3, accent_col: Color, bg_col: Color) -> void:
+	_add_box_to(parent, "PosterFrame", pos, sz + Vector3(0.02, 0.1, 0.1), Color(0.14, 0.16, 0.22, 1.0))
+	_add_box_to(parent, "PosterArt", pos + Vector3(-0.02, 0.0, 0.0), sz, bg_col)
+	_add_emissive_box(parent, "PosterStripe", pos + Vector3(-0.035, 0.0, 0.0), Vector3(0.02, sz.y * 0.32, sz.z * 0.72), accent_col, 0.65)
+
+
+func _add_emissive_box(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, color: Color, energy: float = 1.4) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = r
-	cap.height = h
-	mi.mesh = cap
+	mi.name = node_name
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
 	mi.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.3
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = energy
 	mi.material_override = mat
 	parent.add_child(mi)
+	return mi
 
 
 func _add_interact_ring(pos: Vector3, color: Color, radius: float = 1.2) -> MeshInstance3D:
