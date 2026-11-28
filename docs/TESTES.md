@@ -62,3 +62,12 @@ Registro dos testes executados por marco. Nenhuma tarefa deve ser marcada como c
 - [x] Suíte completa reexecutada após upgrade visual: `test_race_simulation.gd` (**13/13**), `test_m2_systems.gd` (**6/6**) e `test_m4_m5_championship_and_polish.gd` (**6/6**) — **25/25 PASSED**.
 - [x] Exportação Windows 64-bit (`exports/PackShiftRivals.exe` + `exports/PackShiftRivals.pck`) concluída com templates oficiais `4.7.2.stable` e smoke-testada (`.\exports\PackShiftRivals.exe --headless --quit-after 25`, exit code `0`).
 - [ ] Playtest visual interativo do executável standalone e da nova estética "Steam Simulator+" pelo criador.
+
+## Casos Técnicos Executados para Cidade V3 + Kenney CC0 Racing (2026-11-28)
+
+- [x] `PackShiftRivals_Cidade_V3.blend` gerado no Blender 5.3 (com correção da linha 784) e exportado via BMesh em 15 malhas otimizadas por setor (`assets/models/city/cidade_v3.glb`, `17,67 MB`) + `data/city/cidade_v3_manifest.json` (58 marcadores, 6 rotas de tráfego, 24 colisores de prédios).
+- [x] Assets CC0 do Kenney Starter Kit Racing importados na Godot `4.7.2-stable` com `0` erros (`engine.ogg`, `skid.ogg`, `impact.ogg`, `smoke.png`, `decoration-tents.glb`, `decoration-forest.glb`, `vehicle-truck-*.glb`) e licenciados em `docs/ASSET_LICENSES.md`.
+- [x] Inspeção visual real em Vulkan (AMD RX 6650 XT) das 6 telas: Garagem-Hub (com carros `.glb` nos slots da prateleira e scanner), fachada da casa + avenida, Praça Central / Rivals Cup, Bar Rota 88, MiniBox e pista de corrida com tendas de box e pinheiros CC0.
+- [x] Suíte automatizada completa reexecutada: **25/25 PASSED** + boot headless com `0` erros nas 4 cenas (`main_menu.tscn`, `city_hub.tscn`, `city_hub_v3.tscn`, `race_greybox.tscn`).
+- [x] Reexportação Windows 64-bit com `include_filter="*.json"` confirmando `cidade_v3_manifest.json` dentro de `PackShiftRivals.pck` (`6,5 MB`) e boot standalone de `city_hub_v3.tscn` (`exit code 0`).
+- [ ] Playtest humano da Cidade V3 (caminhada 1ª pessoa, escada da casa, portão da garagem, GPS `[G]`, 3 lojas, Bar Rota 88, Rivals Cup e áudio real das corridas).

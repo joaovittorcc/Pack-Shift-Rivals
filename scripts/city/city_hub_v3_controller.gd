@@ -1,0 +1,1149 @@
+class_name CityHubV3Controller
+extends Node3D
+
+## Hub 3D da Cidade V3 (9 quarteirões, 240x240m) em PRIMEIRA PESSOA.
+## Carrega cidade_v3.glb otimizado + cidade_v3_manifest.json (58 marcadores, 6 rotas, 24 colisores).
+## Aplica materiais PBR procedurais, iluminação calibrada por prédio (Pranchas 08-12),
+## prateleira dinâmica de 24 slots com carros .glb reais, tráfego vivo e GPS rápido [G].
+
+const CITY_GLB_PATH: String = "res://assets/models/city/cidade_v3.glb"
+const CITY_MANIFEST_PATH: String = "res://data/city/cidade_v3_manifest.json"
+const KENNEY_TRUCKS: Array[String] = [
+	"res://assets/kenney_racing/models/vehicle-truck-green.glb",
+	"res://assets/kenney_racing/models/vehicle-truck-yellow.glb",
+	"res://assets/kenney_racing/models/vehicle-truck-red.glb",
+	"res://assets/kenney_racing/models/vehicle-truck-purple.glb",
+]
+
+const WALK_SPEED: float = 8.2
+const SPRINT_SPEED: float = 15.0
+const JUMP_VELOCITY: float = 4.6
+const GRAVITY: float = 18.0
+const BASE_MOUSE_SENSITIVITY: float = 0.0024
+const EYE_HEIGHT: float = 1.62
+const INTERACT_RADIUS: float = 4.6
+const STEP_HEIGHT: float = 0.32
+const WORLD_LIMIT: float = 114.0
+
+var _manifest: Dictionary = {}
+var _markers: Dictionary = {}
+var _city_root: Node3D
+var _garage_door: Node3D
+var _garage_door_open: bool = true
+var _garage_door_base_pos: Vector3 = Vector3.ZERO
+var _front_door: Node3D
+var _front_door_open: bool = true
+var _front_door_base_rot_y: float = 0.0
+
+var _player: CharacterBody3D
+var _camera: Camera3D
+var _shelf_root: Node3D
+var _trophy_root: Node3D
+var _scanner_ring: MeshInstance3D
+var _ui: CityUIController
+
+var _gps_layer: CanvasLayer
+var _gps_panel: PanelContainer
+var _gps_list: VBoxContainer
+var _gps_open: bool = false
+var _gps_destinations: Array[Dictionary] = []
+
+var _interactables: Array[Dictionary] = []
+var _active_interactable: Dictionary = {}
+var _traffic_agents: Array[Dictionary] = []
+
+var _yaw: float = 0.0
+var _pitch: float = -0.04
+var _walk_time: float = 0.0
+
+
+func _ready() -> void:
+	_load_manifest()
+	_build_environment()
+	_build_city_v3_geometry()
+	_build_interior_lighting()
+	_build_markers_and_npcs()
+	_build_traffic_from_manifest()
+	_build_player_first_person()
+	_build_ui()
+	_build_gps_overlay()
+	refresh_home_shelf()
+	_capture_mouse_if_allowed()
+	if AudioManager != null:
+		AudioManager.set_music_mode("city")
+
+
+func _exit_tree() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _physics_process(delta: float) -> void:
+	_update_traffic(delta)
+
+	if _scanner_ring != null:
+		_scanner_ring.rotate_y(delta * 1.6)
+
+	var ui_blocking: bool = _gps_open or (_ui != null and _ui.is_modal_open())
+	if ui_blocking:
+		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_active_interactable = {}
+		if _ui != null:
+			_ui.set_interact_prompt("")
+			_ui.set_crosshair_visible(false)
+	else:
+		if _ui != null:
+			_ui.set_crosshair_visible(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
+		_update_first_person_movement(delta)
+		_update_nearest_interactable()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _gps_open:
+		if event is InputEventKey and event.pressed and not event.echo:
+			var k: Key = (event as InputEventKey).keycode
+			if k == KEY_ESCAPE or k == KEY_G or k == KEY_M:
+				_set_gps_open(false)
+		return
+
+	if _ui != null and _ui.is_modal_open():
+		if event is InputEventKey and event.pressed and not event.echo:
+			if (event as InputEventKey).keycode == KEY_ESCAPE:
+				_ui.close_all_modals()
+				_capture_mouse_if_allowed()
+		return
+
+	if event is InputEventMouseButton and event.pressed:
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			_capture_mouse_if_allowed()
+			return
+
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var motion: InputEventMouseMotion = event as InputEventMouseMotion
+		var sens_mult: float = GameState.settings.mouse_sensitivity if (GameState != null and GameState.settings != null) else 1.0
+		var sens: float = BASE_MOUSE_SENSITIVITY * sens_mult
+		_yaw -= motion.relative.x * sens
+		_pitch = clampf(_pitch - motion.relative.y * sens, -1.25, 1.25)
+		_apply_look_rotation()
+		return
+
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key: Key = (event as InputEventKey).keycode
+		if key == KEY_E and not _active_interactable.is_empty():
+			_trigger_interactable(_active_interactable)
+		elif key == KEY_G or key == KEY_M:
+			_set_gps_open(true)
+		elif key == KEY_TAB or key == KEY_I:
+			if _ui != null:
+				_ui.open_album()
+		elif key == KEY_ESCAPE:
+			if _ui != null:
+				_ui.open_pause_menu()
+
+
+func get_player_position() -> Vector3:
+	return _player.global_position if _player != null else _marker_vec("SPAWN_JOGADOR", Vector3(-79.5, 0.36, 68.5))
+
+
+func recapture_mouse() -> void:
+	_capture_mouse_if_allowed()
+
+
+func _capture_mouse_if_allowed() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if not _gps_open and (_ui == null or not _ui.is_modal_open()):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _apply_look_rotation() -> void:
+	if _player != null:
+		_player.rotation.y = _yaw
+	if _camera != null:
+		_camera.rotation.x = _pitch
+
+
+func _load_manifest() -> void:
+	if not FileAccess.file_exists(CITY_MANIFEST_PATH):
+		return
+	var f: FileAccess = FileAccess.open(CITY_MANIFEST_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	if parsed is Dictionary:
+		_manifest = parsed as Dictionary
+		if _manifest.has("markers") and _manifest["markers"] is Dictionary:
+			_markers = _manifest["markers"] as Dictionary
+
+
+func _marker_vec(marker_name: String, fallback: Vector3 = Vector3.ZERO) -> Vector3:
+	if _markers.has(marker_name) and _markers[marker_name] is Array:
+		var arr: Array = _markers[marker_name] as Array
+		if arr.size() >= 3:
+			return Vector3(float(arr[0]), float(arr[1]), float(arr[2]))
+	return fallback
+
+
+# --- 1. ATMOSFERA & ILUMINAÇÃO (DIREÇÃO V3 — SIMULADOR INDIE DA STEAM) ---
+
+func _build_environment() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.name = "SunLight"
+	sun.rotation_degrees = Vector3(-44.0, 38.0, 0.0)
+	sun.light_color = Color(1.0, 0.94, 0.84, 1.0)
+	sun.light_energy = 1.45
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.6
+	sun.shadow_bias = 0.08
+	sun.directional_shadow_max_distance = 165.0
+	add_child(sun)
+
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.24, 0.56, 0.92, 1.0)
+	sky_mat.sky_horizon_color = Color(0.76, 0.88, 0.98, 1.0)
+	sky_mat.ground_bottom_color = Color(0.32, 0.36, 0.34, 1.0)
+	sky_mat.ground_horizon_color = Color(0.68, 0.78, 0.88, 1.0)
+	sky_mat.sun_angle_max = 26.0
+	sky_mat.sun_curve = 0.14
+
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.62
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.86
+	env.ssao_enabled = true
+	env.ssao_radius = 1.15
+	env.ssao_intensity = 1.65
+	env.ssil_enabled = true
+	env.ssil_radius = 2.8
+	env.ssil_intensity = 0.75
+	env.glow_enabled = true
+	env.glow_intensity = 0.35
+	env.glow_bloom = 0.08
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.74, 0.84, 0.95, 1.0)
+	env.fog_density = 0.0018
+
+	var world_env := WorldEnvironment.new()
+	world_env.name = "WorldEnvironment"
+	world_env.environment = env
+	add_child(world_env)
+
+
+# --- 2. GEOMETRIA CIDADE V3 (.GLB OTIMIZADO POR SETOR + PBR + COLISÕES) ---
+
+func _build_city_v3_geometry() -> void:
+	# Chão de segurança invisível para impedir queda caso algum ponto tenha folga
+	var safety_body := StaticBody3D.new()
+	safety_body.name = "SafetyGround"
+	var safety_col := CollisionShape3D.new()
+	var safety_box := BoxShape3D.new()
+	safety_box.size = Vector3(260.0, 1.0, 260.0)
+	safety_col.shape = safety_box
+	safety_col.position = Vector3(0.0, -0.52, 0.0)
+	safety_body.add_child(safety_col)
+	add_child(safety_body)
+
+	if not ResourceLoader.exists(CITY_GLB_PATH):
+		push_warning("Cidade V3 GLB não encontrado em: %s" % CITY_GLB_PATH)
+		return
+
+	var packed: PackedScene = load(CITY_GLB_PATH) as PackedScene
+	if packed == null:
+		return
+
+	_city_root = packed.instantiate() as Node3D
+	_city_root.name = "CidadeV3Art"
+	add_child(_city_root)
+
+	var trimesh_sectors: Array[String] = [
+		"Sector_00_Terreno",
+		"Sector_01_Vias",
+		"Sector_02_Calcadas",
+		"Sector_03_Praca",
+		"Sector_04_Casa",
+		"Sector_05_Minibox",
+		"Sector_06_TurboPro",
+		"Sector_07_Boutique",
+		"Sector_08_BarRota88",
+		"Sector_09_Posto",
+		"Sector_12_Veiculos",
+	]
+
+	_process_glb_node(_city_root, trimesh_sectors)
+
+	# Colisores BoxShape3D simplificados para os 24 prédios de fundo (zero peso na física)
+	if _manifest.has("building_colliders") and _manifest["building_colliders"] is Array:
+		var edif_body := StaticBody3D.new()
+		edif_body.name = "SecondaryBuildingColliders"
+		add_child(edif_body)
+		for entry: Variant in _manifest["building_colliders"]:
+			if not (entry is Dictionary):
+				continue
+			var d: Dictionary = entry as Dictionary
+			var c_arr: Array = d.get("center", [0, 0, 0])
+			var s_arr: Array = d.get("size", [1, 1, 1])
+			var cs := CollisionShape3D.new()
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(float(s_arr[0]), float(s_arr[1]), float(s_arr[2]))
+			cs.shape = bx
+			cs.position = Vector3(float(c_arr[0]), float(c_arr[1]), float(c_arr[2]))
+			edif_body.add_child(cs)
+
+
+func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for surf_idx: int in range(mi.mesh.get_surface_count()):
+				var src_mat: Material = mi.get_active_material(surf_idx)
+				var pbr_mat: StandardMaterial3D = PBRMaterialFactory.upgrade_city_v3_material(src_mat)
+				mi.set_surface_override_material(surf_idx, pbr_mat)
+
+		if mi.name == "Prop_PortaoGaragem":
+			_garage_door = mi
+			_garage_door_base_pos = mi.position
+		elif mi.name == "Prop_PortaCasa":
+			_front_door = mi
+			_front_door_base_rot_y = mi.rotation.y
+			# Porta da casa inicia aberta para o jogador entrar livremente pela sala ou pela garagem
+			_front_door.rotation.y = _front_door_base_rot_y + deg_to_rad(86.0)
+			_front_door_open = true
+		elif trimesh_sectors.has(mi.name):
+			mi.create_trimesh_collision()
+
+	for child: Node in node.get_children():
+		_process_glb_node(child, trimesh_sectors)
+
+
+# --- 3. ILUMINAÇÃO CALIBRADA POR PRÉDIO (PRANCHAS 08 A 12) ---
+
+func _build_interior_lighting() -> void:
+	var lights_root := Node3D.new()
+	lights_root.name = "CalibratedInteriorLights"
+	add_child(lights_root)
+
+	# 07 — Garagem-Hub (oficina acolhedora + brilho do scanner) + Casa (sala e quarto)
+	_add_omni(lights_root, "GarageLightA", Vector3(-77.4, 2.7, 67.5), Color(1.0, 0.91, 0.76), 1.45, 11.0)
+	_add_omni(lights_root, "GarageLightB", Vector3(-79.9, 2.7, 67.5), Color(1.0, 0.91, 0.76), 1.45, 11.0)
+	_add_omni(lights_root, "ScannerGlow", _marker_vec("INTERACT_SCANNER", Vector3(-79.55, 0.36, 70.75)) + Vector3(0.0, 1.35, 0.55), Color(0.28, 0.86, 1.0), 0.95, 4.5)
+	_add_omni(lights_root, "LivingRoomLight", Vector3(-85.4, 2.65, 67.5), Color(1.0, 0.89, 0.72), 1.6, 11.0)
+	_add_omni(lights_root, "BedroomLight", Vector3(-85.0, 5.4, 67.5), Color(1.0, 0.9, 0.74), 1.5, 10.0)
+
+	# 09 — Loja MiniBox (clara, amigável, neutra levemente quente)
+	var mb_pos: Vector3 = _marker_vec("INTERACT_LOJA_MINIBOX", Vector3(-21.0, 0.32, 70.1))
+	_add_omni(lights_root, "MiniBoxLightA", mb_pos + Vector3(4.5, 2.7, -4.0), Color(1.0, 0.96, 0.88), 1.9, 15.0)
+	_add_omni(lights_root, "MiniBoxLightB", mb_pos + Vector3(0.0, 2.7, -1.5), Color(1.0, 0.95, 0.85), 1.6, 12.0)
+
+	# 10 — Loja Garagem Turbo Pro (técnica, moderna, azulada)
+	var tp_pos: Vector3 = _marker_vec("INTERACT_LOJA_TURBO_PRO", Vector3(-65.6, 0.32, -17.0))
+	_add_omni(lights_root, "TurboProLightA", tp_pos + Vector3(5.5, 2.7, 4.5), Color(0.82, 0.93, 1.0), 1.9, 15.0)
+	_add_omni(lights_root, "TurboProAccent", tp_pos + Vector3(0.5, 2.4, 0.0), Color(0.32, 0.72, 1.0), 1.3, 10.0)
+
+	# 11 — Boutique Colecionador (premium, spots quentes + acento roxo/dourado)
+	var bq_pos: Vector3 = _marker_vec("INTERACT_LOJA_BOUTIQUE_COLECIONADOR", Vector3(67.6, 0.32, -7.0))
+	_add_omni(lights_root, "BoutiqueWarmSpot", bq_pos + Vector3(-5.5, 2.7, -4.5), Color(1.0, 0.9, 0.74), 1.85, 14.0)
+	_add_omni(lights_root, "BoutiquePurpleAccent", bq_pos + Vector3(-0.5, 2.4, 0.0), Color(0.84, 0.62, 1.0), 1.4, 11.0)
+
+	# 08 — Bar Rota 88 (madeira escura, luz âmbar quente + toque discreto de neon)
+	var bar_pos: Vector3 = _marker_vec("RIVAL_BAR_2", Vector3(60.0, 0.32, 62.45))
+	_add_omni(lights_root, "BarWarmA", bar_pos + Vector3(-3.2, 2.6, 2.0), Color(1.0, 0.72, 0.42), 2.1, 14.0)
+	_add_omni(lights_root, "BarWarmB", bar_pos + Vector3(3.2, 2.6, 2.0), Color(1.0, 0.7, 0.4), 2.1, 14.0)
+	_add_omni(lights_root, "BarNeonAccent", bar_pos + Vector3(0.0, 2.3, -2.5), Color(1.0, 0.34, 0.48), 1.35, 9.5)
+
+
+func _add_omni(parent: Node3D, node_name: String, pos: Vector3, col: Color, energy: float, light_range: float) -> void:
+	var l := OmniLight3D.new()
+	l.name = node_name
+	l.position = pos
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = light_range
+	l.shadow_enabled = false
+	parent.add_child(l)
+
+
+# --- 4. CONEXÃO DOS 58 MARCADORES, PRATELEIRA DINÂMICA, LOJAS E RIVAIS ---
+
+func _build_markers_and_npcs() -> void:
+	_shelf_root = Node3D.new()
+	_shelf_root.name = "GarageShelfCars"
+	add_child(_shelf_root)
+
+	_trophy_root = Node3D.new()
+	_trophy_root.name = "GarageTrophies"
+	add_child(_trophy_root)
+
+	# Garagem-Hub: Scanner, PC, Mesa de Pacotes, Portão da Garagem e Porta da Casa
+	var scanner_pos: Vector3 = _marker_vec("INTERACT_SCANNER", Vector3(-79.55, 0.36, 70.75))
+	_scanner_ring = _add_interact_ring(scanner_pos + Vector3(0.0, 0.02, -0.35), Color(0.28, 0.88, 1.0, 1.0), 0.72)
+	_add_floating_label(self, "SCANNER 3D [E]", scanner_pos + Vector3(0.0, 1.62, 0.72), Color(0.45, 0.94, 1.0, 1.0))
+	_interactables.append({
+		"kind": "scanner",
+		"label": "Usar Scanner de Miniaturas (Garagem)",
+		"pos": scanner_pos,
+		"radius": 2.6,
+		"ring": _scanner_ring,
+	})
+
+	var pc_pos: Vector3 = _marker_vec("INTERACT_PC", Vector3(-78.1, 0.36, 70.75))
+	var pc_ring: MeshInstance3D = _add_interact_ring(pc_pos + Vector3(0.0, 0.02, -0.35), Color(0.42, 0.82, 1.0, 1.0), 0.65)
+	_interactables.append({
+		"kind": "album",
+		"label": "Abrir Computador (Álbum & Coleção)",
+		"pos": pc_pos,
+		"radius": 2.4,
+		"ring": pc_ring,
+	})
+
+	var pack_pos: Vector3 = _marker_vec("INTERACT_PACK_OPEN", Vector3(-78.3, 0.36, 66.1))
+	var pack_ring: MeshInstance3D = _add_interact_ring(pack_pos, Color(1.0, 0.82, 0.32, 1.0), 0.75)
+	_interactables.append({
+		"kind": "scanner",
+		"label": "Mesa da Oficina (Scanner & Miniaturas)",
+		"pos": pack_pos,
+		"radius": 2.5,
+		"ring": pack_ring,
+	})
+
+	var gdoor_pos: Vector3 = _marker_vec("INTERACT_GARAGE_DOOR", Vector3(-78.8, 0.36, 62.2))
+	_interactables.append({
+		"kind": "garage_door",
+		"label": "Abrir / Fechar Portão da Garagem",
+		"pos": gdoor_pos,
+		"radius": 2.6,
+		"ring": null,
+	})
+
+	var fdoor_pos: Vector3 = _marker_vec("PORTA_INTERACAO_CASA_JOGADOR", Vector3(-83.0, 0.36, 61.7))
+	_interactables.append({
+		"kind": "front_door",
+		"label": "Abrir / Fechar Porta da Casa",
+		"pos": fdoor_pos,
+		"radius": 2.3,
+		"ring": null,
+	})
+
+	# As 3 Lojas oficiais com atendentes nos balcões
+	var shop_defs: Array[Dictionary] = [
+		{
+			"shop_id": "shop_minibox",
+			"title": "LOJA 1 — MINIBOX CLÁSSICA",
+			"prompt": "Comprar Pacotes na MiniBox",
+			"interact_marker": "INTERACT_LOJA_MINIBOX",
+			"npc_marker": "NPC_BALCAO_MINIBOX",
+			"npc_yaw": PI,
+			"color": Color(1.0, 0.8, 0.28, 1.0),
+			"shirt": Color(0.92, 0.34, 0.24, 1.0),
+			"gps_name": "Loja MiniBox (Pacotes Iniciais)",
+			"door_marker": "PORTA_INTERACAO_MINIBOX",
+		},
+		{
+			"shop_id": "shop_garagem",
+			"title": "LOJA 2 — GARAGEM TURBO PRO",
+			"prompt": "Comprar na Garagem Turbo Pro",
+			"interact_marker": "INTERACT_LOJA_TURBO_PRO",
+			"npc_marker": "NPC_BALCAO_TURBO_PRO",
+			"npc_yaw": PI * 0.5,
+			"color": Color(0.32, 0.84, 1.0, 1.0),
+			"shirt": Color(0.18, 0.58, 0.94, 1.0),
+			"gps_name": "Garagem Turbo Pro (Classes B/A)",
+			"door_marker": "PORTA_INTERACAO_TURBO_PRO",
+		},
+		{
+			"shop_id": "shop_boutique",
+			"title": "LOJA 3 — BOUTIQUE COLECIONADOR",
+			"prompt": "Comprar na Boutique Colecionador",
+			"interact_marker": "INTERACT_LOJA_BOUTIQUE_COLECIONADOR",
+			"npc_marker": "NPC_BALCAO_BOUTIQUE_COLECIONADOR",
+			"npc_yaw": -PI * 0.5,
+			"color": Color(0.82, 0.54, 1.0, 1.0),
+			"shirt": Color(0.56, 0.26, 0.78, 1.0),
+			"gps_name": "Boutique Colecionador (Cofre Raro+)",
+			"door_marker": "PORTA_INTERACAO_BOUTIQUE_COLECIONADOR",
+		},
+	]
+	for sd: Dictionary in shop_defs:
+		var ipos: Vector3 = _marker_vec(sd["interact_marker"])
+		var npos: Vector3 = _marker_vec(sd["npc_marker"])
+		var keeper: Node3D = _create_character_mesh(sd["shirt"], Color(0.15, 0.17, 0.22, 1.0))
+		keeper.position = npos
+		keeper.rotation.y = float(sd["npc_yaw"])
+		add_child(keeper)
+		_add_floating_label(self, sd["title"], ipos + Vector3(0.0, 2.35, 0.0), sd["color"])
+		var ring: MeshInstance3D = _add_interact_ring(ipos, sd["color"], 1.1)
+		_interactables.append({
+			"kind": "shop",
+			"shop_id": sd["shop_id"],
+			"shop_title": sd["title"],
+			"label": sd["prompt"],
+			"pos": ipos,
+			"radius": 3.8,
+			"ring": ring,
+		})
+
+	# Bar Rota 88 (os 3 rivais C / B / A lá dentro)
+	var bar_colors: Array[Color] = [
+		Color(0.95, 0.62, 0.2, 1.0),
+		Color(1.0, 0.78, 0.22, 1.0),
+		Color(0.2, 0.88, 0.78, 1.0),
+	]
+	for b_i: int in range(3):
+		var m_name: String = "RIVAL_BAR_%d" % (b_i + 1)
+		var bpos: Vector3 = _marker_vec(m_name)
+		var bnpc: Node3D = _create_character_mesh(bar_colors[b_i], Color(0.14, 0.16, 0.2, 1.0))
+		bnpc.position = bpos
+		bnpc.rotation.y = PI
+		add_child(bnpc)
+		if b_i == 1:
+			_add_floating_label(self, "BAR ROTA 88\n[E] Desafiantes Classes C, B & A", bpos + Vector3(0.0, 2.55, 0.0), Color(1.0, 0.56, 0.48, 1.0))
+			var bring: MeshInstance3D = _add_interact_ring(bpos + Vector3(0.0, 0.0, -1.5), Color(1.0, 0.44, 0.54, 1.0), 1.35)
+			_interactables.append({
+				"kind": "bar",
+				"label": "Conversar no Bar Rota 88 (Desafiantes C / B / A)",
+				"pos": bpos + Vector3(0.0, 0.0, -1.2),
+				"radius": 5.2,
+				"ring": bring,
+			})
+
+	# Praça Central — Palco RIVALS CUP (Campeonatos de 8 carros)
+	var champ_pos: Vector3 = _marker_vec("PONTO_CAMPEONATO", Vector3(0.0, 0.32, 15.0))
+	var champ_ring: MeshInstance3D = _add_interact_ring(champ_pos, Color(1.0, 0.86, 0.24, 1.0), 1.55)
+	_add_floating_label(self, "RIVALS CUP — CAMPEONATOS\n[E] Corridas com 8 Carrinhos · Troféus!", champ_pos + Vector3(0.0, 2.75, 0.0), Color(1.0, 0.9, 0.3, 1.0))
+	_interactables.append({
+		"kind": "championship",
+		"label": "Inscrever-se no Rivals Cup (Campeonato 8 Carrinhos)",
+		"pos": champ_pos,
+		"radius": 4.6,
+		"ring": champ_ring,
+	})
+
+	# 3 Rivais de Rua (Lucas, Marina, Kaio) com suas miniaturas .glb ao lado
+	var street_rivals: Array[Dictionary] = [
+		{
+			"marker": "RIVAL_RUA_LUCAS",
+			"rival_id": "rival_corner_01",
+			"yaw": 0.0,
+			"label": "LUCAS DA ESQUINA\n(Oval · Classe B)",
+			"prompt": "Desafiar Lucas (Circuito Oval)",
+			"color": Color(0.95, 0.32, 0.24, 1.0),
+		},
+		{
+			"marker": "RIVAL_RUA_MARINA",
+			"rival_id": "rival_port_02",
+			"yaw": -PI * 0.5,
+			"label": "MARINA DO PORTO\n(Velocidade · Classe B)",
+			"prompt": "Desafiar Marina (Avenida do Porto)",
+			"color": Color(0.24, 0.74, 1.0, 1.0),
+		},
+		{
+			"marker": "RIVAL_RUA_KAIO",
+			"rival_id": "rival_tech_03",
+			"yaw": PI * 0.5,
+			"label": "KAIO DA PRAÇA\n(Curvas · Classe B)",
+			"prompt": "Desafiar Kaio (Circuito Técnico)",
+			"color": Color(0.76, 0.42, 1.0, 1.0),
+		},
+	]
+	for sr: Dictionary in street_rivals:
+		var rpos: Vector3 = _marker_vec(sr["marker"])
+		var rnpc: Node3D = _create_character_mesh(sr["color"], Color(0.15, 0.16, 0.2, 1.0))
+		rnpc.position = rpos
+		rnpc.rotation.y = float(sr["yaw"])
+		add_child(rnpc)
+		_add_floating_label(self, sr["label"], rpos + Vector3(0.0, 2.65, 0.0), sr["color"])
+
+		# Pedestal com o carrinho .glb do rival
+		if GameState != null and GameState.catalog != null:
+			var rdata: RivalData = GameState.catalog.get_rival(sr["rival_id"])
+			if rdata != null:
+				var rcar: CarData = GameState.catalog.get_car(rdata.car_id)
+				if rcar != null:
+					var stand_pos: Vector3 = rpos + Vector3(1.25, 0.0, 0.0)
+					_add_box_to(self, "Stand_%s" % sr["rival_id"], stand_pos + Vector3(0.0, 0.4, 0.0), Vector3(1.4, 0.8, 1.4), Color(0.18, 0.22, 0.28, 1.0))
+					var cvis: Node3D = CarMeshFactory.build_car_visual(rcar, false, false)["root"]
+					cvis.scale = Vector3.ONE * 0.32
+					cvis.position = stand_pos + Vector3(0.0, 0.82, 0.0)
+					cvis.rotation.y = float(sr["yaw"]) + 0.4
+					add_child(cvis)
+
+		var rring: MeshInstance3D = _add_interact_ring(rpos, sr["color"], 1.3)
+		_interactables.append({
+			"kind": "rival",
+			"rival_id": sr["rival_id"],
+			"label": sr["prompt"],
+			"pos": rpos,
+			"radius": 4.2,
+			"ring": rring,
+		})
+
+	# NPCs de ambiente (Praça e Posto Octane)
+	var npc_praca: Node3D = _create_character_mesh(Color(0.32, 0.74, 0.46, 1.0), Color(0.2, 0.22, 0.28, 1.0))
+	npc_praca.position = _marker_vec("NPC_PRACA", Vector3(-8.0, 0.31, 15.0))
+	npc_praca.rotation.y = 0.5
+	add_child(npc_praca)
+
+	var npc_posto: Node3D = _create_character_mesh(Color(0.92, 0.36, 0.16, 1.0), Color(0.18, 0.2, 0.24, 1.0))
+	npc_posto.position = _marker_vec("NPC_POSTO", Vector3(58.0, 0.31, -51.0))
+	npc_posto.rotation.y = 1.2
+	add_child(npc_posto)
+
+	# Destinos do GPS Rápido [G]
+	_gps_destinations = [
+		{"name": "Minha Casa / Garagem-Hub", "pos": _marker_vec("SPAWN_JOGADOR", Vector3(-79.5, 0.36, 68.5)), "yaw": PI},
+		{"name": "Loja 1: MiniBox", "pos": _marker_vec("PORTA_INTERACAO_MINIBOX", Vector3(-16.0, 0.32, 56.6)) + Vector3(0.0, 0.0, -3.5), "yaw": PI},
+		{"name": "Loja 2: Garagem Turbo Pro", "pos": _marker_vec("PORTA_INTERACAO_TURBO_PRO", Vector3(-51.1, 0.32, -12.0)) + Vector3(3.5, 0.0, 0.0), "yaw": PI * 0.5},
+		{"name": "Loja 3: Boutique Colecionador", "pos": _marker_vec("PORTA_INTERACAO_BOUTIQUE_COLECIONADOR", Vector3(53.1, 0.32, -12.0)) + Vector3(-3.5, 0.0, 0.0), "yaw": -PI * 0.5},
+		{"name": "Bar Rota 88 (Rivais C/B/A)", "pos": _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5), "yaw": PI},
+		{"name": "Praça Central / Rivals Cup", "pos": champ_pos + Vector3(0.0, 0.0, -5.5), "yaw": PI},
+		{"name": "Rival de Rua: Lucas (Oval)", "pos": _marker_vec("RIVAL_RUA_LUCAS") + Vector3(0.0, 0.0, 4.0), "yaw": 0.0},
+		{"name": "Rival de Rua: Marina (Porto)", "pos": _marker_vec("RIVAL_RUA_MARINA") + Vector3(-4.0, 0.0, 0.0), "yaw": -PI * 0.5},
+		{"name": "Rival de Rua: Kaio (Técnico)", "pos": _marker_vec("RIVAL_RUA_KAIO") + Vector3(4.0, 0.0, 0.0), "yaw": PI * 0.5},
+		{"name": "Posto Octane", "pos": _marker_vec("PONTO_POSTO", Vector3(72.0, 0.32, -51.0)) + Vector3(0.0, 0.0, 6.0), "yaw": 0.0},
+	]
+
+
+func refresh_home_shelf() -> void:
+	if _shelf_root != null:
+		for c: Node in _shelf_root.get_children():
+			c.queue_free()
+	if _trophy_root != null:
+		for c: Node in _trophy_root.get_children():
+			c.queue_free()
+
+	if GameState == null or GameState.profile == null:
+		return
+
+	# Coloca cada miniatura possuída nos 24 slots reais da parede da garagem (COLLECTION_SLOT_01..24)
+	var slot_num: int = 1
+	for car: CarData in GameState.catalog.cars_list:
+		if not GameState.profile.has_car(car.id):
+			continue
+		if slot_num > 24:
+			break
+		var slot_key: String = "COLLECTION_SLOT_%02d" % slot_num
+		var spos: Vector3 = _marker_vec(slot_key, Vector3(-76.92, 2.27, 72.05))
+		var visual: Node3D = CarMeshFactory.build_car_visual(car, false, false)["root"]
+		visual.scale = Vector3.ONE * 0.165
+		visual.rotation.y = PI * 0.5
+		visual.position = spos + Vector3(0.0, -0.02, -0.08)
+		_shelf_root.add_child(visual)
+		slot_num += 1
+
+	# Troféus de Campeonato nos TROPHY_SLOT_01..05 (prateleira superior)
+	for t_idx: int in range(mini(GameState.profile.trophies.size(), 5)):
+		var t_key: String = "TROPHY_SLOT_%02d" % (t_idx + 1)
+		var tpos: Vector3 = _marker_vec(t_key, Vector3(-77.1 - float(t_idx) * 0.85, 3.32, 72.05))
+		var cup := MeshInstance3D.new()
+		var cmesh := CylinderMesh.new()
+		cmesh.top_radius = 0.14
+		cmesh.bottom_radius = 0.09
+		cmesh.height = 0.36
+		cup.mesh = cmesh
+		cup.position = tpos + Vector3(0.0, 0.18, -0.05)
+		var gold := StandardMaterial3D.new()
+		gold.albedo_color = Color(1.0, 0.84, 0.22, 1.0)
+		gold.metallic = 0.85
+		gold.roughness = 0.2
+		gold.emission_enabled = true
+		gold.emission = Color(0.85, 0.62, 0.1, 1.0)
+		gold.emission_energy_multiplier = 0.45
+		cup.material_override = gold
+		_trophy_root.add_child(cup)
+
+
+# --- 5. TRÁFEGO REAL NAS 6 ROTAS DO JSON (CARROS .GLB + CAMINHONETES CC0) ---
+
+func _build_traffic_from_manifest() -> void:
+	if not _manifest.has("traffic_paths") or not (_manifest["traffic_paths"] is Dictionary):
+		return
+	var paths_dict: Dictionary = _manifest["traffic_paths"] as Dictionary
+	var cars_list: Array[CarData] = GameState.catalog.cars_list if (GameState != null and GameState.catalog != null) else []
+	var agent_idx: int = 0
+
+	for path_name: Variant in paths_dict.keys():
+		var raw_pts: Variant = paths_dict[path_name]
+		if not (raw_pts is Array) or (raw_pts as Array).size() < 2:
+			continue
+		var pts: Array[Vector3] = []
+		for p: Variant in (raw_pts as Array):
+			if p is Array and (p as Array).size() >= 3:
+				pts.append(Vector3(float(p[0]), 0.1, float(p[2])))
+		if pts.size() < 2:
+			continue
+		var is_loop: bool = str(path_name).begins_with("TRAFFIC_OUTER")
+		var count: int = 2 if is_loop else 1
+		for k: int in range(count):
+			var car_node: Node3D = _spawn_traffic_vehicle(agent_idx, cars_list)
+			add_child(car_node)
+			var start_t: float = float(k) / float(count) + float(agent_idx % 3) * 0.11
+			_traffic_agents.append({
+				"node": car_node,
+				"points": pts,
+				"is_loop": is_loop,
+				"seg": int(floor(start_t * float(pts.size() - 1))) % max(pts.size() - 1, 1),
+				"t": fposmod(start_t * 2.3, 1.0),
+				"speed": 9.5 + float(agent_idx % 4) * 1.6,
+			})
+			agent_idx += 1
+
+
+func _spawn_traffic_vehicle(idx: int, cars_list: Array[CarData]) -> Node3D:
+	# Alterna entre nossos carrinhos .glb do Blender e caminhonetes CC0 do Kenney
+	if idx % 2 == 1:
+		var truck_path: String = KENNEY_TRUCKS[(idx / 2) % KENNEY_TRUCKS.size()]
+		if ResourceLoader.exists(truck_path):
+			var packed: PackedScene = load(truck_path) as PackedScene
+			if packed != null:
+				var inst: Node = packed.instantiate()
+				if inst is Node3D:
+					var holder := Node3D.new()
+					var truck: Node3D = inst as Node3D
+					truck.scale = Vector3.ONE * 1.45
+					truck.rotation.y = PI
+					holder.add_child(truck)
+					return holder
+	if not cars_list.is_empty():
+		var car_data: CarData = cars_list[idx % cars_list.size()]
+		var vis: Node3D = CarMeshFactory.build_car_visual(car_data, false, false)["root"]
+		vis.scale = Vector3.ONE * 1.05
+		return vis
+	var fallback := Node3D.new()
+	_add_box_to(fallback, "CarBox", Vector3(0.0, 0.7, 0.0), Vector3(1.8, 1.1, 3.8), Color(0.25, 0.65, 0.9, 1.0))
+	return fallback
+
+
+func _update_traffic(delta: float) -> void:
+	for a: Dictionary in _traffic_agents:
+		var node: Node3D = a["node"]
+		var pts: Array[Vector3] = a["points"]
+		var is_loop: bool = a["is_loop"]
+		var seg: int = int(a["seg"])
+		var p0: Vector3 = pts[seg]
+		var next_idx: int = (seg + 1) % pts.size() if is_loop else mini(seg + 1, pts.size() - 1)
+		var p1: Vector3 = pts[next_idx]
+		var seg_len: float = maxf(p0.distance_to(p1), 0.1)
+		var t: float = float(a["t"]) + (float(a["speed"]) * delta) / seg_len
+		if t >= 1.0:
+			t -= 1.0
+			if is_loop:
+				seg = (seg + 1) % pts.size()
+			else:
+				seg += 1
+				if seg >= pts.size() - 1:
+					seg = 0
+			a["seg"] = seg
+			p0 = pts[seg]
+			next_idx = (seg + 1) % pts.size() if is_loop else mini(seg + 1, pts.size() - 1)
+			p1 = pts[next_idx]
+		a["t"] = t
+		var pos: Vector3 = p0.lerp(p1, t)
+		node.position = pos
+		var dir: Vector3 = p1 - p0
+		dir.y = 0.0
+		if dir.length_squared() > 0.001:
+			node.rotation.y = atan2(-dir.x, -dir.z)
+
+
+# --- 6. JOGADOR 1ª PESSOA (CharacterBody3D + STEP-UP SUAVE EM MEIO-FIO E ESCADAS) ---
+
+func _build_player_first_person() -> void:
+	_player = CharacterBody3D.new()
+	_player.name = "FirstPersonPlayer"
+	_player.floor_max_angle = deg_to_rad(52.0)
+	_player.floor_snap_length = 0.25
+
+	var col := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.34
+	cap.height = 1.72
+	col.shape = cap
+	col.position = Vector3(0.0, 0.86, 0.0)
+	_player.add_child(col)
+
+	var spawn: Vector3 = _marker_vec("SPAWN_JOGADOR", Vector3(-79.5, 0.36, 68.5))
+	if GameState != null and GameState.has_saved_city_pos:
+		# Usa posição salva apenas se estiver dentro do mapa V3 razoável
+		var sp: Vector3 = GameState.saved_city_player_pos
+		if absf(sp.x) <= WORLD_LIMIT and absf(sp.z) <= WORLD_LIMIT:
+			spawn = sp
+	_player.position = spawn + Vector3(0.0, 0.06, 0.0)
+	# Olha inicialmente para a bancada da garagem / scanner
+	_yaw = PI
+	_pitch = -0.05
+	add_child(_player)
+
+	_camera = Camera3D.new()
+	_camera.name = "FirstPersonCamera"
+	_camera.position = Vector3(0.0, EYE_HEIGHT, 0.0)
+	_camera.fov = 74.0
+	_camera.near = 0.08
+	_camera.far = 360.0
+	_player.add_child(_camera)
+	_camera.make_current()
+	_apply_look_rotation()
+
+
+func _update_first_person_movement(delta: float) -> void:
+	if _player == null:
+		return
+
+	var input_x: float = 0.0
+	var input_z: float = 0.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		input_x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		input_x += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		input_z -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		input_z += 1.0
+
+	var forward: Vector3 = -_player.global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right: Vector3 = _player.global_transform.basis.x
+	right.y = 0.0
+	right = right.normalized()
+
+	var move_dir: Vector3 = right * input_x + forward * (-input_z)
+	if move_dir.length_squared() > 0.001:
+		move_dir = move_dir.normalized()
+
+	var speed: float = SPRINT_SPEED if Input.is_key_pressed(KEY_SHIFT) else WALK_SPEED
+	_player.velocity.x = move_dir.x * speed
+	_player.velocity.z = move_dir.z * speed
+
+	if _player.is_on_floor():
+		if Input.is_key_pressed(KEY_SPACE):
+			_player.velocity.y = JUMP_VELOCITY
+		else:
+			_player.velocity.y = -0.2
+	else:
+		_player.velocity.y = maxf(_player.velocity.y - GRAVITY * delta, -24.0)
+
+	# Auto step-up suave em meio-fios (~0.19m) e degraus da escada (0.09m)
+	var pre_pos: Vector3 = _player.global_position
+	var was_on_floor: bool = _player.is_on_floor()
+	_player.move_and_slide()
+
+	if was_on_floor and move_dir.length_squared() > 0.01:
+		var horiz_moved: float = Vector2(_player.global_position.x - pre_pos.x, _player.global_position.z - pre_pos.z).length()
+		var expected: float = speed * delta * 0.45
+		if horiz_moved < expected and _player.is_on_wall():
+			var step_motion := Vector3(move_dir.x * speed * delta, 0.0, move_dir.z * speed * delta)
+			var test_xform: Transform3D = _player.global_transform
+			test_xform.origin = pre_pos + Vector3(0.0, STEP_HEIGHT, 0.0)
+			if not _player.test_move(test_xform, step_motion):
+				_player.global_position = test_xform.origin + step_motion
+				_player.move_and_collide(Vector3(0.0, -STEP_HEIGHT - 0.05, 0.0))
+
+	# Limite suave do bairro (240x240m)
+	_player.global_position.x = clampf(_player.global_position.x, -WORLD_LIMIT, WORLD_LIMIT)
+	_player.global_position.z = clampf(_player.global_position.z, -WORLD_LIMIT, WORLD_LIMIT)
+	if _player.global_position.y < -2.0:
+		_player.global_position = _marker_vec("SPAWN_JOGADOR", Vector3(-79.5, 0.5, 68.5))
+
+	# Head bob suave
+	if _camera != null:
+		if move_dir.length_squared() > 0.01 and _player.is_on_floor():
+			_walk_time += delta * (11.5 if Input.is_key_pressed(KEY_SHIFT) else 8.0)
+			_camera.position.y = EYE_HEIGHT + sin(_walk_time) * 0.04
+		else:
+			_camera.position.y = lerpf(_camera.position.y, EYE_HEIGHT, minf(delta * 10.0, 1.0))
+
+
+func _update_nearest_interactable() -> void:
+	if _player == null or _ui == null:
+		return
+	var ppos: Vector3 = _player.global_position
+	var best: Dictionary = {}
+	var best_dist: float = 999.0
+
+	for item: Dictionary in _interactables:
+		var ipos: Vector3 = item["pos"]
+		var max_r: float = float(item.get("radius", INTERACT_RADIUS))
+		var dist: float = ppos.distance_to(ipos)
+		if dist <= max_r and dist < best_dist:
+			best_dist = dist
+			best = item
+
+	_active_interactable = best
+	if best.is_empty():
+		_ui.set_interact_prompt("[G] GPS Rápido · [Tab] Álbum · [WASD + Shift] Andar/Correr")
+	else:
+		_ui.set_interact_prompt("[E] %s" % best["label"])
+
+
+func _trigger_interactable(item: Dictionary) -> void:
+	if AudioManager != null:
+		AudioManager.play_sfx("click")
+	match item.get("kind", ""):
+		"scanner":
+			if _ui != null:
+				_ui.open_scanner()
+		"album":
+			if _ui != null:
+				_ui.open_album()
+		"shop":
+			if _ui != null:
+				_ui.open_shop(item.get("shop_id", "shop_minibox"), item.get("shop_title", "LOJA"))
+		"bar":
+			if _ui != null:
+				_ui.open_bar_rivals()
+		"championship":
+			if _ui != null:
+				_ui.open_championships()
+		"rival":
+			if _ui != null:
+				_ui.open_rival_challenge(item.get("rival_id", ""))
+		"garage_door":
+			_toggle_garage_door()
+		"front_door":
+			_toggle_front_door()
+
+
+func _toggle_garage_door() -> void:
+	if _garage_door == null:
+		return
+	_garage_door_open = not _garage_door_open
+	var tw: Tween = create_tween()
+	if _garage_door_open:
+		tw.tween_property(_garage_door, "position", _garage_door_base_pos, 0.55).set_trans(Tween.TRANS_CUBIC)
+		tw.parallel().tween_property(_garage_door, "rotation:x", 0.0, 0.55)
+	else:
+		tw.tween_property(_garage_door, "position", _garage_door_base_pos + Vector3(0.0, -1.35, -1.2), 0.55).set_trans(Tween.TRANS_CUBIC)
+		tw.parallel().tween_property(_garage_door, "rotation:x", -PI * 0.5, 0.55)
+
+
+func _toggle_front_door() -> void:
+	if _front_door == null:
+		return
+	_front_door_open = not _front_door_open
+	var target_rot: float = _front_door_base_rot_y + (deg_to_rad(86.0) if _front_door_open else 0.0)
+	var tw: Tween = create_tween()
+	tw.tween_property(_front_door, "rotation:y", target_rot, 0.35).set_trans(Tween.TRANS_CUBIC)
+
+
+# --- 7. UI + OVERLAY DE GPS RÁPIDO [G] ---
+
+func _build_ui() -> void:
+	_ui = CityUIController.new()
+	_ui.name = "CityUI"
+	_ui.city_hub = self
+	add_child(_ui)
+
+
+func _build_gps_overlay() -> void:
+	_gps_layer = CanvasLayer.new()
+	_gps_layer.name = "GPSOverlay"
+	_gps_layer.layer = 18
+	add_child(_gps_layer)
+
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = UIThemeFactory.create_game_theme()
+	_gps_layer.add_child(root)
+
+	_gps_panel = PanelContainer.new()
+	_gps_panel.anchor_left = 0.5
+	_gps_panel.anchor_right = 0.5
+	_gps_panel.anchor_top = 0.5
+	_gps_panel.anchor_bottom = 0.5
+	_gps_panel.offset_left = -280.0
+	_gps_panel.offset_right = 280.0
+	_gps_panel.offset_top = -255.0
+	_gps_panel.offset_bottom = 255.0
+	_gps_panel.visible = false
+	root.add_child(_gps_panel)
+
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_left", 20)
+	m.add_theme_constant_override("margin_right", 20)
+	m.add_theme_constant_override("margin_top", 16)
+	m.add_theme_constant_override("margin_bottom", 16)
+	_gps_panel.add_child(m)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	m.add_child(vbox)
+
+	var hdr := Label.new()
+	hdr.text = "GPS DA CIDADE V3 — VIAGEM RÁPIDA [G]"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 18)
+	hdr.modulate = Color(0.38, 0.88, 1.0, 1.0)
+	vbox.add_child(hdr)
+
+	var sub := Label.new()
+	sub.text = "Clique em um ponto para ir direto até lá (ou caminhe livremente pelo bairro):"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.modulate = Color(0.78, 0.84, 0.92, 1.0)
+	vbox.add_child(sub)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(scroll)
+
+	_gps_list = VBoxContainer.new()
+	_gps_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_gps_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(_gps_list)
+
+	var close_btn := Button.new()
+	close_btn.text = "Fechar GPS [Esc / G]"
+	close_btn.pressed.connect(func() -> void: _set_gps_open(false))
+	vbox.add_child(close_btn)
+
+
+func _set_gps_open(open_state: bool) -> void:
+	_gps_open = open_state
+	if _gps_panel == null:
+		return
+	_gps_panel.visible = open_state
+	if open_state:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_refresh_gps_list()
+	else:
+		_capture_mouse_if_allowed()
+
+
+func _refresh_gps_list() -> void:
+	if _gps_list == null:
+		return
+	for c: Node in _gps_list.get_children():
+		c.queue_free()
+	var ppos: Vector3 = get_player_position()
+	for dest: Dictionary in _gps_destinations:
+		var dpos: Vector3 = dest["pos"]
+		var dist_m: int = int(round(ppos.distance_to(dpos)))
+		var btn := Button.new()
+		btn.text = "%s   (%d m)" % [dest["name"], dist_m]
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var yaw_target: float = float(dest.get("yaw", 0.0))
+		btn.pressed.connect(func() -> void:
+			if _player != null:
+				_player.global_position = dpos + Vector3(0.0, 0.15, 0.0)
+				_player.velocity = Vector3.ZERO
+				_yaw = yaw_target
+				_pitch = -0.04
+				_apply_look_rotation()
+			if AudioManager != null:
+				AudioManager.play_sfx("click")
+			_set_gps_open(false)
+			if _ui != null:
+				_ui.show_toast("Chegou em: %s" % dest["name"], Color(0.45, 0.92, 1.0, 1.0))
+		)
+		_gps_list.add_child(btn)
+
+
+# --- 8. HELPERS VISUAIS ---
+
+func _create_character_mesh(shirt_color: Color, pants_color: Color) -> Node3D:
+	var root := Node3D.new()
+	var skin_mat := StandardMaterial3D.new()
+	skin_mat.albedo_color = Color(0.94, 0.78, 0.66, 1.0)
+	skin_mat.roughness = 0.65
+
+	var shirt_mat := StandardMaterial3D.new()
+	shirt_mat.albedo_color = shirt_color
+	shirt_mat.roughness = 0.72
+
+	var pants_mat := StandardMaterial3D.new()
+	pants_mat.albedo_color = pants_color
+	pants_mat.roughness = 0.8
+
+	var hair_mat := StandardMaterial3D.new()
+	hair_mat.albedo_color = shirt_color.darkened(0.55)
+	hair_mat.roughness = 0.75
+
+	for sx: float in [-0.16, 0.16]:
+		_add_capsule(root, Vector3(sx, 0.44, 0.0), 0.11, 0.82, pants_mat)
+		_add_box_to(root, "Shoe", Vector3(sx, 0.08, 0.06), Vector3(0.2, 0.15, 0.32), Color(0.92, 0.94, 0.96, 1.0))
+
+	_add_capsule(root, Vector3(0.0, 1.18, 0.0), 0.28, 0.8, shirt_mat)
+	for sx: float in [-0.35, 0.35]:
+		_add_capsule(root, Vector3(sx, 1.14, 0.0), 0.095, 0.68, shirt_mat)
+
+	var head := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.24
+	sp.height = 0.48
+	head.mesh = sp
+	head.position = Vector3(0.0, 1.82, 0.0)
+	head.material_override = skin_mat
+	root.add_child(head)
+
+	var cap := MeshInstance3D.new()
+	var csp := SphereMesh.new()
+	csp.radius = 0.255
+	csp.height = 0.3
+	cap.mesh = csp
+	cap.position = Vector3(0.0, 1.94, -0.02)
+	cap.material_override = hair_mat
+	root.add_child(cap)
+	_add_box_to(root, "CapVisor", Vector3(0.0, 1.9, 0.22), Vector3(0.34, 0.055, 0.18), shirt_color.darkened(0.25))
+	return root
+
+
+func _add_capsule(parent: Node3D, pos: Vector3, r: float, h: float, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var cap := CapsuleMesh.new()
+	cap.radius = r
+	cap.height = h
+	mi.mesh = cap
+	mi.position = pos
+	mi.material_override = mat
+	parent.add_child(mi)
+
+
+func _add_interact_ring(pos: Vector3, color: Color, radius: float = 1.2) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius
+	cyl.bottom_radius = radius
+	cyl.height = 0.04
+	ring.mesh = cyl
+	ring.position = pos + Vector3(0.0, 0.04, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.32)
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 1.1
+	ring.material_override = mat
+	add_child(ring)
+	return ring
+
+
+func _add_floating_label(parent: Node3D, text: String, pos: Vector3, color: Color) -> void:
+	var lbl := Label3D.new()
+	lbl.text = text
+	lbl.position = pos
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.font_size = 30
+	lbl.pixel_size = 0.0055
+	lbl.modulate = color
+	lbl.outline_size = 6
+	parent.add_child(lbl)
+
+
+func _add_box_to(parent: Node3D, node_name: String, pos: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = node_name
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.78
+	mi.material_override = mat
+	parent.add_child(mi)
+	return mi

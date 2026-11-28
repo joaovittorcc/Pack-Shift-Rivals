@@ -3,7 +3,7 @@ extends Node
 ## Autoload central (GameState): catálogo, perfil, configurações, save e transições (M2–M5).
 
 const SCENE_MAIN_MENU: String = "res://scenes/ui/main_menu.tscn"
-const SCENE_CITY_HUB: String = "res://scenes/city/city_hub.tscn"
+const SCENE_CITY_HUB: String = "res://scenes/city/city_hub_v3.tscn"
 const SCENE_RACE: String = "res://scenes/race/race_greybox.tscn"
 
 var catalog: ContentCatalog
@@ -12,7 +12,7 @@ var settings: SettingsService
 var pending_race: Dictionary = {}
 var last_race_report: Dictionary = {}
 
-var saved_city_player_pos: Vector3 = Vector3(-11.0, 0.0, 2.2)
+var saved_city_player_pos: Vector3 = Vector3(-79.5, 0.36, 68.5)
 var has_saved_city_pos: bool = false
 
 

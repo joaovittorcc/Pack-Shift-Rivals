@@ -136,6 +136,122 @@ static func get_store_glass(tint: Color = Color(0.68, 0.88, 0.98, 0.26)) -> Stan
 	return mat
 
 
+static func upgrade_city_v3_material(src: Material) -> StandardMaterial3D:
+	var base_name: String = src.resource_name if src != null else "default"
+	var key: String = "v3_mat_%s" % base_name
+	if _cache.has(key):
+		return _cache[key] as StandardMaterial3D
+
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = base_name
+	var base_col: Color = Color(0.7, 0.7, 0.7, 1.0)
+	var base_rough: float = 0.78
+	var base_metal: float = 0.0
+	if src is StandardMaterial3D:
+		var sm: StandardMaterial3D = src as StandardMaterial3D
+		base_col = sm.albedo_color
+		base_rough = sm.roughness
+		base_metal = sm.metallic
+		mat.emission_enabled = sm.emission_enabled
+		mat.emission = sm.emission
+		mat.emission_energy_multiplier = sm.emission_energy_multiplier
+
+	mat.albedo_color = base_col
+	mat.roughness = base_rough
+	mat.metallic = base_metal
+	mat.uv1_triplanar = true
+
+	var lname: String = base_name.to_lower()
+	var is_headless: bool = (DisplayServer.get_name() == "headless")
+
+	if "asphalt" in lname:
+		mat.roughness = 0.88
+		mat.metallic = 0.03
+		mat.uv1_scale = Vector3(0.42, 0.42, 0.42)
+		if not is_headless:
+			mat.albedo_texture = _make_noise_tex(128, 0.16, Color(0.78, 0.8, 0.84), Color(1.0, 1.0, 1.0), 101)
+			mat.normal_enabled = true
+			mat.normal_scale = 0.48
+			mat.normal_texture = _make_normal_tex(128, 0.2, 101)
+	elif "concrete" in lname or "curb" in lname or "paver" in lname or "roof" in lname:
+		mat.roughness = 0.88
+		mat.uv1_scale = Vector3(0.28, 0.28, 0.28)
+		if not is_headless:
+			mat.albedo_texture = _make_noise_tex(128, 0.08, Color(0.9, 0.91, 0.92), Color(1.0, 1.0, 1.0), 202)
+			mat.normal_enabled = true
+			mat.normal_scale = 0.1
+			mat.normal_texture = _make_normal_tex(128, 0.1, 202)
+	elif "wood" in lname:
+		mat.roughness = 0.58
+		mat.metallic = 0.04
+		mat.uv1_scale = Vector3(0.65, 0.65, 0.65)
+		if not is_headless:
+			mat.albedo_texture = _make_noise_tex(128, 0.05, Color(0.82, 0.76, 0.7), Color(1.0, 0.98, 0.95), 303)
+			mat.normal_enabled = true
+			mat.normal_scale = 0.28
+			mat.normal_texture = _make_normal_tex(128, 0.07, 303)
+	elif "brick" in lname or "rust" in lname or "telha" in lname:
+		mat.roughness = 0.82
+		mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
+		if not is_headless:
+			mat.albedo_texture = _make_noise_tex(128, 0.12, Color(0.82, 0.8, 0.78), Color(1.0, 0.98, 0.96), 411)
+			mat.normal_enabled = true
+			mat.normal_scale = 0.42
+			mat.normal_texture = _make_normal_tex(128, 0.14, 411)
+	elif "grass" in lname or "leaf" in lname or "soil" in lname:
+		mat.roughness = 0.94
+		mat.uv1_scale = Vector3(0.26, 0.26, 0.26)
+		if not is_headless:
+			mat.albedo_texture = _make_noise_tex(128, 0.08, Color(0.78, 0.84, 0.76), Color(1.0, 1.0, 0.96), 505)
+			mat.normal_enabled = true
+			mat.normal_scale = 0.35
+			mat.normal_texture = _make_normal_tex(128, 0.12, 505)
+	elif "tile" in lname:
+		mat.roughness = 0.32
+		mat.metallic = 0.06
+		mat.uv1_scale = Vector3(1.1, 1.1, 1.1)
+		if not is_headless:
+			mat.albedo_texture = _make_checker_tile_tex(64, Color(0.95, 0.96, 0.98), Color(0.84, 0.87, 0.91))
+	elif "vidro vitrine" in lname:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.72, 0.9, 1.0, 0.24)
+		mat.roughness = 0.06
+		mat.metallic = 0.22
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	elif "window" in lname:
+		mat.roughness = 0.12
+		mat.metallic = 0.35
+	elif "water" in lname:
+		mat.albedo_color = Color(0.14, 0.62, 0.78, 0.84)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.roughness = 0.08
+		mat.metallic = 0.15
+		if not is_headless:
+			mat.normal_enabled = true
+			mat.normal_scale = 0.25
+			mat.normal_texture = _make_normal_tex(128, 0.1, 606)
+	elif "scanner led" in lname or "tela pc" in lname or "led quente" in lname or "lamp" in lname or "lanterna" in lname:
+		mat.emission_enabled = true
+		mat.emission = base_col
+		mat.emission_energy_multiplier = 2.2 if "scanner" in lname or "tela" in lname else 1.8
+		mat.roughness = 0.25
+	elif "steel" in lname or "cromado" in lname:
+		mat.metallic = 0.75
+		mat.roughness = 0.26
+	elif "cream" in lname or "ivory" in lname or "sand" in lname or "interior" in lname or "sage" in lname or "slate" in lname or "blue" in lname or "purple" in lname or "yellow" in lname or "white" in lname or "red" in lname or "teal" in lname:
+		# Fachadas e rebocos estilizados — textura sutil de estuque sem perder a paleta vibrante
+		mat.roughness = 0.78
+		mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
+		if not is_headless:
+			mat.albedo_texture = _make_noise_tex(128, 0.09, Color(0.91, 0.91, 0.91), Color(1.0, 1.0, 1.0), 404)
+			mat.normal_enabled = true
+			mat.normal_scale = 0.18
+			mat.normal_texture = _make_normal_tex(128, 0.11, 404)
+
+	_cache[key] = mat
+	return mat
+
+
 static func _make_noise_tex(tex_size: int, freq: float, col_a: Color, col_b: Color, seed_val: int) -> NoiseTexture2D:
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_val

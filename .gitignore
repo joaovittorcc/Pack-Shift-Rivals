@@ -7,6 +7,9 @@ data_*/
 mono_crash.*.json
 exports/
 export_presets.cfg
+assets/blender/referencias/
+assets/blender/PackShiftRivals_Cidade.blend
+assets/blender/PackShiftRivals_Cidade_V2.blend
 
 # Imported translations (automatically generated from CSV files)
 *.translation

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/city/city_hub_v3_controller.gd" id="1_city_hub_v3"]
+
+[node name="CityHubV3" type="Node3D"]
+script = ExtResource("1_city_hub_v3")

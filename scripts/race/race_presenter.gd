@@ -20,6 +20,9 @@ const RIVAL_STOCKS: Array[int] = [2, 1, 1]
 const OVAL_STRAIGHT_HALF: float = 24.0
 const OVAL_TURN_RADIUS: float = 14.0
 const CURVE_SAMPLE_COUNT: int = 112
+const KENNEY_TENTS_PATH: String = "res://assets/kenney_racing/models/decoration-tents.glb"
+const KENNEY_FOREST_PATH: String = "res://assets/kenney_racing/models/decoration-forest.glb"
+const KENNEY_SMOKE_TEX: String = "res://assets/kenney_racing/sprites/smoke.png"
 
 enum CameraMode {
 	DYNAMIC_BROADCAST,
@@ -92,6 +95,9 @@ var _race_paused: bool = false
 var _track_path: Path3D
 var _camera: Camera3D
 var _car_followers: Array[PathFollow3D] = []
+var _car_visual_roots: Array[Node3D] = []
+var _car_smoke_nodes: Array[CPUParticles3D] = []
+var _car_prev_yaw: Array[float] = []
 var _car_vfx_nodes: Array[Dictionary] = []
 var _projectiles: Array[Dictionary] = []
 var _bursts: Array[Dictionary] = []
@@ -128,14 +134,23 @@ func _ready() -> void:
 		AudioManager.set_music_mode("championship" if is_championship else "race")
 
 
+func _exit_tree() -> void:
+	if AudioManager != null:
+		AudioManager.stop_race_loops()
+
+
 func _physics_process(delta: float) -> void:
 	if simulation == null:
 		return
 
 	if _race_paused:
+		if AudioManager != null:
+			AudioManager.stop_race_loops()
 		return
 
 	if _countdown_remaining > 0.0:
+		if AudioManager != null:
+			AudioManager.set_race_engine(true, 0.18, false, false)
 		_countdown_remaining = maxf(_countdown_remaining - delta, 0.0)
 		var step_int: int = int(ceil(_countdown_remaining))
 		if step_int != _last_countdown_int:
@@ -159,7 +174,7 @@ func _physics_process(delta: float) -> void:
 
 	simulation.advance_time(delta)
 	_ensure_valid_target_index()
-	_sync_car_transforms()
+	_sync_car_transforms(delta)
 	_sync_car_vfx()
 	_consume_new_events()
 	_update_projectiles_and_bursts(delta)
@@ -488,14 +503,18 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.68
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_energy = 0.72
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.96
 	env.ssao_enabled = true
-	env.ssao_radius = 1.2
-	env.ssao_intensity = 1.4
+	env.ssao_radius = 1.3
+	env.ssao_intensity = 1.8
+	env.ssil_enabled = true
+	env.ssil_radius = 3.0
+	env.ssil_intensity = 0.85
 	env.glow_enabled = true
-	env.glow_intensity = 0.32
-	env.glow_bloom = 0.1
+	env.glow_intensity = 0.36
+	env.glow_bloom = 0.12
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -518,7 +537,7 @@ func _build_environment() -> void:
 func _build_themed_track_scenery(shape: TrackData.LayoutShape) -> void:
 	match shape:
 		TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
-			# Torres de estádio + arquibancadas ao redor da Arena
+			# Torres de estádio + arquibancadas + tendas de box CC0 ao redor da Arena
 			for tower_pos: Vector3 in [
 				Vector3(-44.0, 0.0, -25.0),
 				Vector3(44.0, 0.0, -25.0),
@@ -533,8 +552,10 @@ func _build_themed_track_scenery(shape: TrackData.LayoutShape) -> void:
 					var z_pos: float = z_sign * (30.0 + float(tier) * 2.4)
 					var y_pos: float = 1.0 + float(tier) * 1.4
 					_add_scenery_box(Vector3(0.0, y_pos, z_pos), Vector3(52.0, 1.2, 2.0), Color(0.22 + float(tier) * 0.06, 0.28, 0.42, 1.0))
+			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(-16.0, 0.0, 4.0), 0.0, 1.35)
+			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(16.0, 0.0, 4.0), PI, 1.35)
 		TrackData.LayoutShape.SPEEDWAY:
-			# Água do porto ao fundo + contêineres coloridos + postes de luz
+			# Água do porto ao fundo + contêineres coloridos + tendas de apoio
 			_add_scenery_box(Vector3(0.0, -0.02, -36.0), Vector3(180.0, 0.08, 36.0), Color(0.12, 0.38, 0.58, 1.0))
 			var container_colors: Array[Color] = [
 				Color(0.86, 0.26, 0.22, 1.0),
@@ -547,26 +568,46 @@ func _build_themed_track_scenery(shape: TrackData.LayoutShape) -> void:
 				_add_scenery_box(Vector3(cx, 1.6, 23.0), Vector3(7.2, 3.2, 3.0), container_colors[i % container_colors.size()])
 				if i % 2 == 0:
 					_add_scenery_box(Vector3(cx, 4.8, 23.0), Vector3(7.2, 3.2, 3.0), container_colors[(i + 1) % container_colors.size()])
+			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(0.0, 0.0, 0.0), 0.0, 1.2)
 		TrackData.LayoutShape.TECHNICAL:
-			# Parque urbano: árvores estilizadas ao redor e pavilhão central
+			# Parque urbano: pinheiros estilizados CC0 + pavilhão + tendas de box
 			for pos: Vector3 in [
 				Vector3(-38.0, 0.0, -18.0), Vector3(-12.0, 0.0, 0.0), Vector3(16.0, 0.0, 0.0),
 				Vector3(39.0, 0.0, 18.0), Vector3(0.0, 0.0, 26.0), Vector3(-28.0, 0.0, 24.0),
 				Vector3(26.0, 0.0, -24.0), Vector3(-14.0, 0.0, -26.0),
 			]:
 				_add_scenery_tree(pos)
-			_add_scenery_box(Vector3(2.0, 1.6, -1.0), Vector3(4.5, 3.2, 4.5), Color(0.88, 0.84, 0.76, 1.0))
-			_add_scenery_box(Vector3(2.0, 3.5, -1.0), Vector3(5.6, 0.6, 5.6), Color(0.78, 0.32, 0.24, 1.0))
+			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(2.0, 0.0, -1.0), PI * 0.5, 1.25)
 		_:
-			# Oval clássico: pequena arquibancada e árvores no entorno
+			# Oval clássico: tendas de box CC0 + arquibancada + pinheiros no entorno
 			_add_scenery_box(Vector3(0.0, 1.5, -24.0), Vector3(28.0, 3.0, 4.2), Color(0.28, 0.34, 0.44, 1.0))
 			_add_scenery_box(Vector3(0.0, 3.2, -24.0), Vector3(29.0, 0.5, 4.8), Color(0.88, 0.32, 0.24, 1.0))
+			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(-10.0, 0.0, 0.0), 0.0, 1.3)
+			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(10.0, 0.0, 0.0), PI, 1.3)
 			for pos: Vector3 in [
-				Vector3(-34.0, 0.0, -22.0), Vector3(34.0, 0.0, -22.0),
-				Vector3(-34.0, 0.0, 22.0), Vector3(38.0, 0.0, 16.0),
-				Vector3(-12.0, 0.0, 0.0), Vector3(12.0, 0.0, 0.0),
+				Vector3(-38.0, 0.0, -25.0), Vector3(38.0, 0.0, -25.0),
+				Vector3(-38.0, 0.0, 25.0), Vector3(38.0, 0.0, 25.0),
+				Vector3(-48.0, 0.0, 0.0), Vector3(48.0, 0.0, 0.0),
 			]:
 				_add_scenery_tree(pos)
+
+
+func _add_kenney_prop(res_path: String, pos: Vector3, yaw: float = 0.0, prop_scale: float = 1.0) -> bool:
+	if not ResourceLoader.exists(res_path):
+		return false
+	var packed: PackedScene = load(res_path) as PackedScene
+	if packed == null:
+		return false
+	var inst: Node = packed.instantiate()
+	if inst is Node3D:
+		var n3: Node3D = inst as Node3D
+		n3.position = pos
+		n3.rotation.y = yaw
+		n3.scale = Vector3.ONE * prop_scale
+		add_child(n3)
+		return true
+	inst.queue_free()
+	return false
 
 
 func _add_scenery_box(pos: Vector3, sz: Vector3, col: Color, emissive: bool = false) -> void:
@@ -587,6 +628,8 @@ func _add_scenery_box(pos: Vector3, sz: Vector3, col: Color, emissive: bool = fa
 
 
 func _add_scenery_tree(pos: Vector3) -> void:
+	if _add_kenney_prop(KENNEY_FOREST_PATH, pos + Vector3(0.0, -0.22, 0.0), fmod(absf(pos.x * 0.7 + pos.z * 0.3), TAU), 1.35):
+		return
 	_add_scenery_box(pos + Vector3(0.0, 1.3, 0.0), Vector3(0.75, 2.6, 0.75), Color(0.42, 0.28, 0.16, 1.0))
 	_add_scenery_box(pos + Vector3(0.0, 3.5, 0.0), Vector3(3.0, 2.8, 3.0), Color(0.24, 0.58, 0.32, 1.0))
 
@@ -851,6 +894,9 @@ func _rebuild_car_nodes() -> void:
 		if is_instance_valid(follower):
 			follower.queue_free()
 	_car_followers.clear()
+	_car_visual_roots.clear()
+	_car_smoke_nodes.clear()
+	_car_prev_yaw.clear()
 	_car_vfx_nodes.clear()
 
 	for state: RaceSimulation.CompetitorState in simulation.competitors:
@@ -865,18 +911,85 @@ func _rebuild_car_nodes() -> void:
 		visual.position = Vector3(state.lane_offset, 0.0, 0.0)
 		follower.add_child(visual)
 
+		var smoke: CPUParticles3D = _build_tire_smoke_emitter()
+		visual.add_child(smoke)
+
 		_car_followers.append(follower)
+		_car_visual_roots.append(visual)
+		_car_smoke_nodes.append(smoke)
+		_car_prev_yaw.append(0.0)
 		_car_vfx_nodes.append(bundle["vfx"])
 
 
-func _sync_car_transforms() -> void:
+func _build_tire_smoke_emitter() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "TireSmoke"
+	p.position = Vector3(0.0, 0.24, 1.38)
+	p.emitting = false
+	p.amount = 14
+	p.lifetime = 0.45
+	p.local_coords = false
+	p.direction = Vector3(0.0, 0.35, 1.0)
+	p.spread = 24.0
+	p.initial_velocity_min = 1.6
+	p.initial_velocity_max = 3.2
+	p.gravity = Vector3(0.0, 1.2, 0.0)
+	p.scale_amount_min = 0.45
+	p.scale_amount_max = 1.05
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.85, 0.85)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.88, 0.9, 0.94, 0.48)
+	if DisplayServer.get_name() != "headless" and ResourceLoader.exists(KENNEY_SMOKE_TEX):
+		mat.albedo_texture = load(KENNEY_SMOKE_TEX) as Texture2D
+	quad.material = mat
+	p.mesh = quad
+	return p
+
+
+func _sync_car_transforms(delta: float = 0.0) -> void:
 	if simulation == null:
 		return
+	var player_skidding: bool = false
+	var player_boosting: bool = false
+	var player_speed_ratio: float = 0.5
 	for i: int in range(simulation.competitors.size()):
 		if i >= _car_followers.size():
 			break
 		var state: RaceSimulation.CompetitorState = simulation.competitors[i]
 		_car_followers[i].progress_ratio = simulation.get_lap_ratio(state)
+
+		var yaw_now: float = _car_followers[i].rotation.y
+		var yaw_rate: float = 0.0
+		if delta > 0.0001 and i < _car_prev_yaw.size():
+			yaw_rate = wrapf(yaw_now - _car_prev_yaw[i], -PI, PI) / delta
+		if i < _car_prev_yaw.size():
+			_car_prev_yaw[i] = yaw_now
+
+		var has_boost: bool = state.has_active_effect_type(CardData.EffectType.TURBO) or state.has_active_effect_type(CardData.EffectType.FINAL_SURGE)
+		var is_frozen: bool = state.has_active_effect_type(CardData.EffectType.FREEZE)
+		var cornering_hard: bool = absf(yaw_rate) > 0.72 and not state.finished
+
+		if i < _car_visual_roots.size() and delta > 0.0001:
+			var vis: Node3D = _car_visual_roots[i]
+			var target_roll: float = clampf(-yaw_rate * 0.14, -0.22, 0.22)
+			var target_pitch: float = 0.06 if has_boost else (-0.04 if is_frozen else 0.0)
+			vis.rotation.z = lerpf(vis.rotation.z, target_roll, minf(delta * 8.0, 1.0))
+			vis.rotation.x = lerpf(vis.rotation.x, target_pitch, minf(delta * 8.0, 1.0))
+
+		if i < _car_smoke_nodes.size():
+			_car_smoke_nodes[i].emitting = (not state.finished and not simulation.race_finished) and (has_boost or cornering_hard)
+
+		if state.is_player:
+			player_boosting = has_boost
+			player_skidding = cornering_hard or is_frozen
+			player_speed_ratio = clampf(state.current_speed / 28.0, 0.15, 1.35)
+
+	if AudioManager != null:
+		AudioManager.set_race_engine(not simulation.race_finished and not _race_paused, player_speed_ratio, player_boosting, player_skidding)
 
 
 func _sync_car_vfx() -> void:
@@ -990,6 +1103,8 @@ func _spawn_projectile(actor_idx: int, target_idx: int, color: Color, is_missile
 
 
 func _spawn_impact_burst(pos: Vector3, color: Color) -> void:
+	if AudioManager != null:
+		AudioManager.play_sfx("impact", 1.05)
 	var burst := MeshInstance3D.new()
 	var sp := SphereMesh.new()
 	sp.radius = 1.1

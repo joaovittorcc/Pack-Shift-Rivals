@@ -4,7 +4,7 @@ extends CanvasLayer
 ## Interface completa da cidade (V1): HUD, 3 Lojas com Preview 3D, Scanner 3D,
 ## Álbum com Filtros, Bar Rota 88, Campeonatos de 8 Carros, Loadout e Opções.
 
-var city_hub: CityHubController
+var city_hub: Node3D
 
 var _ui_root: Control
 var _lbl_coins: Label
