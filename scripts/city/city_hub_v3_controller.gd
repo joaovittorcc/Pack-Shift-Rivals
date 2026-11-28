@@ -7,6 +7,7 @@ extends Node3D
 ## prateleira dinâmica de 24 slots com carros .glb reais, tráfego vivo e GPS rápido [G].
 
 const CITY_GLB_PATH: String = "res://assets/models/city/cidade_v3.glb"
+const HOUSE_FINISH: PackedScene = preload("res://assets/models/city/casa_v3_acabamento.glb")
 const CITY_MANIFEST_PATH: String = "res://data/city/cidade_v3_manifest.json"
 const KENNEY_TRUCKS: Array[String] = [
 	"res://assets/kenney_racing/models/vehicle-truck-green.glb",
@@ -65,9 +66,13 @@ var _anim_clock: float = 0.0
 var _yaw: float = 0.0
 var _pitch: float = -0.04
 var _walk_time: float = 0.0
+var _previous_screen_space_aa: Viewport.ScreenSpaceAA
 
 
 func _ready() -> void:
+	_previous_screen_space_aa = get_viewport().screen_space_aa
+	if _previous_screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED:
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	_load_manifest()
 	_build_environment()
 	_build_city_v3_geometry()
@@ -85,6 +90,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	get_viewport().screen_space_aa = _previous_screen_space_aa
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -277,6 +283,7 @@ func _build_city_v3_geometry() -> void:
 	]
 
 	_process_glb_node(_city_root, trimesh_sectors)
+	_city_root.add_child(HOUSE_FINISH.instantiate())
 
 	# Colisores BoxShape3D simplificados para os 24 prédios de fundo (zero peso na física)
 	if _manifest.has("building_colliders") and _manifest["building_colliders"] is Array:
@@ -301,9 +308,10 @@ func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh != null:
+			var house_surface: bool = mi.name in [&"Sector_04_Casa", &"Prop_PortaCasa", &"Prop_PortaoGaragem"]
 			for surf_idx: int in range(mi.mesh.get_surface_count()):
 				var src_mat: Material = mi.get_active_material(surf_idx)
-				var pbr_mat: StandardMaterial3D = PBRMaterialFactory.upgrade_city_v3_material(src_mat)
+				var pbr_mat: StandardMaterial3D = PBRMaterialFactory.upgrade_city_v3_material(src_mat, house_surface)
 				mi.set_surface_override_material(surf_idx, pbr_mat)
 				if _sky_controller != null:
 					var mname: String = pbr_mat.resource_name.to_lower()
@@ -334,11 +342,28 @@ func _build_interior_lighting() -> void:
 	add_child(lights_root)
 
 	# 07 — Garagem-Hub (oficina acolhedora + brilho do scanner) + Casa (sala e quarto)
-	_add_omni(lights_root, "GarageLightA", Vector3(-77.4, 2.7, 67.5), Color(1.0, 0.91, 0.76), 1.45, 11.0)
-	_add_omni(lights_root, "GarageLightB", Vector3(-79.9, 2.7, 67.5), Color(1.0, 0.91, 0.76), 1.45, 11.0)
-	_add_omni(lights_root, "ScannerGlow", _marker_vec("INTERACT_SCANNER", Vector3(-79.55, 0.36, 70.75)) + Vector3(0.0, 1.35, 0.55), Color(0.28, 0.86, 1.0), 0.95, 4.5)
-	_add_omni(lights_root, "LivingRoomLight", Vector3(-85.4, 2.65, 67.5), Color(1.0, 0.89, 0.72), 1.6, 11.0)
-	_add_omni(lights_root, "BedroomLight", Vector3(-85.0, 5.4, 67.5), Color(1.0, 0.9, 0.74), 1.5, 10.0)
+	var garage_key := SpotLight3D.new()
+	garage_key.name = "GarageWorkLight"
+	garage_key.position = Vector3(-79.7, 3.15, 68.4)
+	garage_key.light_color = Color(1.0, 0.87, 0.72)
+	garage_key.light_energy = 3.65
+	garage_key.spot_range = 7.5
+	garage_key.spot_angle = 57.0
+	garage_key.shadow_enabled = true
+	garage_key.shadow_blur = 1.35
+	garage_key.shadow_normal_bias = 0.65
+	garage_key.distance_fade_enabled = true
+	garage_key.distance_fade_shadow = 13.0
+	garage_key.distance_fade_begin = 17.0
+	garage_key.distance_fade_length = 5.0
+	lights_root.add_child(garage_key)
+	garage_key.look_at(Vector3(-78.4, 0.8, 70.3))
+	_add_omni(lights_root, "GarageFill", Vector3(-77.7, 2.76, 66.0), Color(1.0, 0.93, 0.83), 0.78, 5.5)
+	_add_omni(lights_root, "GarageBounce", Vector3(-77.1, 2.25, 70.15), Color(1.0, 0.83, 0.68), 0.38, 4.5)
+	_add_omni(lights_root, "ScannerGlow", _marker_vec("INTERACT_SCANNER", Vector3(-79.55, 0.36, 70.75)) + Vector3(0.0, 1.25, 0.55), Color(0.32, 0.76, 0.96), 0.4, 2.8)
+	_add_omni(lights_root, "LivingRoomLight", Vector3(-85.4, 2.85, 67.5), Color(1.0, 0.86, 0.69), 1.2, 6.1)
+	_add_omni(lights_root, "BedroomLight", Vector3(-85.0, 5.75, 67.5), Color(1.0, 0.89, 0.75), 1.05, 5.8)
+	_add_omni(lights_root, "HouseEntryLight", Vector3(-83.0, 2.58, 62.26), Color(1.0, 0.75, 0.47), 0.42, 2.9)
 
 	# 09 — Loja MiniBox (clara, amigável, neutra levemente quente)
 	var mb_pos: Vector3 = _marker_vec("INTERACT_LOJA_MINIBOX", Vector3(-21.0, 0.32, 70.1))

@@ -136,9 +136,9 @@ static func get_store_glass(tint: Color = Color(0.68, 0.88, 0.98, 0.26)) -> Stan
 	return mat
 
 
-static func upgrade_city_v3_material(src: Material) -> StandardMaterial3D:
+static func upgrade_city_v3_material(src: Material, house_finish: bool = false) -> StandardMaterial3D:
 	var base_name: String = src.resource_name if src != null else "default"
-	var key: String = "v3_mat_%s" % base_name
+	var key: String = "v3_mat_%s_%s" % [base_name, house_finish]
 	if _cache.has(key):
 		return _cache[key] as StandardMaterial3D
 
@@ -319,6 +319,39 @@ static func upgrade_city_v3_material(src: Material) -> StandardMaterial3D:
 			mat.normal_scale = 0.09
 			mat.normal_texture = _make_normal_tex(128, 0.1, 404)
 
+	if house_finish:
+		match lname.trim_prefix("psr | "):
+			"tile":
+				mat.albedo_color = Color(0.70, 0.69, 0.66)
+				mat.roughness = 0.57
+				mat.metallic = 0.0
+				mat.uv1_scale = Vector3(0.93, 0.93, 0.93)
+				if not is_headless:
+					mat.albedo_texture = _make_checker_tile_tex(64, Color(0.95, 0.944, 0.926), Color(0.916, 0.910, 0.896), Color(0.71, 0.70, 0.67))
+			"woodlight":
+				mat.albedo_color = Color(0.67, 0.48, 0.34)
+				mat.roughness = 0.63
+			"cream", "ivory":
+				mat.albedo_color = Color(0.92, 0.855, 0.77)
+			"blue":
+				mat.albedo_color = Color(0.24, 0.41, 0.57)
+			"charcoal":
+				mat.albedo_color = Color(0.18, 0.205, 0.24)
+				mat.roughness = 0.63
+			"telha terracota", "telha terracota clara":
+				mat.albedo_color = Color(0.63, 0.33, 0.23) if "clara" in lname else Color(0.55, 0.26, 0.19)
+			"grass2":
+				mat.albedo_color = Color(0.37, 0.53, 0.27)
+			"leaf2":
+				mat.albedo_color = Color(0.33, 0.49, 0.26)
+			"vidro vitrine":
+				mat.albedo_color = Color(0.76, 0.88, 0.97, 0.16)
+			"led quente":
+				mat.emission_enabled = true
+				mat.emission = Color(1.0, 0.79, 0.58)
+				mat.emission_energy_multiplier = 1.15
+			"tela pc", "scanner led":
+				mat.emission_energy_multiplier = 1.5
 	_cache[key] = mat
 	return mat
 
@@ -358,15 +391,16 @@ static func _make_normal_tex(tex_size: int, freq: float, seed_val: int) -> Noise
 	return tex
 
 
-static func _make_checker_tile_tex(tex_size: int, col_a: Color, col_b: Color) -> ImageTexture:
+static func _make_checker_tile_tex(tex_size: int, col_a: Color, col_b: Color, grout: Color = Color(0.65, 0.68, 0.72)) -> ImageTexture:
 	var img := Image.create(tex_size, tex_size, false, Image.FORMAT_RGB8)
 	var half: int = tex_size / 2
 	for y: int in range(tex_size):
 		for x: int in range(tex_size):
 			var is_grout: bool = (x == 0 or y == 0 or x == half or y == half)
 			if is_grout:
-				img.set_pixel(x, y, Color(0.65, 0.68, 0.72))
+				img.set_pixel(x, y, grout)
 			else:
 				var even: bool = ((x < half) == (y < half))
 				img.set_pixel(x, y, col_a if even else col_b)
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)

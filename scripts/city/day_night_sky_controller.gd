@@ -11,8 +11,8 @@ const DAY_DURATION_SECONDS: float = 300.0 # 5 minutos = ciclo completo de 24h
 const SKY_SHADER_CODE: String = """
 shader_type sky;
 
-uniform vec3 day_top_color : source_color = vec3(0.02, 0.24, 0.82);
-uniform vec3 day_horizon_color : source_color = vec3(0.16, 0.56, 0.98);
+uniform vec3 day_top_color : source_color = vec3(0.15, 0.39, 0.77);
+uniform vec3 day_horizon_color : source_color = vec3(0.47, 0.68, 0.87);
 uniform vec3 sunset_top_color : source_color = vec3(0.16, 0.22, 0.58);
 uniform vec3 sunset_horizon_color : source_color = vec3(1.0, 0.44, 0.16);
 uniform vec3 night_top_color : source_color = vec3(0.012, 0.024, 0.085);
@@ -23,7 +23,7 @@ uniform float day_factor : hint_range(0.0, 1.0) = 1.0;
 uniform float sunset_factor : hint_range(0.0, 1.0) = 0.0;
 uniform float night_factor : hint_range(0.0, 1.0) = 0.0;
 uniform float cloud_time = 0.0;
-uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.52;
+uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.46;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -222,9 +222,10 @@ func _build_sky_and_sun() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "DynamicSunLight"
 	_sun.shadow_enabled = true
-	_sun.shadow_blur = 1.6
-	_sun.shadow_bias = 0.08
-	_sun.directional_shadow_max_distance = 170.0
+	_sun.shadow_blur = 1.4
+	_sun.shadow_bias = 0.065
+	_sun.directional_shadow_max_distance = 105.0
+	_sun.directional_shadow_split_1 = 0.07
 	add_child(_sun)
 
 	var sky := Sky.new()
@@ -247,8 +248,9 @@ func _build_sky_and_sun() -> void:
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 0.88
 	_env.ssao_enabled = true
-	_env.ssao_radius = 1.15
-	_env.ssao_intensity = 1.45
+	_env.ssao_radius = 0.82
+	_env.ssao_intensity = 1.68
+	_env.ssao_light_affect = 0.15
 	_env.ssil_enabled = false
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.34
@@ -256,7 +258,7 @@ func _build_sky_and_sun() -> void:
 	_env.adjustment_enabled = true
 	_env.adjustment_brightness = 1.0
 	_env.adjustment_contrast = 1.06
-	_env.adjustment_saturation = 1.18
+	_env.adjustment_saturation = 1.05
 	_env.fog_enabled = true
 	_env.fog_sky_affect = 0.0
 	_env.fog_density = 0.0008
@@ -281,13 +283,13 @@ func _apply_time_of_day() -> void:
 
 	# Rotaciona o DirectionalLight3D no céu (à noite age como luz suave da lua!)
 	if sun_height >= -0.05:
-		var pitch_deg: float = -clampf(rad_to_deg(asin(clampf(sun_height, 0.04, 1.0))), 6.0, 78.0)
-		var yaw_deg: float = lerpf(-70.0, 70.0, clampf((time_of_day - 6.0) / 12.0, 0.0, 1.0))
+		var pitch_deg: float = -clampf(rad_to_deg(asin(clampf(sun_height, 0.04, 1.0))) * 0.75, 6.0, 65.0)
+		var yaw_deg: float = lerpf(158.0, 304.0, clampf((time_of_day - 6.0) / 12.0, 0.0, 1.0))
 		_sun.rotation_degrees = Vector3(pitch_deg, yaw_deg, 0.0)
-		var day_col := Color(1.0, 0.97, 0.9, 1.0)
+		var day_col := Color(1.0, 0.95, 0.86, 1.0)
 		var sunset_col := Color(1.0, 0.62, 0.32, 1.0)
 		_sun.light_color = day_col.lerp(sunset_col, sunset_f * 0.85)
-		_sun.light_energy = lerpf(0.32, 1.18, day_f) * (1.0 - sunset_f * 0.16)
+		_sun.light_energy = lerpf(0.32, 1.26, day_f) * (1.0 - sunset_f * 0.16)
 	else:
 		# Luz suave prateada/azulada da lua para nunca ficar breu total
 		_sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
@@ -295,11 +297,11 @@ func _apply_time_of_day() -> void:
 		_sun.light_energy = 0.28
 
 	# Ambiente + Neblina acompanham o horário (sem estourar o branco do chão!)
-	var amb_day := Color(0.62, 0.68, 0.76, 1.0)
+	var amb_day := Color(0.66, 0.72, 0.82, 1.0)
 	var amb_sunset := Color(0.76, 0.5, 0.36, 1.0)
 	var amb_night := Color(0.16, 0.22, 0.38, 1.0)
 	_env.ambient_light_color = amb_night.lerp(amb_day, day_f).lerp(amb_sunset, sunset_f * 0.8)
-	_env.ambient_light_energy = lerpf(0.42, 0.56, day_f)
+	_env.ambient_light_energy = lerpf(0.42, 0.44, day_f)
 	_env.tonemap_exposure = lerpf(0.86, 0.88, day_f)
 	var fog_day := Color(0.42, 0.72, 0.98, 1.0)
 	var fog_sunset := Color(0.95, 0.58, 0.36, 1.0)
