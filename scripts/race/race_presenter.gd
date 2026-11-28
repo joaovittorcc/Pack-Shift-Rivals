@@ -93,6 +93,10 @@ var _track_path: Path3D
 var _camera: Camera3D
 var _car_followers: Array[PathFollow3D] = []
 var _car_vfx_nodes: Array[Dictionary] = []
+var _projectiles: Array[Dictionary] = []
+var _bursts: Array[Dictionary] = []
+var _camera_shake: float = 0.0
+var _minimap: RaceMinimap
 
 # Referências da HUD
 var _lbl_lap: Label
@@ -158,6 +162,7 @@ func _physics_process(delta: float) -> void:
 	_sync_car_transforms()
 	_sync_car_vfx()
 	_consume_new_events()
+	_update_projectiles_and_bursts(delta)
 	_update_camera(delta)
 	_update_toast(delta)
 	_update_hud()
@@ -449,19 +454,42 @@ func _load_defaults_if_needed() -> void:
 
 
 func _build_environment() -> void:
+	var shape: TrackData.LayoutShape = track_data.layout_shape if track_data != null else TrackData.LayoutShape.OVAL
+
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunLight"
-	sun.rotation_degrees = Vector3(-52.0, 32.0, 0.0)
-	sun.light_energy = 1.3
+	sun.rotation_degrees = Vector3(-48.0, 34.0, 0.0)
+	sun.light_energy = 1.35
 	sun.shadow_enabled = true
+	if shape == TrackData.LayoutShape.SPEEDWAY:
+		sun.light_color = Color(1.0, 0.9, 0.76, 1.0)
+	elif shape == TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
+		sun.light_color = Color(0.88, 0.92, 1.0, 1.0)
+		sun.light_energy = 1.15
 	add_child(sun)
 
+	var sky_mat := ProceduralSkyMaterial.new()
+	if shape == TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
+		sky_mat.sky_top_color = Color(0.06, 0.09, 0.18, 1.0)
+		sky_mat.sky_horizon_color = Color(0.18, 0.24, 0.38, 1.0)
+		sky_mat.ground_bottom_color = Color(0.08, 0.1, 0.15, 1.0)
+	elif shape == TrackData.LayoutShape.SPEEDWAY:
+		sky_mat.sky_top_color = Color(0.24, 0.45, 0.72, 1.0)
+		sky_mat.sky_horizon_color = Color(0.95, 0.72, 0.52, 1.0)
+		sky_mat.ground_bottom_color = Color(0.14, 0.22, 0.3, 1.0)
+	else:
+		sky_mat.sky_top_color = Color(0.32, 0.62, 0.92, 1.0)
+		sky_mat.sky_horizon_color = Color(0.76, 0.88, 0.98, 1.0)
+		sky_mat.ground_bottom_color = Color(0.2, 0.28, 0.22, 1.0)
+
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.08, 0.11, 0.17, 1.0) if is_championship else Color(0.14, 0.17, 0.22, 1.0)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.68, 0.76, 0.88, 1.0)
-	env.ambient_light_energy = 0.6
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.68
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -471,7 +499,7 @@ func _build_environment() -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(240.0, 190.0)
+	plane.size = Vector2(520.0, 460.0)
 	ground.mesh = plane
 	ground.position = Vector3(0.0, -0.05, 0.0)
 	var ground_mat := StandardMaterial3D.new()
@@ -480,36 +508,83 @@ func _build_environment() -> void:
 	ground.material_override = ground_mat
 	add_child(ground)
 
-	# Torres de iluminação de estádio na Arena do Campeonato
-	if track_data != null and track_data.layout_shape == TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
-		for tower_pos: Vector3 in [
-			Vector3(-42.0, 0.0, -24.0),
-			Vector3(42.0, 0.0, -24.0),
-			Vector3(-42.0, 0.0, 24.0),
-			Vector3(42.0, 0.0, 24.0),
-		]:
-			var pylon := MeshInstance3D.new()
-			var pbox := BoxMesh.new()
-			pbox.size = Vector3(1.4, 15.0, 1.4)
-			pylon.mesh = pbox
-			pylon.position = tower_pos + Vector3(0.0, 7.5, 0.0)
-			var pmat := StandardMaterial3D.new()
-			pmat.albedo_color = Color(0.26, 0.3, 0.38, 1.0)
-			pylon.material_override = pmat
-			add_child(pylon)
+	_build_themed_track_scenery(shape)
 
-			var lamp := MeshInstance3D.new()
-			var lbox := BoxMesh.new()
-			lbox.size = Vector3(3.4, 1.2, 1.8)
-			lamp.mesh = lbox
-			lamp.position = tower_pos + Vector3(0.0, 15.4, 0.0)
-			var lmat := StandardMaterial3D.new()
-			lmat.albedo_color = Color(1.0, 0.96, 0.82, 1.0)
-			lmat.emission_enabled = true
-			lmat.emission = Color(1.0, 0.92, 0.72, 1.0)
-			lmat.emission_energy_multiplier = 2.4
-			lamp.material_override = lmat
-			add_child(lamp)
+
+func _build_themed_track_scenery(shape: TrackData.LayoutShape) -> void:
+	match shape:
+		TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
+			# Torres de estádio + arquibancadas ao redor da Arena
+			for tower_pos: Vector3 in [
+				Vector3(-44.0, 0.0, -25.0),
+				Vector3(44.0, 0.0, -25.0),
+				Vector3(-44.0, 0.0, 25.0),
+				Vector3(44.0, 0.0, 25.0),
+			]:
+				_add_scenery_box(tower_pos + Vector3(0.0, 7.5, 0.0), Vector3(1.5, 15.0, 1.5), Color(0.24, 0.28, 0.36, 1.0))
+				_add_scenery_box(tower_pos + Vector3(0.0, 15.5, 0.0), Vector3(4.0, 1.2, 1.8), Color(1.0, 0.96, 0.82, 1.0), true)
+			# Arquibancadas norte e sul
+			for z_sign: float in [-1.0, 1.0]:
+				for tier: int in range(3):
+					var z_pos: float = z_sign * (30.0 + float(tier) * 2.4)
+					var y_pos: float = 1.0 + float(tier) * 1.4
+					_add_scenery_box(Vector3(0.0, y_pos, z_pos), Vector3(52.0, 1.2, 2.0), Color(0.22 + float(tier) * 0.06, 0.28, 0.42, 1.0))
+		TrackData.LayoutShape.SPEEDWAY:
+			# Água do porto ao fundo + contêineres coloridos + postes de luz
+			_add_scenery_box(Vector3(0.0, -0.02, -36.0), Vector3(180.0, 0.08, 36.0), Color(0.12, 0.38, 0.58, 1.0))
+			var container_colors: Array[Color] = [
+				Color(0.86, 0.26, 0.22, 1.0),
+				Color(0.18, 0.56, 0.86, 1.0),
+				Color(0.92, 0.68, 0.16, 1.0),
+				Color(0.22, 0.68, 0.44, 1.0),
+			]
+			for i: int in range(6):
+				var cx: float = -30.0 + float(i) * 12.0
+				_add_scenery_box(Vector3(cx, 1.6, 23.0), Vector3(7.2, 3.2, 3.0), container_colors[i % container_colors.size()])
+				if i % 2 == 0:
+					_add_scenery_box(Vector3(cx, 4.8, 23.0), Vector3(7.2, 3.2, 3.0), container_colors[(i + 1) % container_colors.size()])
+		TrackData.LayoutShape.TECHNICAL:
+			# Parque urbano: árvores estilizadas ao redor e pavilhão central
+			for pos: Vector3 in [
+				Vector3(-38.0, 0.0, -18.0), Vector3(-12.0, 0.0, 0.0), Vector3(16.0, 0.0, 0.0),
+				Vector3(39.0, 0.0, 18.0), Vector3(0.0, 0.0, 26.0), Vector3(-28.0, 0.0, 24.0),
+				Vector3(26.0, 0.0, -24.0), Vector3(-14.0, 0.0, -26.0),
+			]:
+				_add_scenery_tree(pos)
+			_add_scenery_box(Vector3(2.0, 1.6, -1.0), Vector3(4.5, 3.2, 4.5), Color(0.88, 0.84, 0.76, 1.0))
+			_add_scenery_box(Vector3(2.0, 3.5, -1.0), Vector3(5.6, 0.6, 5.6), Color(0.78, 0.32, 0.24, 1.0))
+		_:
+			# Oval clássico: pequena arquibancada e árvores no entorno
+			_add_scenery_box(Vector3(0.0, 1.5, -24.0), Vector3(28.0, 3.0, 4.2), Color(0.28, 0.34, 0.44, 1.0))
+			_add_scenery_box(Vector3(0.0, 3.2, -24.0), Vector3(29.0, 0.5, 4.8), Color(0.88, 0.32, 0.24, 1.0))
+			for pos: Vector3 in [
+				Vector3(-34.0, 0.0, -22.0), Vector3(34.0, 0.0, -22.0),
+				Vector3(-34.0, 0.0, 22.0), Vector3(38.0, 0.0, 16.0),
+				Vector3(-12.0, 0.0, 0.0), Vector3(12.0, 0.0, 0.0),
+			]:
+				_add_scenery_tree(pos)
+
+
+func _add_scenery_box(pos: Vector3, sz: Vector3, col: Color, emissive: bool = false) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = sz
+	mi.mesh = box
+	mi.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = col
+	mat.roughness = 0.8
+	if emissive:
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 2.0
+	mi.material_override = mat
+	add_child(mi)
+
+
+func _add_scenery_tree(pos: Vector3) -> void:
+	_add_scenery_box(pos + Vector3(0.0, 1.3, 0.0), Vector3(0.75, 2.6, 0.75), Color(0.42, 0.28, 0.16, 1.0))
+	_add_scenery_box(pos + Vector3(0.0, 3.5, 0.0), Vector3(3.0, 2.8, 3.0), Color(0.24, 0.58, 0.32, 1.0))
 
 
 func _build_track() -> void:
@@ -658,16 +733,19 @@ func _build_road_mesh(curve: Curve3D, width: float) -> void:
 	road_mesh.material_override = road_mat
 	add_child(road_mesh)
 
-	var border_col: Color = Color(0.95, 0.78, 0.22, 1.0) if is_championship else Color(0.76, 0.78, 0.82, 1.0)
-	_build_border_strip(curve, half_w + 0.4, border_col)
-	_build_border_strip(curve, -(half_w + 0.4), border_col)
+	var curb_primary: Color = Color(1.0, 0.82, 0.2, 1.0) if is_championship else Color(0.9, 0.22, 0.2, 1.0)
+	_build_zebra_curb(curve, half_w + 0.45, curb_primary, Color(0.95, 0.96, 0.98, 1.0))
+	_build_zebra_curb(curve, -(half_w + 0.45), curb_primary, Color(0.95, 0.96, 0.98, 1.0))
 
 
-func _build_border_strip(curve: Curve3D, lateral_offset: float, color: Color) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+func _build_zebra_curb(curve: Curve3D, lateral_offset: float, col_a: Color, col_b: Color) -> void:
+	var st_a := SurfaceTool.new()
+	var st_b := SurfaceTool.new()
+	st_a.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st_b.begin(Mesh.PRIMITIVE_TRIANGLES)
+
 	var total_len: float = curve.get_baked_length()
-	var strip_half: float = 0.4
+	var strip_half: float = 0.45
 
 	for i: int in range(CURVE_SAMPLE_COUNT):
 		var d0: float = (float(i) / float(CURVE_SAMPLE_COUNT)) * total_len
@@ -675,43 +753,82 @@ func _build_border_strip(curve: Curve3D, lateral_offset: float, color: Color) ->
 		var xf0: Transform3D = curve.sample_baked_with_rotation(d0, true)
 		var xf1: Transform3D = curve.sample_baked_with_rotation(d1, true)
 
-		var l0: Vector3 = xf0.origin + xf0.basis.x * (lateral_offset - strip_half) + Vector3(0.0, 0.03, 0.0)
-		var r0: Vector3 = xf0.origin + xf0.basis.x * (lateral_offset + strip_half) + Vector3(0.0, 0.03, 0.0)
-		var l1: Vector3 = xf1.origin + xf1.basis.x * (lateral_offset - strip_half) + Vector3(0.0, 0.03, 0.0)
-		var r1: Vector3 = xf1.origin + xf1.basis.x * (lateral_offset + strip_half) + Vector3(0.0, 0.03, 0.0)
+		var l0: Vector3 = xf0.origin + xf0.basis.x * (lateral_offset - strip_half) + Vector3(0.0, 0.035, 0.0)
+		var r0: Vector3 = xf0.origin + xf0.basis.x * (lateral_offset + strip_half) + Vector3(0.0, 0.035, 0.0)
+		var l1: Vector3 = xf1.origin + xf1.basis.x * (lateral_offset - strip_half) + Vector3(0.0, 0.035, 0.0)
+		var r1: Vector3 = xf1.origin + xf1.basis.x * (lateral_offset + strip_half) + Vector3(0.0, 0.035, 0.0)
 
-		st.set_normal(Vector3.UP)
-		st.add_vertex(l0)
-		st.add_vertex(l1)
-		st.add_vertex(r1)
+		var target_st: SurfaceTool = st_a if (i % 2 == 0) else st_b
+		target_st.set_normal(Vector3.UP)
+		target_st.add_vertex(l0)
+		target_st.add_vertex(l1)
+		target_st.add_vertex(r1)
+		target_st.set_normal(Vector3.UP)
+		target_st.add_vertex(l0)
+		target_st.add_vertex(r1)
+		target_st.add_vertex(r0)
 
-		st.set_normal(Vector3.UP)
-		st.add_vertex(l0)
-		st.add_vertex(r1)
-		st.add_vertex(r0)
-
-	var strip := MeshInstance3D.new()
-	strip.mesh = st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.9
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	strip.material_override = mat
-	add_child(strip)
+	for pair: Array in [[st_a, col_a], [st_b, col_b]]:
+		var strip := MeshInstance3D.new()
+		strip.mesh = (pair[0] as SurfaceTool).commit()
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = pair[1] as Color
+		mat.roughness = 0.88
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		strip.material_override = mat
+		add_child(strip)
 
 
 func _build_start_finish_line(curve: Curve3D, width: float) -> void:
-	var line := MeshInstance3D.new()
-	line.name = "StartFinishLine"
-	var box := BoxMesh.new()
-	box.size = Vector3(width, 0.05, 1.2)
-	line.mesh = box
-	line.transform = curve.sample_baked_with_rotation(0.0, true)
-	line.position.y = 0.04
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.96, 0.96, 0.96, 1.0)
-	line.material_override = mat
-	add_child(line)
+	var xf: Transform3D = curve.sample_baked_with_rotation(0.0, true)
+	var gate := Node3D.new()
+	gate.name = "StartFinishGate"
+	gate.transform = xf
+	add_child(gate)
+
+	# Faixa xadrez (2 fileiras x 8 quadrados)
+	var cols: int = 8
+	var tile_w: float = width / float(cols)
+	for row: int in range(2):
+		for col: int in range(cols):
+			var sq := MeshInstance3D.new()
+			var b := BoxMesh.new()
+			b.size = Vector3(tile_w, 0.05, 0.65)
+			sq.mesh = b
+			var x_off: float = -width * 0.5 + tile_w * (float(col) + 0.5)
+			var z_off: float = -0.325 + float(row) * 0.65
+			sq.position = Vector3(x_off, 0.045, z_off)
+			var mat := StandardMaterial3D.new()
+			var is_white: bool = ((row + col) % 2 == 0)
+			mat.albedo_color = Color(0.96, 0.96, 0.98, 1.0) if is_white else Color(0.08, 0.09, 0.12, 1.0)
+			sq.material_override = mat
+			gate.add_child(sq)
+
+	# Pórtico de largada com faixa luminosa
+	var pillar_x: float = width * 0.5 + 1.15
+	for side: float in [-1.0, 1.0]:
+		var p := MeshInstance3D.new()
+		var pb := BoxMesh.new()
+		pb.size = Vector3(0.55, 5.2, 0.55)
+		p.mesh = pb
+		p.position = Vector3(side * pillar_x, 2.6, 0.0)
+		var pmat := StandardMaterial3D.new()
+		pmat.albedo_color = Color(0.2, 0.24, 0.32, 1.0)
+		p.material_override = pmat
+		gate.add_child(p)
+
+	var arch := MeshInstance3D.new()
+	var ab := BoxMesh.new()
+	ab.size = Vector3(width + 2.8, 1.1, 0.6)
+	arch.mesh = ab
+	arch.position = Vector3(0.0, 5.1, 0.0)
+	var amat := StandardMaterial3D.new()
+	amat.albedo_color = Color(0.14, 0.18, 0.28, 1.0)
+	amat.emission_enabled = true
+	amat.emission = Color(1.0, 0.82, 0.22, 1.0) if is_championship else Color(0.24, 0.82, 1.0, 1.0)
+	amat.emission_energy_multiplier = 0.9
+	arch.material_override = amat
+	gate.add_child(arch)
 
 
 func _build_camera() -> void:
@@ -807,11 +924,22 @@ func _consume_new_events() -> void:
 		_last_seen_event_count += 1
 		var color: Color = ev.get("accent_color", Color.WHITE)
 		_show_toast(ev.get("message", ""), color)
+
+		var actor_idx: int = int(ev.get("actor_index", -1))
+		var target_idx: int = int(ev.get("target_index", -1))
+		var etype: int = int(ev.get("effect_type", 0))
+		if etype in [CardData.EffectType.MISSILE, CardData.EffectType.FREEZE] and actor_idx >= 0 and target_idx >= 0 and actor_idx != target_idx:
+			_spawn_projectile(actor_idx, target_idx, color, etype == CardData.EffectType.MISSILE)
+			if target_idx == 0 or actor_idx == 0:
+				_camera_shake = maxf(_camera_shake, 0.45)
+		elif etype == CardData.EffectType.FINAL_SURGE and actor_idx == 0:
+			_camera_shake = maxf(_camera_shake, 0.35)
+
 		if AudioManager != null:
 			if ev.get("type", "") == "shield_blocked":
 				AudioManager.play_sfx("shield", 1.25)
 			else:
-				match int(ev.get("effect_type", 0)):
+				match etype:
 					CardData.EffectType.TURBO, CardData.EffectType.FINAL_SURGE:
 						AudioManager.play_sfx("turbo")
 					CardData.EffectType.MISSILE:
@@ -822,6 +950,99 @@ func _consume_new_events() -> void:
 						AudioManager.play_sfx("shield")
 					CardData.EffectType.RECOVERY:
 						AudioManager.play_sfx("recovery")
+
+
+func _spawn_projectile(actor_idx: int, target_idx: int, color: Color, is_missile: bool) -> void:
+	if actor_idx >= _car_followers.size() or target_idx >= _car_followers.size():
+		return
+	var proj := MeshInstance3D.new()
+	if is_missile:
+		var m := CapsuleMesh.new()
+		m.radius = 0.28
+		m.height = 1.25
+		proj.mesh = m
+	else:
+		var s := SphereMesh.new()
+		s.radius = 0.42
+		s.height = 0.84
+		proj.mesh = s
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 3.2
+	proj.material_override = mat
+	var start_pos: Vector3 = _car_followers[actor_idx].global_position + Vector3(0.0, 1.1, 0.0)
+	proj.position = start_pos
+	add_child(proj)
+
+	_projectiles.append({
+		"node": proj,
+		"start": start_pos,
+		"target_idx": target_idx,
+		"color": color,
+		"t": 0.0,
+		"duration": 0.36,
+	})
+
+
+func _spawn_impact_burst(pos: Vector3, color: Color) -> void:
+	var burst := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 1.1
+	sp.height = 2.2
+	burst.mesh = sp
+	burst.position = pos + Vector3(0.0, 0.9, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.72)
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 3.5
+	burst.material_override = mat
+	add_child(burst)
+
+	_bursts.append({
+		"node": burst,
+		"t": 0.0,
+		"duration": 0.32,
+	})
+
+
+func _update_projectiles_and_bursts(delta: float) -> void:
+	var active_proj: Array[Dictionary] = []
+	for p: Dictionary in _projectiles:
+		var node: MeshInstance3D = p["node"]
+		if not is_instance_valid(node):
+			continue
+		p["t"] = float(p["t"]) + delta
+		var ratio: float = clampf(float(p["t"]) / float(p["duration"]), 0.0, 1.0)
+		var t_idx: int = int(p["target_idx"])
+		var end_pos: Vector3 = _car_followers[t_idx].global_position + Vector3(0.0, 1.0, 0.0) if t_idx < _car_followers.size() else (p["start"] as Vector3)
+		var pos: Vector3 = (p["start"] as Vector3).lerp(end_pos, ratio)
+		pos.y += sin(ratio * PI) * 4.8
+		node.position = pos
+		node.rotate_x(delta * 14.0)
+		if ratio >= 1.0:
+			_spawn_impact_burst(end_pos, p["color"])
+			node.queue_free()
+		else:
+			active_proj.append(p)
+	_projectiles = active_proj
+
+	var active_bursts: Array[Dictionary] = []
+	for b: Dictionary in _bursts:
+		var node: MeshInstance3D = b["node"]
+		if not is_instance_valid(node):
+			continue
+		b["t"] = float(b["t"]) + delta
+		var ratio: float = clampf(float(b["t"]) / float(b["duration"]), 0.0, 1.0)
+		node.scale = Vector3.ONE * lerpf(0.6, 2.2, ratio)
+		if ratio >= 1.0:
+			node.queue_free()
+		else:
+			active_bursts.append(b)
+	_bursts = active_bursts
 
 
 func _show_toast(text: String, color: Color) -> void:
@@ -879,7 +1100,17 @@ func _update_camera(delta: float) -> void:
 	var weight: float = clampf(delta * lerp_speed, 0.0, 1.0)
 	_camera.position = _camera.position.lerp(desired_pos, weight)
 	_camera_look_current = _camera_look_current.lerp(desired_target, weight)
-	_camera.look_at(_camera_look_current, Vector3.UP)
+
+	if _camera_shake > 0.0:
+		_camera_shake = maxf(_camera_shake - delta * 1.4, 0.0)
+		var shake_offset := Vector3(
+			sin(simulation.elapsed_time * 55.0) * _camera_shake * 0.55,
+			cos(simulation.elapsed_time * 62.0) * _camera_shake * 0.45,
+			0.0
+		)
+		_camera.look_at(_camera_look_current + shake_offset, Vector3.UP)
+	else:
+		_camera.look_at(_camera_look_current, Vector3.UP)
 
 
 func _get_focus_midpoint() -> Vector3:
@@ -902,6 +1133,12 @@ func _build_hud() -> void:
 	canvas.name = "RaceHUD"
 	add_child(canvas)
 
+	var hud_root := Control.new()
+	hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.theme = UIThemeFactory.create_game_theme()
+	canvas.add_child(hud_root)
+
 	# 1. Barra superior
 	var top_panel := PanelContainer.new()
 	top_panel.anchor_left = 0.0
@@ -910,7 +1147,7 @@ func _build_hud() -> void:
 	top_panel.offset_top = 10.0
 	top_panel.offset_right = -16.0
 	top_panel.offset_bottom = 54.0
-	canvas.add_child(top_panel)
+	hud_root.add_child(top_panel)
 
 	var top_bar := HBoxContainer.new()
 	top_bar.add_theme_constant_override("separation", 24)
@@ -939,7 +1176,7 @@ func _build_hud() -> void:
 	_toast_panel.offset_top = 62.0
 	_toast_panel.offset_bottom = 100.0
 	_toast_panel.visible = false
-	canvas.add_child(_toast_panel)
+	hud_root.add_child(_toast_panel)
 
 	_lbl_toast = Label.new()
 	_lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -952,7 +1189,7 @@ func _build_hud() -> void:
 	info_panel.offset_top = 64.0
 	info_panel.offset_right = 410.0
 	info_panel.offset_bottom = 310.0 if is_championship else 188.0
-	canvas.add_child(info_panel)
+	hud_root.add_child(info_panel)
 
 	_lbl_standings = Label.new()
 	_lbl_standings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -966,11 +1203,27 @@ func _build_hud() -> void:
 	rival_panel.offset_top = 64.0
 	rival_panel.offset_right = -16.0
 	rival_panel.offset_bottom = 196.0
-	canvas.add_child(rival_panel)
+	hud_root.add_child(rival_panel)
 
 	_lbl_rival_cards = Label.new()
 	_lbl_rival_cards.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rival_panel.add_child(_lbl_rival_cards)
+
+	# 4b. Minimapa 2D da Pista (canto direito abaixo do painel de rival)
+	var minimap_panel := PanelContainer.new()
+	minimap_panel.anchor_left = 1.0
+	minimap_panel.anchor_right = 1.0
+	minimap_panel.offset_left = -216.0
+	minimap_panel.offset_top = 206.0
+	minimap_panel.offset_right = -16.0
+	minimap_panel.offset_bottom = 342.0
+	hud_root.add_child(minimap_panel)
+
+	_minimap = RaceMinimap.new()
+	_minimap.custom_minimum_size = Vector2(176.0, 114.0)
+	if _track_path != null and _track_path.curve != null:
+		_minimap.configure_from_curve(_track_path.curve)
+	minimap_panel.add_child(_minimap)
 
 	# 5. Contagem regressiva central (3... 2... 1... VAI!)
 	_lbl_countdown = Label.new()
@@ -987,7 +1240,7 @@ func _build_hud() -> void:
 	_lbl_countdown.add_theme_font_size_override("font_size", 76)
 	_lbl_countdown.modulate = Color(1.0, 0.88, 0.28, 1.0)
 	_lbl_countdown.visible = false
-	canvas.add_child(_lbl_countdown)
+	hud_root.add_child(_lbl_countdown)
 
 	# 6. Painel de Pausa Offline (Esc)
 	_pause_panel = PanelContainer.new()
@@ -1000,7 +1253,7 @@ func _build_hud() -> void:
 	_pause_panel.offset_top = -120.0
 	_pause_panel.offset_bottom = 120.0
 	_pause_panel.visible = false
-	canvas.add_child(_pause_panel)
+	hud_root.add_child(_pause_panel)
 
 	var pause_box := VBoxContainer.new()
 	pause_box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1039,7 +1292,7 @@ func _build_hud() -> void:
 	_result_panel.offset_top = -195.0
 	_result_panel.offset_bottom = 195.0
 	_result_panel.visible = false
-	canvas.add_child(_result_panel)
+	hud_root.add_child(_result_panel)
 
 	var result_box := VBoxContainer.new()
 	result_box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1083,7 +1336,7 @@ func _build_hud() -> void:
 	bottom_vbox.offset_top = -132.0
 	bottom_vbox.offset_bottom = -10.0
 	bottom_vbox.add_theme_constant_override("separation", 6)
-	canvas.add_child(bottom_vbox)
+	hud_root.add_child(bottom_vbox)
 
 	var cards_row := HBoxContainer.new()
 	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1224,6 +1477,22 @@ func _update_hud() -> void:
 		btn.text = "[%d] %s ×%d\n%s" % [i + 1, slot.card.display_name.to_upper(), slot.stock_remaining, state_tag]
 		btn.tooltip_text = slot.card.description
 		btn.modulate = slot.card.accent_color if usable else Color(0.55, 0.58, 0.62, 0.85)
+
+	# Atualiza Minimapa 2D
+	if _minimap != null:
+		var dots: Array[Dictionary] = []
+		for i: int in range(simulation.competitors.size()):
+			if i >= _car_followers.size():
+				break
+			var st: RaceSimulation.CompetitorState = simulation.competitors[i]
+			var p3: Vector3 = _car_followers[i].global_position
+			dots.append({
+				"pos": Vector2(p3.x, p3.z),
+				"color": st.car.body_color,
+				"is_player": st.is_player,
+				"is_target": (is_championship and i == selected_target_index),
+			})
+		_minimap.update_racers(dots)
 
 	# Resultado final
 	if simulation.race_finished and not _result_panel.visible:

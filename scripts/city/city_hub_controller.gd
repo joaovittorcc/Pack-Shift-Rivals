@@ -287,16 +287,25 @@ func _update_ambient_life(delta: float) -> void:
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-46.0, 38.0, 0.0)
-	sun.light_energy = 1.32
+	sun.light_energy = 1.38
+	sun.light_color = Color(1.0, 0.97, 0.92, 1.0)
 	sun.shadow_enabled = true
 	add_child(sun)
 
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.24, 0.56, 0.9, 1.0)
+	sky_mat.sky_horizon_color = Color(0.76, 0.89, 0.98, 1.0)
+	sky_mat.ground_bottom_color = Color(0.25, 0.36, 0.25, 1.0)
+	sky_mat.ground_horizon_color = Color(0.64, 0.78, 0.72, 1.0)
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.54, 0.76, 0.95, 1.0)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.88, 0.92, 0.98, 1.0)
-	env.ambient_light_energy = 0.65
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.7
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -304,17 +313,32 @@ func _build_environment() -> void:
 
 
 func _build_street_and_plaza() -> void:
-	_add_box("BaseGround", Vector3(0.0, -0.2, 4.0), Vector3(110.0, 0.4, 72.0), Color(0.35, 0.57, 0.35, 1.0))
-	_add_box("SidewalkNorth", Vector3(0.0, 0.05, -3.0), Vector3(88.0, 0.14, 15.0), Color(0.76, 0.77, 0.79, 1.0))
-	_add_box("MainRoad", Vector3(0.0, 0.0, 8.0), Vector3(104.0, 0.1, 8.0), Color(0.2, 0.21, 0.24, 1.0))
+	_add_box("BaseGround", Vector3(0.0, -0.2, 4.0), Vector3(160.0, 0.4, 120.0), Color(0.28, 0.48, 0.28, 1.0))
+	_add_box("SidewalkNorth", Vector3(0.0, 0.05, -3.0), Vector3(88.0, 0.14, 15.0), Color(0.54, 0.56, 0.6, 1.0))
+	_add_box("CurbNorth", Vector3(0.0, 0.1, 4.3), Vector3(88.0, 0.2, 0.35), Color(0.42, 0.44, 0.48, 1.0))
+	_add_box("MainRoad", Vector3(0.0, 0.0, 8.0), Vector3(104.0, 0.1, 8.0), Color(0.18, 0.19, 0.22, 1.0))
 	for i: int in range(-12, 13):
 		_add_box("RoadDash_%d" % i, Vector3(float(i) * 4.0, 0.06, 8.0), Vector3(2.0, 0.02, 0.24), Color(0.95, 0.85, 0.3, 1.0))
 
-	# Calçada sul + Praça Central + Área do Bar
-	_add_box("SidewalkSouth", Vector3(0.0, 0.05, 16.5), Vector3(88.0, 0.14, 10.0), Color(0.74, 0.75, 0.77, 1.0))
-	_add_box("PlazaTile", Vector3(-6.0, 0.09, 17.5), Vector3(20.0, 0.08, 8.2), Color(0.86, 0.82, 0.74, 1.0))
+	# Faixas de pedestres (em frente à Praça e perto das Lojas)
+	for cx: float in [-6.0, 14.0]:
+		for stripe: int in range(-3, 4):
+			_add_box("Crosswalk_%d_%d" % [int(cx), stripe], Vector3(cx, 0.065, 8.0 + float(stripe) * 0.95), Vector3(3.2, 0.02, 0.45), Color(0.84, 0.86, 0.88, 1.0))
+
+	# Postes de iluminação estilizados ao longo das duas calçadas
+	for lx: float in [-28.0, -14.0, 2.0, 18.0, 32.0]:
+		_add_lamppost(Vector3(lx, 0.0, 3.8))
+		_add_lamppost(Vector3(lx, 0.0, 12.2))
+
+	# Calçada sul + Praça Central + Bancos
+	_add_box("SidewalkSouth", Vector3(0.0, 0.05, 16.5), Vector3(88.0, 0.14, 10.0), Color(0.52, 0.54, 0.58, 1.0))
+	_add_box("CurbSouth", Vector3(0.0, 0.1, 11.7), Vector3(88.0, 0.2, 0.35), Color(0.42, 0.44, 0.48, 1.0))
+	_add_box("PlazaTile", Vector3(-6.0, 0.09, 17.5), Vector3(20.0, 0.08, 8.2), Color(0.7, 0.65, 0.56, 1.0))
 	_add_box("PlazaFountainBase", Vector3(-6.0, 0.45, 18.6), Vector3(3.4, 0.7, 3.4), Color(0.68, 0.72, 0.76, 1.0))
 	_add_box("PlazaWater", Vector3(-6.0, 0.82, 18.6), Vector3(2.7, 0.12, 2.7), Color(0.25, 0.78, 0.98, 1.0), true)
+	# Bancos da praça
+	_add_box("BenchLeft", Vector3(-11.5, 0.42, 18.4), Vector3(2.2, 0.35, 0.75), Color(0.48, 0.3, 0.18, 1.0))
+	_add_box("BenchRight", Vector3(-0.5, 0.42, 18.4), Vector3(2.2, 0.35, 0.75), Color(0.48, 0.3, 0.18, 1.0))
 
 	for tree_pos: Vector3 in [
 		Vector3(-32.0, 0.0, -4.0),
@@ -326,6 +350,11 @@ func _build_street_and_plaza() -> void:
 		Vector3(31.0, 0.0, 19.5),
 	]:
 		_add_stylized_tree(tree_pos)
+
+
+func _add_lamppost(pos: Vector3) -> void:
+	_add_box("LampPole_%d_%d" % [int(pos.x), int(pos.z)], pos + Vector3(0.0, 2.4, 0.0), Vector3(0.22, 4.8, 0.22), Color(0.24, 0.27, 0.32, 1.0))
+	_add_box("LampBulb_%d_%d" % [int(pos.x), int(pos.z)], pos + Vector3(0.0, 4.9, 0.0), Vector3(0.62, 0.38, 0.62), Color(1.0, 0.95, 0.76, 1.0), true)
 
 
 func _build_home_area() -> void:
@@ -352,13 +381,15 @@ func _build_home_area() -> void:
 	_trophy_root.position = Vector3(-3.3, 1.06, -1.8)
 	home_root.add_child(_trophy_root)
 
-	_add_box_to(home_root, "ShelfBack", Vector3(2.4, 1.45, -3.0), Vector3(4.2, 2.5, 0.5), Color(0.36, 0.26, 0.18, 1.0))
+	_add_box_to(home_root, "ShelfBack", Vector3(2.4, 1.45, -3.05), Vector3(4.2, 2.5, 0.35), Color(0.28, 0.2, 0.14, 1.0))
+	for plank_row: int in range(3):
+		_add_box_to(home_root, "ShelfPlank_%d" % plank_row, Vector3(2.4, 0.52 + float(plank_row) * 0.68, -2.65), Vector3(4.1, 0.08, 0.65), Color(0.56, 0.4, 0.26, 1.0))
 	_shelf_root = Node3D.new()
 	_shelf_root.name = "MiniaturesDisplay"
-	_shelf_root.position = Vector3(2.4, 0.2, -2.65)
+	_shelf_root.position = Vector3(2.4, 0.22, -2.62)
 	home_root.add_child(_shelf_root)
 
-	_add_floating_label(home_root, "SUA CASA\n(Computador, Scanner & Estante)", Vector3(0.0, 3.4, 2.5), Color(0.45, 0.88, 1.0, 1.0))
+	_add_floating_label(home_root, "SUA CASA\n(Computador, Scanner & Estante)", Vector3(0.0, 4.9, 2.5), Color(0.45, 0.88, 1.0, 1.0))
 
 	var interact_pos := Vector3(-22.0, 0.0, -1.8)
 	var ring: MeshInstance3D = _add_interact_ring(interact_pos, Color(0.25, 0.85, 1.0, 1.0))
@@ -569,8 +600,8 @@ func _build_player_first_person() -> void:
 		_player.position = GameState.saved_city_player_pos
 		_yaw = 0.0
 	else:
-		_player.position = Vector3(-18.5, 0.0, 2.2)
-		_yaw = -0.35
+		_player.position = Vector3(-16.0, 0.0, 3.4)
+		_yaw = -0.82
 	add_child(_player)
 
 	_camera = Camera3D.new()
@@ -632,10 +663,10 @@ func _add_floating_label(parent: Node3D, text: String, pos: Vector3, color: Colo
 	lbl.text = text
 	lbl.position = pos
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lbl.font_size = 42
-	lbl.pixel_size = 0.012
+	lbl.font_size = 34
+	lbl.pixel_size = 0.0065
 	lbl.modulate = color
-	lbl.outline_size = 8
+	lbl.outline_size = 6
 	parent.add_child(lbl)
 
 

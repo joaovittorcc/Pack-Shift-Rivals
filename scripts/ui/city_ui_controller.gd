@@ -6,6 +6,7 @@ extends CanvasLayer
 
 var city_hub: CityHubController
 
+var _ui_root: Control
 var _lbl_coins: Label
 var _lbl_collection: Label
 var _lbl_objective: Label
@@ -244,6 +245,7 @@ func _show_pack_reveal(result: Dictionary) -> void:
 			best_rarity_sfx = "reveal_rare"
 
 		var card_panel := PanelContainer.new()
+		card_panel.add_theme_stylebox_override("panel", UIThemeFactory.make_rarity_card_style(rarity))
 		_modal_content.add_child(card_panel)
 
 		var row := HBoxContainer.new()
@@ -252,7 +254,7 @@ func _show_pack_reveal(result: Dictionary) -> void:
 
 		if item.get("kind", "") == "car" and item.get("resource", null) is CarData and DisplayServer.get_name() != "headless":
 			var car_res: CarData = item["resource"] as CarData
-			var vp_box: SubViewportContainer = CarMeshFactory.create_preview_viewport(car_res, Vector2i(180, 120))
+			var vp_box: SubViewportContainer = CarMeshFactory.create_preview_viewport(car_res, Vector2i(190, 130))
 			row.add_child(vp_box)
 			if vp_box.has_meta("turntable"):
 				_active_turntables.append(vp_box.get_meta("turntable") as Node3D)
@@ -262,27 +264,34 @@ func _show_pack_reveal(result: Dictionary) -> void:
 			swatch.color = item.get("color", Color.WHITE)
 			row.add_child(swatch)
 
+		var info_col := VBoxContainer.new()
+		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_col.add_theme_constant_override("separation", 4)
+		row.add_child(info_col)
+
 		var txt := Label.new()
-		txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var rarity_str: String = rarity.to_upper()
 		if item.get("kind", "") == "car":
 			var car_res: CarData = item["resource"] as CarData
-			var tag: String = "NOVO NA COLEÇÃO! Passe no Scanner em casa." if item.get("is_new", false) else "DUPLICATA (×%d) · +%d moedas bônus" % [int(item.get("owned_count", 1)), int(item.get("duplicate_bonus", 0))]
-			txt.text = "%s  ·  CLASSE %s  ·  [%s]\n%s\nVel %.0f · Acel %.0f · Curvas %.0f\n%s" % [
+			var tag: String = "★ NOVO NA COLEÇÃO! Passe no Scanner em casa." if item.get("is_new", false) else "DUPLICATA (×%d) · +%d moedas bônus" % [int(item.get("owned_count", 1)), int(item.get("duplicate_bonus", 0))]
+			txt.text = "%s  ·  CLASSE %s  ·  [%s]\n%s\n%s" % [
 				item["name"], item["car_class"], rarity_str,
 				car_res.lore_tagline if car_res != null else "",
-				car_res.max_speed if car_res != null else 0.0,
-				car_res.acceleration if car_res != null else 0.0,
-				car_res.handling if car_res != null else 0.0,
 				tag,
 			]
+			txt.modulate = ContentCatalog.get_rarity_color(rarity)
+			info_col.add_child(txt)
+			if car_res != null:
+				UIThemeFactory.add_stat_bar(info_col, "Velocidade", car_res.max_speed, Color(0.28, 0.8, 1.0, 1.0))
+				UIThemeFactory.add_stat_bar(info_col, "Aceleração", car_res.acceleration, Color(1.0, 0.72, 0.22, 1.0))
+				UIThemeFactory.add_stat_bar(info_col, "Curvas", car_res.handling, Color(0.35, 0.92, 0.58, 1.0))
 		else:
 			txt.text = "CARTA: %s  ·  [%s]  ·  Estoque atual: ×%d\n%s" % [
 				item["name"], rarity_str, int(item.get("new_stock", 1)), item.get("description", ""),
 			]
-		txt.modulate = ContentCatalog.get_rarity_color(rarity)
-		row.add_child(txt)
+			txt.modulate = ContentCatalog.get_rarity_color(rarity)
+			info_col.add_child(txt)
 
 	if AudioManager != null:
 		AudioManager.play_sfx(best_rarity_sfx)
@@ -492,12 +501,17 @@ func open_album() -> void:
 		if _album_filter == "RARO+" and not (car.rarity in ["raro", "epico", "lendario"]):
 			continue
 
+		var card_box := PanelContainer.new()
+		if owned > 0:
+			card_box.add_theme_stylebox_override("panel", UIThemeFactory.make_rarity_card_style(car.rarity))
+		_modal_content.add_child(card_box)
+
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
-		_modal_content.add_child(row)
+		card_box.add_child(row)
 
 		var sw := ColorRect.new()
-		sw.custom_minimum_size = Vector2(22.0, 32.0)
+		sw.custom_minimum_size = Vector2(22.0, 42.0)
 		sw.color = car.body_color if owned > 0 else Color(0.22, 0.24, 0.28, 1.0)
 		row.add_child(sw)
 
@@ -511,10 +525,18 @@ func open_album() -> void:
 				scan_txt, car.max_speed, car.acceleration, car.handling, car.lore_tagline,
 			]
 			lbl.modulate = ContentCatalog.get_rarity_color(car.rarity)
+			row.add_child(lbl)
+
+			var inspect_btn := Button.new()
+			inspect_btn.text = "Ver 3D"
+			inspect_btn.custom_minimum_size = Vector2(82.0, 38.0)
+			var captured_car: CarData = car
+			inspect_btn.pressed.connect(func() -> void: open_car_inspect_3d(captured_car))
+			row.add_child(inspect_btn)
 		else:
 			lbl.text = "???  ·  Classe %s  ·  %s  (encontre nos pacotes das lojas)" % [car.car_class, car.rarity.capitalize()]
 			lbl.modulate = Color(0.55, 0.58, 0.64, 1.0)
-		row.add_child(lbl)
+			row.add_child(lbl)
 
 	var card_hdr := Label.new()
 	card_hdr.text = "\nESTOQUE DE CARTAS CONSUMÍVEIS:"
@@ -529,6 +551,53 @@ func open_album() -> void:
 		_modal_content.add_child(lbl)
 
 	_add_modal_footer_close("Fechar Álbum (Esc)")
+
+
+func open_car_inspect_3d(car: CarData) -> void:
+	if car == null:
+		return
+	_open_modal("INSPEÇÃO 3D — %s" % car.display_name.to_upper())
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UIThemeFactory.make_rarity_card_style(car.rarity))
+	_modal_content.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	card.add_child(vbox)
+
+	if DisplayServer.get_name() != "headless":
+		var center := CenterContainer.new()
+		vbox.add_child(center)
+		var vp_box: SubViewportContainer = CarMeshFactory.create_preview_viewport(car, Vector2i(360, 210))
+		center.add_child(vp_box)
+		if vp_box.has_meta("turntable"):
+			_active_turntables.append(vp_box.get_meta("turntable") as Node3D)
+
+	var badge := Label.new()
+	badge.text = "CLASSE %s  ·  %s  ·  %s" % [
+		car.car_class,
+		car.rarity.to_upper(),
+		"ESCANEADO ✓" if GameState.profile.is_scanned(car.id) else "AGUARDANDO SCAN",
+	]
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge.modulate = ContentCatalog.get_rarity_color(car.rarity)
+	vbox.add_child(badge)
+
+	var lore := Label.new()
+	lore.text = car.lore_tagline
+	lore.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lore.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(lore)
+
+	UIThemeFactory.add_stat_bar(vbox, "Velocidade", car.max_speed, Color(0.28, 0.8, 1.0, 1.0))
+	UIThemeFactory.add_stat_bar(vbox, "Aceleração", car.acceleration, Color(1.0, 0.72, 0.22, 1.0))
+	UIThemeFactory.add_stat_bar(vbox, "Curvas", car.handling, Color(0.35, 0.92, 0.58, 1.0))
+
+	var btn_back := Button.new()
+	btn_back.text = "Voltar ao Álbum"
+	btn_back.pressed.connect(open_album)
+	_modal_content.add_child(btn_back)
 
 
 # --- 4. BAR ROTA 88 (DESAFIANTES CLASSES C, B & A) ---
@@ -905,6 +974,12 @@ func _add_slider_row(label_text: String, initial: float, min_v: float, max_v: fl
 # --- Construção da HUD e Modal ---
 
 func _build_hud() -> void:
+	_ui_root = Control.new()
+	_ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_root.theme = UIThemeFactory.create_game_theme()
+	add_child(_ui_root)
+
 	var top_panel := PanelContainer.new()
 	top_panel.anchor_left = 0.0
 	top_panel.anchor_right = 1.0
@@ -912,7 +987,7 @@ func _build_hud() -> void:
 	top_panel.offset_top = 10.0
 	top_panel.offset_right = -14.0
 	top_panel.offset_bottom = 60.0
-	add_child(top_panel)
+	_ui_root.add_child(top_panel)
 
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 18)
@@ -943,8 +1018,8 @@ func _build_hud() -> void:
 	obj_panel.offset_left = 14.0
 	obj_panel.offset_top = 66.0
 	obj_panel.offset_right = -14.0
-	obj_panel.offset_bottom = 98.0
-	add_child(obj_panel)
+	obj_panel.offset_bottom = 102.0
+	_ui_root.add_child(obj_panel)
 
 	_lbl_objective = Label.new()
 	_lbl_objective.modulate = Color(0.84, 0.92, 1.0, 1.0)
@@ -955,10 +1030,10 @@ func _build_hud() -> void:
 	_toast_panel.anchor_right = 0.5
 	_toast_panel.offset_left = -300.0
 	_toast_panel.offset_right = 300.0
-	_toast_panel.offset_top = 108.0
-	_toast_panel.offset_bottom = 148.0
+	_toast_panel.offset_top = 112.0
+	_toast_panel.offset_bottom = 152.0
 	_toast_panel.visible = false
-	add_child(_toast_panel)
+	_ui_root.add_child(_toast_panel)
 
 	_lbl_toast = Label.new()
 	_lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -975,7 +1050,7 @@ func _build_hud() -> void:
 	_prompt_panel.offset_top = -68.0
 	_prompt_panel.offset_bottom = -20.0
 	_prompt_panel.visible = false
-	add_child(_prompt_panel)
+	_ui_root.add_child(_prompt_panel)
 
 	_lbl_prompt = Label.new()
 	_lbl_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -995,7 +1070,7 @@ func _build_hud() -> void:
 	_crosshair.offset_bottom = 3.0
 	_crosshair.color = Color(1.0, 1.0, 1.0, 0.78)
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_crosshair)
+	_ui_root.add_child(_crosshair)
 
 
 func _build_modal_shell() -> void:
@@ -1003,19 +1078,19 @@ func _build_modal_shell() -> void:
 	_modal_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_modal_backdrop.color = Color(0.02, 0.04, 0.08, 0.65)
 	_modal_backdrop.visible = false
-	add_child(_modal_backdrop)
+	_ui_root.add_child(_modal_backdrop)
 
 	_modal_panel = PanelContainer.new()
 	_modal_panel.anchor_left = 0.5
 	_modal_panel.anchor_right = 0.5
 	_modal_panel.anchor_top = 0.5
 	_modal_panel.anchor_bottom = 0.5
-	_modal_panel.offset_left = -420.0
-	_modal_panel.offset_right = 420.0
-	_modal_panel.offset_top = -290.0
-	_modal_panel.offset_bottom = 290.0
+	_modal_panel.offset_left = -430.0
+	_modal_panel.offset_right = 430.0
+	_modal_panel.offset_top = -295.0
+	_modal_panel.offset_bottom = 295.0
 	_modal_panel.visible = false
-	add_child(_modal_panel)
+	_ui_root.add_child(_modal_panel)
 
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 22)

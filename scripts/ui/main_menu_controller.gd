@@ -11,6 +11,7 @@ var _options_panel: PanelContainer
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UIThemeFactory.create_game_theme()
 	_build_ui()
 	_refresh_save_state()
 	if AudioManager != null:
