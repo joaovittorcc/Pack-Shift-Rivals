@@ -25,3 +25,5 @@ enum BodyStyle {
 
 @export var body_color: Color = Color(0.2, 0.6, 1.0, 1.0)
 @export var trim_color: Color = Color(0.95, 0.95, 0.98, 1.0)
+## Opcional: caminho para um modelo .glb ou .tscn customizado (vazio usa o .glb padrão do BodyStyle).
+@export var custom_model_path: String = ""

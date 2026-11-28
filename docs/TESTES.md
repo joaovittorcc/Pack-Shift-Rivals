@@ -54,3 +54,11 @@ Registro dos testes executados por marco. Nenhuma tarefa deve ser marcada como c
 - [x] Persistência de Troféus de Campeonato (`save_v1.json`) e Configurações de PC (`settings_v1.json`) validada.
 - [x] Total: **25/25 testes automatizados passando** + boot headless de `main_menu.tscn`, `city_hub.tscn` e `race_greybox.tscn` com `0` erros.
 - [ ] Playtest geral do criador (1ª pessoa, 3 lojas, Bar Rota 88, Campeonato 8 carros, áudio e opções).
+
+## Casos Técnicos Executados para M5.5 + M6 (Arte Estilo Simulador + Exportação Windows, 2026-11-28)
+
+- [x] 5 modelos `.glb` originais gerados no Blender 5.3 (`assets/models/cars/car_style_*.glb`) e importados na Godot `4.7.2-stable` com `0` erros (`--headless --editor --quit`).
+- [x] Materiais PBR procedurais (`scripts/core/pbr_material_factory.gd`), SSAO, Glow sutil e interiores entráveis (Casa, 3 Lojas e Bar Rota 88) verificados em renderização Vulkan real na RX 6650 XT (capturas da rua, interior de loja, interior de casa e pista com carros `.glb` virados corretamente para frente).
+- [x] Suíte completa reexecutada após upgrade visual: `test_race_simulation.gd` (**13/13**), `test_m2_systems.gd` (**6/6**) e `test_m4_m5_championship_and_polish.gd` (**6/6**) — **25/25 PASSED**.
+- [x] Exportação Windows 64-bit (`exports/PackShiftRivals.exe` + `exports/PackShiftRivals.pck`) concluída com templates oficiais `4.7.2.stable` e smoke-testada (`.\exports\PackShiftRivals.exe --headless --quit-after 25`, exit code `0`).
+- [ ] Playtest visual interativo do executável standalone e da nova estética "Steam Simulator+" pelo criador.

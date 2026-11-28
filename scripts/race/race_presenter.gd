@@ -490,6 +490,12 @@ func _build_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = 0.68
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ssao_enabled = true
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.4
+	env.glow_enabled = true
+	env.glow_intensity = 0.32
+	env.glow_bloom = 0.1
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -502,10 +508,8 @@ func _build_environment() -> void:
 	plane.size = Vector2(520.0, 460.0)
 	ground.mesh = plane
 	ground.position = Vector3(0.0, -0.05, 0.0)
-	var ground_mat := StandardMaterial3D.new()
-	ground_mat.albedo_color = track_data.ground_color if track_data != null else Color(0.24, 0.29, 0.26, 1.0)
-	ground_mat.roughness = 0.95
-	ground.material_override = ground_mat
+	var g_col: Color = track_data.ground_color if track_data != null else Color(0.24, 0.29, 0.26, 1.0)
+	ground.material_override = PBRMaterialFactory.get_grass(g_col)
 	add_child(ground)
 
 	_build_themed_track_scenery(shape)
@@ -726,9 +730,8 @@ func _build_road_mesh(curve: Curve3D, width: float) -> void:
 	var road_mesh := MeshInstance3D.new()
 	road_mesh.name = "RoadMesh"
 	road_mesh.mesh = st.commit()
-	var road_mat := StandardMaterial3D.new()
-	road_mat.albedo_color = track_data.road_color if track_data != null else Color(0.18, 0.19, 0.22, 1.0)
-	road_mat.roughness = 0.85
+	var road_col: Color = track_data.road_color if track_data != null else Color(0.18, 0.19, 0.22, 1.0)
+	var road_mat: StandardMaterial3D = PBRMaterialFactory.get_asphalt(road_col, Vector3(0.32, 0.32, 0.32))
 	road_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	road_mesh.material_override = road_mat
 	add_child(road_mesh)
