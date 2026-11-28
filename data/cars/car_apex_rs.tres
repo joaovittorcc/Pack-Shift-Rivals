@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_apex_rs"
+display_name = "Apex RS (Rival)"
+car_class = "B"
+rarity = "comum"
+max_speed = 70.0
+acceleration = 76.0
+handling = 84.0
+body_color = Color(0.95, 0.3, 0.22, 1)

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TrackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/track_data.gd" id="1_track_script"]
+
+[resource]
+script = ExtResource("1_track_script")
+id = "track_oval_greybox"
+display_name = "Circuito Oval Greybox"
+total_laps = 2
+lap_length = 240.0
+curve_zones = Array[Vector3]([Vector3(0.18, 0.45, 0.85), Vector3(0.68, 0.95, 0.85)])

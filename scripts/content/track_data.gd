@@ -1,0 +1,22 @@
+class_name TrackData
+extends Resource
+
+## Dados mínimos de uma pista fechada para a simulação lógica (M1).
+
+@export var id: String = ""
+@export var display_name: String = ""
+@export_range(1, 20, 1) var total_laps: int = 2
+@export_range(50.0, 5000.0, 1.0) var lap_length: float = 240.0
+
+## Segmentos de curva expressos em fração normalizada da volta [0.0, 1.0).
+## Cada Vector3 representa: x = início, y = fim, z = intensidade da curva (0.0 a 1.0).
+@export var curve_zones: Array[Vector3] = []
+
+
+func get_curvature_at_ratio(lap_ratio: float) -> float:
+	var normalized: float = fposmod(lap_ratio, 1.0)
+	var max_curvature: float = 0.0
+	for zone: Vector3 in curve_zones:
+		if normalized >= zone.x and normalized <= zone.y:
+			max_curvature = maxf(max_curvature, clampf(zone.z, 0.0, 1.0))
+	return max_curvature
