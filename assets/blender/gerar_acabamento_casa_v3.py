@@ -293,6 +293,10 @@ def build_finish(palette):
         box("Guarnição da porta", (x,-3.575,1.29), (.12,.16,2.46), "Carvalho", .02)
     box("Verga da porta em madeira", (0,-3.575,2.54), (1.42,.16,.14), "Carvalho", .023)
     box("Degrau da entrada", (0,-3.68,.12), (1.47,.36,.13), "Pedra_areia", .018)
+    box("Capacho da entrada", (0, -3.70, .195), (.96, .42, .024), "Capacho", .008)
+    # Marquise de madeira sobre a porta principal com luminária embutida (Prancha 06).
+    box("Marquise da entrada", (0.0, -3.96, 2.96), (1.86, .96, .16), "Carvalho", .024)
+    box("Difusor da marquise", (0.0, -3.94, 2.875), (.38, .38, .024), "LED_ambar", .010)
 
     for x, width in ((-6.65,.70),(-1.75,.70),(1.45,1.65),(6.47,.94)):
         box("Rodapé externo", (x,-3.531,.43), (width,.10,.76), "Alvenaria_rodape", .017)
@@ -383,15 +387,48 @@ def build_finish(palette):
     mesh("Fechamento rebocado sob a escada",
          [(4.994,-1.91,.105),(4.994,3.75,3.235),(4.994,3.75,.105)],
          [(0,1,2)], "Reboco_quente", [(0,0),(3.84,2.14),(3.84,0)])
+    # Veda a faixa da laje (z 3.15..3.32) na parede direita ao longo do vão da escada.
+    box("Fechamento faixa laje escada", (6.90, 1.50, 3.235), (.22, 10.02, .22), "Reboco_quente", .008)
     box("Rodapé sob a escada", (4.977,.92,.154), (.031,5.65,.106), "Carvalho", .009)
-    box("Moldura de corrida da sala", (.83,-3.412,1.96), (1.4,.065,.77), "Metal_grafite", .023)
-    panel("Cartaz de corrida da sala", (.83,-3.376,1.96), (1.28,.66), "Poster_corrida", reverse=True)
+    # Forro limpo no térreo (sala e cozinha, preservando o vão da escada).
+    box("Forro da sala e cozinha", (1.70, 1.50, 3.065), (6.20, 9.96, .04), "Forro_claro", 0)
+    box("Forro frontal sob escada", (5.90, -2.75, 3.065), (2.18, 1.50, .04), "Forro_claro", 0)
+    box("Forro fundos sob escada", (5.90, 5.15, 3.065), (2.18, 2.70, .04), "Forro_claro", 0)
+
+    # Quadro centralizado na parede frontal da sala (x 0.60..2.40), totalmente fora do vão da porta.
+    box("Moldura de corrida da sala", (1.50,-3.275,1.96), (1.18,.060,.72), "Metal_grafite", .020)
+    panel("Cartaz de corrida da sala", (1.50,-3.242,1.96), (1.06,.61), "Poster_corrida", reverse=True)
+    # Decoração de parede da sala (cartaz + prateleira flutuante + vaso de canto) para clima de casa real.
+    existing = set(scene.objects)
+    box("Moldura sala esquerda", (0,0,0), (1.36,.065,.82), "Carvalho", .022)
+    panel("Cartaz sala esquerda", (0,.037,0), (1.22,.70), "Poster_corrida_amarelo", reverse=True)
+    sala_poster = root @ Matrix.Translation((-1.265, -.25, 1.98)) @ Matrix.Rotation(-math.pi/2,4,"Z") @ root.inverted()
+    for obj in set(scene.objects) - existing:
+        obj.matrix_world = sala_poster @ obj.matrix_world
+    box("Prateleira parede sala", (-1.16, -1.96, 1.84), (.26, 1.05, .052), "Carvalho", .012)
+    box("Livro decorativo sala 1", (-1.16, -2.24, 1.95), (.18, .05, .18), "Tinta_marinho", .006)
+    box("Livro decorativo sala 2", (-1.16, -2.18, 1.94), (.18, .05, .16), "Vermelho", .006)
+    box("Livro decorativo sala 3", (-1.16, -2.12, 1.95), (.18, .05, .19), "Tecido_ocre", .006)
+    plant((-1.15, -1.68, 1.87), .48)
+    # Prateleira apoiada no trecho sólido da parede da escada (y 1.85..2.85, sem cruzar os degraus).
+    box("Prateleira acima TV", (4.84, 2.38, 1.92), (.26, 1.02, .050), "Carvalho", .012)
+    box("Caixa decorativa TV", (4.84, 2.66, 2.04), (.22, .32, .19), "Tinta_marinho", .014)
+    plant((4.84, 2.04, 1.95), .46)
+    plant((3.15, -1.55, .10), 1.05)
+
     existing = set(scene.objects)
     box("Moldura de corrida da oficina", (0,0,0), (1.25,.065,.77), "Metal_grafite", .023)
     panel("Cartaz de corrida da oficina", (0,.037,0), (1.13,.66), "Poster_corrida", reverse=True)
     poster_placement = root @ Matrix.Translation((-6.769,.96,2.46)) @ Matrix.Rotation(-math.pi/2,4,"Z") @ root.inverted()
     for obj in set(scene.objects) - existing:
         obj.matrix_world = poster_placement @ obj.matrix_world
+    # Cartaz amarelo na parede direita da garagem perto do portão (Prancha 07).
+    existing = set(scene.objects)
+    box("Moldura garagem direita", (0,0,0), (1.10,.060,.74), "Metal_grafite", .020)
+    panel("Cartaz garagem direita", (0,-.035,0), (.98,.62), "Poster_corrida_amarelo", reverse=False)
+    gar_right_poster = root @ Matrix.Translation((-1.535, -2.72, 1.96)) @ Matrix.Rotation(-math.pi/2,4,"Z") @ root.inverted()
+    for obj in set(scene.objects) - existing:
+        obj.matrix_world = gar_right_poster @ obj.matrix_world
     for x in (2.48,5.94):
         for i in range(5):
             px=x+(.088*i if x<4 else -.088*i)
@@ -402,19 +439,19 @@ def build_finish(palette):
     box("Guarnição da passagem da oficina", (-1.415,3.222,1.37), (.086,.09,2.52), "Carvalho", .015)
     box("Verga da passagem da oficina", (-1.415,2.505,2.646), (.086,1.51,.105), "Carvalho", .015)
 
-    box("Forro do andar superior", (2.81,1.49,6.265), (8.36,9.99,.09), "Reboco_quente", .015)
+    box("Forro do andar superior", (2.81,1.49,6.265), (8.36,9.99,.09), "Forro_claro", .015)
     box("Parede de destaque do quarto", (.40,1.641,4.805), (3.36,.142,2.89), "Tinta_marinho", .022)
     box("Rodapé da parede do quarto", (.40,1.548,3.430), (3.35,.045,.11), "Carvalho", .011)
     box("Rodapé oposto do quarto", (.40,1.735,3.430), (3.35,.045,.11), "Carvalho", .011)
-    # Divide a parede dos fundos em torno da abertura real do banheiro.
-    for x,z,w,h in ((-1.065,4.81,.67,2.90),(3.58,4.81,6.76,2.90),
-                    (-.30,4.486,.90,2.30),(-.30,6.151,.90,.30)):
-        box("Parede dos fundos com vão", (x,6.4,z), (w,.20,h), "Reboco_quente", .011)
-    for x in (-.76,.16):
-        box("Montante da janela do banheiro", (x,6.37,5.812), (.065,.235,.476),"Metal_grafite",.010)
-    for z in (5.628,6.002):
-        box("Caixilho horizontal do banheiro", (-.3,6.37,z), (.936,.235,.067),"Metal_grafite",.010)
-    box("Vidro do banheiro", (-.30,6.372,5.812), (.87,.046,.31),"Vidro",.006)
+    # Divide a parede dos fundos sem frestas ao redor da janela alta do banheiro (x -0.75..+0.15, z 5.34..5.86).
+    for x,z,w,h in ((-1.075,4.81,.66,2.98),(3.575,4.81,6.86,2.98),
+                    (-.30,4.33,.92,2.02),(-.30,6.08,.92,.46)):
+        box("Parede dos fundos com vão", (x,6.4,z), (w,.21,h), "Reboco_quente", .011)
+    for x in (-.75,.15):
+        box("Montante da janela do banheiro", (x,6.37,5.60), (.065,.24,.56),"Metal_grafite",.010)
+    for z in (5.34,5.86):
+        box("Caixilho horizontal do banheiro", (-.30,6.37,z), (.94,.24,.065),"Metal_grafite",.010)
+    box("Vidro do banheiro", (-.30,6.372,5.60), (.86,.042,.46),"Vidro",.006)
     box("Luminária do banheiro", (-.19,4.90,6.198), (.46,.48,.085), "Carvalho", .015)
     box("Difusor do banheiro", (-.19,4.90,6.145), (.39,.41,.028), "LED_ambar", .014)
     box("Assoalho do térreo", (2.8,1.5,.045), (8.4,10,.09), "Piso_madeira", 0)
@@ -433,6 +470,11 @@ def build_finish(palette):
             box("Barra da grade", (x,-6.78+i*.213,.735), (.044,.044,.91), "Metal_grafite", .009)
     for x,y in ((7.17,-7.02),(-7.22,-7.02)):
         box("Arandela de poste", (x,y-.211,1.01), (.134,.069,.162), "LED_ambar", .016)
+    # Caixa de correio escura no pilar direito (Prancha 06) + pedras decorativas no canteiro.
+    box("Caixa de correio", (6.94, -7.02, 1.02), (.16, .28, .24), "Metal_grafite", .016)
+    box("Abertura caixa de correio", (6.855, -7.02, 1.07), (.02, .20, .032), "Couro", .004)
+    for rx, ry, rs in ((2.65, -5.05, .24), (3.98, -5.22, .20), (5.45, -5.45, .26), (-6.42, -5.65, .22), (-6.78, -5.50, .18)):
+        box("Pedra de jardim", (rx, ry, .14), (rs * 1.25, rs, rs * .72), "Pedra_areia", rs * .28)
     tube("Coluna da arandela da entrada", (-.94,-3.59,1.86), (-.94,-3.59,2.12), .052, "Metal_grafite", 14)
     box("Vidro da arandela da entrada", (-.94,-3.65,1.867), (.135,.119,.228), "LED_ambar", .016)
 
@@ -661,11 +703,14 @@ def furniture_collisions(details):
         "Pilar do jardim", "Travessa da grade", "Placa de acesso", "Laje do caminho", "Tronco do jardim",
         "Bancada contínua", "Gaveteiro da oficina", "Tampo da mesa de abertura",
         "Carrinho de ferramentas", "Estante alta", "Estrutura da estante vertical",
+        "Estrutura da estante direita", "Prateleira direita da garagem", "Gaveteiro vermelho da estante direita",
         "Prateleira lateral de carvalho", "Prateleira em carvalho", "Assento estofado", "Encosto de cadeira",
+        "Assento da banqueta",
         "Base do sofá", "Braço estofado do sofá", "Encosto do sofá", "Tampo da mesa de centro",
         "Corpo do rack", "Estrutura da cozinha", "Bancada clara", "Armário suspenso", "Geladeira",
         "Mesa redonda", "Assento da cadeira de jantar", "Colchão", "Estrado", "Cabeceira",
-        "Criado-mudo", "Corpo do guarda-roupa", "Base do box", "Painel de vidro do box",
+        "Criado-mudo", "Corpo do guarda-roupa", "Vitrine superior", "Lateral vitrine superior",
+        "Base do box", "Painel de vidro do box",
         "Bacia arredondada", "Caixa acoplada", "Gabinete do banheiro", "Bancada de cerâmica",
     )
     vertices, faces = [], []

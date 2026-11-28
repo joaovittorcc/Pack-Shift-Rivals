@@ -385,18 +385,21 @@ func _add_house_door_collision(leaf: MeshInstance3D) -> void:
 func _build_garage_door_panels(leaf: MeshInstance3D) -> void:
 	var bounds: AABB = leaf.get_aabb()
 	var finish := StandardMaterial3D.new()
-	finish.albedo_color = Color(0.25, 0.26, 0.30)
-	finish.roughness = 0.53
-	finish.metallic = 0.18
+	finish.albedo_color = Color(0.31, 0.34, 0.39)
+	finish.roughness = 0.48
+	finish.metallic = 0.22
+	var seam_mat := StandardMaterial3D.new()
+	seam_mat.albedo_color = Color(0.16, 0.18, 0.22)
+	seam_mat.roughness = 0.62
 	var backing_center: Vector3 = bounds.get_center()
 	backing_center.z = bounds.position.z
 	var backing_size := Vector3(bounds.size.x, bounds.size.y, 0.033)
-	var backing: MeshInstance3D = _add_box_to(leaf, "GarageDoorBacking", backing_center, backing_size, finish.albedo_color)
-	backing.material_override = finish
+	var backing: MeshInstance3D = _add_box_to(leaf, "GarageDoorBacking", backing_center, backing_size, seam_mat.albedo_color)
+	backing.material_override = seam_mat
 	var panel_count: int = 10
 	var pitch: float = bounds.size.y / float(panel_count)
 	var rib := BoxMesh.new()
-	rib.size = Vector3(bounds.size.x - 0.024, pitch - 0.012, 0.028)
+	rib.size = Vector3(bounds.size.x - 0.024, pitch - 0.016, 0.028)
 	var panels := MultiMesh.new()
 	panels.transform_format = MultiMesh.TRANSFORM_3D
 	panels.mesh = rib
@@ -415,7 +418,8 @@ func _build_garage_door_panels(leaf: MeshInstance3D) -> void:
 func _prepare_house_front_door(leaf: MeshInstance3D) -> void:
 	var hinge := Node3D.new()
 	hinge.name = "HouseFrontDoorHinge"
-	var offset: Vector3 = leaf.get_aabb().size.x * Vector3.RIGHT * 0.5
+	var bounds: AABB = leaf.get_aabb()
+	var offset: Vector3 = bounds.size.x * Vector3.RIGHT * 0.5
 	var pose: Transform3D = leaf.transform
 	pose.origin -= pose.basis * offset
 	leaf.get_parent().add_child(hinge)
@@ -425,7 +429,43 @@ func _prepare_house_front_door(leaf: MeshInstance3D) -> void:
 	_front_door = hinge
 	_front_door_open_yaw = hinge.rotation.y
 	_add_house_door_collision(leaf)
-	_add_box_to(leaf, "DoorHandle", Vector3(.40, -.10, -.078), Vector3(.033, .23, .043), Color(.58, .59, .61))
+
+	# Folha em carvalho com painéis horizontais frisados (Prancha 06) vedando todo o vão (1.20 x 2.36 m).
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.66, 0.39, 0.21)
+	wood_mat.roughness = 0.54
+	var groove_mat := StandardMaterial3D.new()
+	groove_mat.albedo_color = Color(0.42, 0.24, 0.12)
+	groove_mat.roughness = 0.68
+	var handle_mat := StandardMaterial3D.new()
+	handle_mat.albedo_color = Color(0.76, 0.78, 0.82)
+	handle_mat.metallic = 0.72
+	handle_mat.roughness = 0.28
+
+	var leaf_w: float = maxf(bounds.size.x, 1.19)
+	var leaf_h: float = maxf(bounds.size.y, 2.35)
+	var leaf_d: float = maxf(bounds.size.z, 0.075)
+	var center: Vector3 = bounds.get_center() + Vector3((leaf_w - bounds.size.x) * 0.5, (leaf_h - bounds.size.y) * 0.5, 0.0)
+
+	var core: MeshInstance3D = _add_box_to(leaf, "FrontDoorCore", center, Vector3(leaf_w, leaf_h, leaf_d * 0.72), groove_mat.albedo_color)
+	core.material_override = groove_mat
+	var slat_count: int = 6
+	var slat_h: float = (leaf_h - 0.16) / float(slat_count)
+	for s_i: int in range(slat_count):
+		var sy: float = center.y - (leaf_h - 0.16) * 0.5 + (float(s_i) + 0.5) * slat_h
+		var slat: MeshInstance3D = _add_box_to(leaf, "DoorSlat_%d" % s_i, Vector3(center.x, sy, center.z), Vector3(leaf_w - 0.14, slat_h - 0.016, leaf_d), wood_mat.albedo_color)
+		slat.material_override = wood_mat
+	for side_x: float in [-1.0, 1.0]:
+		var stile: MeshInstance3D = _add_box_to(leaf, "DoorStile_%d" % int(side_x), Vector3(center.x + side_x * (leaf_w * 0.5 - 0.045), center.y, center.z), Vector3(0.09, leaf_h, leaf_d + 0.008), wood_mat.albedo_color)
+		stile.material_override = wood_mat
+	for side_y: float in [-1.0, 1.0]:
+		var rail: MeshInstance3D = _add_box_to(leaf, "DoorRail_%d" % int(side_y), Vector3(center.x, center.y + side_y * (leaf_h * 0.5 - 0.045), center.z), Vector3(leaf_w, 0.09, leaf_d + 0.008), wood_mat.albedo_color)
+		rail.material_override = wood_mat
+	var handle_out: MeshInstance3D = _add_box_to(leaf, "DoorHandleOut", Vector3(center.x + leaf_w * 0.36, center.y - 0.06, center.z - leaf_d * 0.68), Vector3(0.036, 0.36, 0.046), handle_mat.albedo_color)
+	handle_out.material_override = handle_mat
+	var handle_in: MeshInstance3D = _add_box_to(leaf, "DoorHandleIn", Vector3(center.x + leaf_w * 0.36, center.y - 0.06, center.z + leaf_d * 0.68), Vector3(0.036, 0.36, 0.046), handle_mat.albedo_color)
+	handle_in.material_override = handle_mat
+	leaf.mesh = null
 
 
 # --- 3. ILUMINAÇÃO CALIBRADA POR PRÉDIO (PRANCHAS 08 A 12) ---
@@ -452,21 +492,36 @@ func _build_interior_lighting() -> void:
 	garage_key.distance_fade_length = 5.0
 	lights_root.add_child(garage_key)
 	garage_key.look_at(Vector3(-78.4, 0.8, 70.3))
-	_add_omni(lights_root, "GarageFill", Vector3(-77.7, 2.76, 66.0), Color(1.0, 0.93, 0.83), 0.78, 5.5)
-	_add_omni(lights_root, "GarageBounce", Vector3(-77.1, 2.25, 70.15), Color(1.0, 0.83, 0.68), 0.38, 4.5)
-	_add_omni(lights_root, "ShelfWarmLeft", Vector3(-77.64, 2.88, 71.64), Color(1.0, 0.81, 0.57), 0.24, 1.55)
-	_add_omni(lights_root, "ShelfWarmRight", Vector3(-79.96, 2.88, 71.64), Color(1.0, 0.81, 0.57), 0.24, 1.55)
-	_add_omni(lights_root, "ScannerGlow", _marker_vec("INTERACT_SCANNER", Vector3(-79.55, 0.36, 70.75)) + Vector3(0.0, 1.25, 0.55), Color(0.32, 0.76, 0.96), 0.4, 2.8)
-	_add_omni(lights_root, "LivingRoomLight", Vector3(-84.6, 2.88, 65.4), Color(1.0, 0.86, 0.71), 1.05, 5.1)
-	_add_omni(lights_root, "DinnerPendant", Vector3(-85.89, 2.71, 69.48), Color(1.0, 0.79, 0.60), 0.86, 4.9)
-	_add_omni(lights_root, "KitchenCounterLight", Vector3(-85.6, 1.97, 71.42), Color(1.0, 0.78, 0.58), 0.62, 3.1)
-	_add_omni(lights_root, "BedroomLight", Vector3(-84.45, 6.23, 65.58), Color(1.0, 0.89, 0.75), 0.93, 5.3)
-	_add_omni(lights_root, "BedsideLamp", Vector3(-84.82, 4.60, 67.01), Color(1.0, 0.75, 0.52), 0.58, 3.3)
-	_add_omni(lights_root, "UpperHallLight", Vector3(-87.0, 6.12, 70.40), Color(1.0, 0.89, 0.76), 0.68, 4.2)
-	_add_omni(lights_root, "BathroomLight", Vector3(-82.81, 5.98, 71.03), Color(1.0, 0.87, 0.72), 1.0, 3.7)
-	_add_omni(lights_root, "BathroomMirrorLight", Vector3(-82.15, 5.55, 70.34), Color(1.0, 0.79, 0.57), 0.42, 2.6)
-	_add_omni(lights_root, "HouseEntryLight", Vector3(-83.0, 2.58, 62.26), Color(1.0, 0.75, 0.47), 0.42, 2.9)
-	_add_omni(lights_root, "GarageEntryLight", Vector3(-78.8, 2.86, 62.09), Color(1.0, 0.79, 0.57), 0.34, 2.7)
+	_add_omni(lights_root, "GarageFill", Vector3(-77.7, 2.76, 66.0), Color(1.0, 0.93, 0.83), 0.92, 6.2)
+	_add_omni(lights_root, "GarageBounce", Vector3(-77.1, 2.25, 70.15), Color(1.0, 0.84, 0.70), 0.48, 4.8)
+	_add_omni(lights_root, "GarageRightShelfGlow", Vector3(-80.7, 2.05, 65.4), Color(1.0, 0.84, 0.62), 0.42, 3.6)
+	_add_omni(lights_root, "ShelfWarmLeft", Vector3(-77.64, 2.88, 71.64), Color(1.0, 0.81, 0.57), 0.28, 1.75)
+	_add_omni(lights_root, "ShelfWarmRight", Vector3(-79.96, 2.88, 71.64), Color(1.0, 0.81, 0.57), 0.28, 1.75)
+	_add_omni(lights_root, "ScannerGlow", _marker_vec("INTERACT_SCANNER", Vector3(-79.55, 0.36, 70.75)) + Vector3(0.0, 1.25, 0.55), Color(0.32, 0.78, 0.98), 0.46, 3.0)
+	_add_omni(lights_root, "LivingRoomLight", Vector3(-84.6, 2.88, 65.4), Color(1.0, 0.88, 0.74), 1.30, 5.8)
+	_add_omni(lights_root, "DinnerPendant", Vector3(-85.89, 2.71, 69.48), Color(1.0, 0.82, 0.64), 1.05, 5.4)
+	_add_omni(lights_root, "KitchenCounterLight", Vector3(-85.6, 1.97, 71.42), Color(1.0, 0.80, 0.60), 0.76, 3.6)
+	_add_omni(lights_root, "BedroomLight", Vector3(-84.45, 6.12, 65.58), Color(1.0, 0.90, 0.78), 1.15, 5.8)
+	_add_omni(lights_root, "BedsideLamp", Vector3(-84.82, 4.60, 67.01), Color(1.0, 0.76, 0.54), 0.62, 3.4)
+	_add_omni(lights_root, "BedsideLampLeft", Vector3(-82.02, 4.56, 67.02), Color(1.0, 0.76, 0.54), 0.42, 2.8)
+	_add_omni(lights_root, "UpperHallLight", Vector3(-87.0, 6.10, 70.40), Color(1.0, 0.90, 0.78), 0.78, 4.8)
+	_add_omni(lights_root, "BathroomLight", Vector3(-82.81, 5.98, 71.03), Color(1.0, 0.89, 0.76), 1.12, 4.0)
+	_add_omni(lights_root, "BathroomMirrorLight", Vector3(-82.15, 5.55, 70.34), Color(1.0, 0.82, 0.62), 0.52, 2.8)
+	_add_omni(lights_root, "HouseEntryLight", Vector3(-83.0, 2.68, 62.10), Color(1.0, 0.76, 0.48), 0.54, 3.2)
+	_add_omni(lights_root, "GarageEntryLight", Vector3(-78.8, 2.86, 62.09), Color(1.0, 0.79, 0.57), 0.40, 2.9)
+
+	# Sonda de reflexão leve (UPDATE_ONCE = zero custo por frame) para espelho, vidros, torneiras e troféus.
+	var house_probe := ReflectionProbe.new()
+	house_probe.name = "HouseReflectionProbe"
+	house_probe.position = Vector3(-82.5, 3.3, 67.5)
+	house_probe.size = Vector3(16.0, 7.6, 12.0)
+	house_probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	house_probe.interior = true
+	house_probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	house_probe.ambient_color = Color(0.95, 0.88, 0.78)
+	house_probe.ambient_color_energy = 0.45
+	house_probe.intensity = 0.75
+	lights_root.add_child(house_probe)
 
 	# 09 — Loja MiniBox (clara, amigável, neutra levemente quente)
 	var mb_pos: Vector3 = _marker_vec("INTERACT_LOJA_MINIBOX", Vector3(-21.0, 0.32, 70.1))
@@ -1175,16 +1230,8 @@ func _build_concept_art_polish() -> void:
 	var cars_list: Array[CarData] = GameState.catalog.cars_list if (GameState != null and GameState.catalog != null) else []
 
 	# A) GARAGEM-HUB & CASA DO PROTAGONISTA (fiel à referência 06/07)
-	# Caixas e pacotes centralizados em cima da mesa de abertura de pacotes na garagem
-	var pack_pos: Vector3 = _marker_vec("INTERACT_PACK_OPEN", Vector3(-78.3, 0.36, 66.1))
-	_spawn_prop_glb(decor, PROP_PACK_STACK, Vector3(pack_pos.x + 0.72, 1.14, pack_pos.z), 0.25, 0.92)
-
-	# Pôsteres automotivos coloridos nas paredes da garagem
-	_add_poster(decor, Vector3(-76.38, 2.28, 68.4), Vector3(0.05, 0.85, 1.3), Color(0.96, 0.28, 0.22, 1.0), Color(0.16, 0.26, 0.52, 1.0))
-	_add_poster(decor, Vector3(-76.38, 2.28, 65.8), Vector3(0.05, 0.85, 1.25), Color(1.0, 0.78, 0.16, 1.0), Color(0.12, 0.32, 0.44, 1.0))
-
-	# Os vasos da fachada fazem parte do modelo da casa.
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-76.75, 0.34, 71.3), 0.7, 0.9)
+	# Pacotes e caixas apoiados sobre o tapete de corte da mesa de abertura (sem sobrepor cartazes/ferramentas do GLB).
+	_spawn_prop_glb(decor, PROP_PACK_STACK, Vector3(-77.22, 1.28, 65.72), 0.22, 0.82)
 
 	# B) LOJA 1 — MINIBOX (toldo amarelo vivo + ilhas de pacotes + 2 pedestais com carros girando)
 	_add_sloped_awning(decor, Vector3(-16.0, 3.65, 55.9), Vector3(11.6, 0.16, 1.5), 0.0, Color(1.0, 0.76, 0.12, 1.0))

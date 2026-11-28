@@ -13,36 +13,44 @@ def office(box, beam, tube, panel, place_plant):
             box("Puxador de aço escovado", (x, 5.13, z + .025), (.34, .061, .038), "Aco", .011)
     box("Avental baixo da mesa", (-4.2, 6.02, .72), (2.3, .15, .22), "Metal_grafite")
 
-    # Monitor widescreen, teclado com teclas, mouse e caixas de som.
+    # Monitor widescreen, gabinete PC, mousepad, teclado com teclas, mouse e caixas de som.
+    box("Mousepad largo", (-4.82, 5.32, 1.014), (1.26, .38, .009), "Couro", .003)
+    box("Gabinete PC", (-6.12, 5.74, 1.24), (.25, .48, .48), "Metal_grafite", .024)
+    box("Grade frontal gabinete", (-6.12, 5.494, 1.24), (.19, .016, .36), "Couro", .005)
+    box("LED gabinete PC", (-6.12, 5.486, 1.43), (.14, .012, .014), "LED_ciano", .004)
     box("Base do computador", (-4.9, 5.83, 1.04), (.54, .33, .065), "Metal_grafite", .021)
     box("Haste do computador", (-4.9, 5.90, 1.20), (.105, .135, .29), "Metal_grafite", .019)
     box("Monitor do computador", (-4.9, 5.85, 1.52), (1.24, .122, .75), "Metal_grafite", .035)
     panel("Tela do computador", (-4.9, 5.784, 1.535), (1.15, .654), "Tela_PC")
     box("Controle e luz de presença", (-4.45, 5.779, 1.184), (.034, .011, .011), "LED_ciano", .004)
-    box("Corpo do teclado", (-4.93, 5.32, 1.044), (.73, .29, .054), "Metal_grafite", .014)
+    box("Corpo do teclado", (-4.93, 5.32, 1.048), (.73, .29, .054), "Metal_grafite", .014)
     for row in range(4):
         for column in range(14):
             if row == 3 and 4 <= column < 9:
                 continue
             x = -5.23 + column * .046
             y = 5.23 + row * .050
-            box("Tecla", (x, y, 1.079), (.038, .036, .018), "Teclas", .004)
-    box("Barra de espaço", (-4.954, 5.38, 1.079), (.222, .036, .018), "Teclas", .004)
-    box("Mouse", (-4.38, 5.31, 1.071), (.125, .21, .081), "Metal_grafite", .037)
-    box("Roda do mouse", (-4.38, 5.27, 1.11), (.026, .038, .015), "Aco", .006)
+            box("Tecla", (x, y, 1.083), (.038, .036, .018), "Teclas", .004)
+    box("Barra de espaço", (-4.954, 5.38, 1.083), (.222, .036, .018), "Teclas", .004)
+    box("Mouse", (-4.38, 5.31, 1.075), (.125, .21, .081), "Metal_grafite", .037)
+    box("Roda do mouse", (-4.38, 5.27, 1.114), (.026, .038, .015), "Aco", .006)
     for x in (-5.66, -4.14):
         box("Caixa de som", (x, 5.79, 1.19), (.18, .199, .34), "Metal_grafite", .024)
         tube("Alto-falante", (x, 5.683, 1.19), (x, 5.672, 1.19), .059, "Teclas", 16)
         tube("Tweeter", (x, 5.68, 1.299), (x, 5.67, 1.299), .030, "Teclas", 12)
 
-    # Scanner de miniaturas com chassi, bandeja, vidro e trilhos luminosos.
+    # Scanner de miniaturas com chassi, bandeja, anel de leitura, vidro e trilhos luminosos.
     x, y = -3.43, 5.67
     box("Chassi inferior do scanner", (x, y, 1.11), (1.29, .88, .216), "Metal_grafite", .044)
     box("Chassi superior do scanner", (x, y, 1.79), (1.29, .88, .133), "Metal_grafite", .043)
     box("Bandeja fosca do scanner", (x, y-.04, 1.23), (1.09, .72, .029), "Teclas", .014)
     box("Mesa rotativa", (x, y-.06, 1.251), (.77, .53, .030), "Aco", .014)
+    tube("Anel luminoso do scanner", (x, y-.06, 1.266), (x, y-.06, 1.274), .24, "LED_ciano", 28)
+    tube("Centro da plataforma do scanner", (x, y-.06, 1.268), (x, y-.06, 1.278), .205, "Teclas", 28)
     box("Painel frontal do scanner", (x, y-.447, 1.132), (1.14, .027, .086), "Tinta_marinho", .013)
     box("Barra de estado", (x+.30, y-.466, 1.137), (.31, .011, .024), "LED_ciano", .008)
+    for b_i in range(3):
+        box("Botão do scanner", (x-.42 + b_i*.07, y-.466, 1.137), (.038, .012, .028), ("LED_ciano" if b_i == 0 else "Aco"), .004)
     for side in (-1, 1):
         for depth in (-.366, .366):
             box("Montante arredondado do scanner", (x+side*.572, y+depth, 1.484),
@@ -51,6 +59,7 @@ def office(box, beam, tube, panel, place_plant):
         box("Guia azul do scanner", (x+side*.516, y-.394, 1.503), (.028, .018, .445), "LED_ciano", .011)
     box("Fundo translúcido do scanner", (x, y+.363, 1.49), (1.13, .034, .49), "Vidro", .008)
     box("Pórtico LED horizontal", (x, y-.385, 1.711), (1.07, .025, .027), "LED_ciano", .010)
+    box("Barra superior interna do scanner", (x, y-.06, 1.716), (.84, .06, .016), "LED_ciano", .006)
 
     # Cadeira giratória com encosto estofado, rodízios e braços.
     box("Assento estofado", (-4.86, 4.43, .60), (.57, .58, .14), "Couro", .065)
@@ -101,15 +110,60 @@ def office(box, beam, tube, panel, place_plant):
     for y1 in (.40,.96):
         box("Cabeceira de papelão", (-6.27,y1,1.18), (.50,.027,.32), "Caixa_amarela", .007)
 
+    # Segunda estante ampla na parede direita da garagem (exposição extra + caixas + gaveteiro).
+    rx = -1.78
+    for y_post in (-2.06, -0.58, 0.90):
+        for x_post in (rx - .22, rx + .22):
+            box("Estrutura da estante direita", (x_post, y_post, 1.46), (.046, .048, 2.68), "Metal_grafite", .008)
+    for i, z_s in enumerate((.26, .84, 1.42, 2.00, 2.58)):
+        box("Prateleira direita da garagem", (rx, -.58, z_s), (.48, 3.04, .054), "Carvalho", .014)
+        if i in (1, 2):
+            box("Fita LED estante direita", (rx - .21, -.58, z_s - .032), (.018, 2.86, .016), "LED_ambar", .004)
+    # Gaveteiros vermelhos/azuis na base da estante direita
+    box("Gaveteiro vermelho da estante direita", (rx, -1.32, .54), (.44, 1.38, .50), "Vermelho", .020)
+    for z_d in (.40, .64):
+        box("Puxador gaveteiro direito", (rx - .235, -1.32, z_d), (.028, .86, .034), "Aco", .008)
+    box("Caixa inferior estante direita", (rx, .20, .50), (.42, 1.24, .42), "Tinta_marinho", .020)
+    # Caixas organizadoras e miniaturas decorativas nas prateleiras superiores da estante direita
+    for y_b, z_b, col_b in (
+        (-1.62, 1.06, "Caixa_amarela"), (-0.98, 1.06, "Tinta_marinho"), (0.38, 1.06, "Vermelho"),
+        (-1.55, 2.22, "Tinta_marinho"), (-0.92, 2.22, "Caixa_amarela"), (0.35, 2.22, "Caixa_amarela"),
+        (-1.35, 2.78, "Vermelho"), (0.15, 2.78, "Tinta_marinho"),
+    ):
+        box("Caixa estante direita", (rx, y_b, z_b), (.38, .46, .30), col_b, .018)
+    # Quatro suportes de exposição extra na prateleira central direita
+    for m_i, y_m in enumerate((-1.55, -0.92, -0.28, 0.36)):
+        box("Base miniatura estante direita", (rx - .02, y_m, 1.465), (.20, .38, .026), "Metal_grafite", .006)
+        box("Miniatura decorativa direita", (rx - .02, y_m, 1.525), (.14, .30, .085), ("Vermelho", "Laranja_fruta", "Tinta_marinho", "Verde_menta")[m_i], .024)
+        box("Cabine miniatura direita", (rx - .02, y_m - .01, 1.585), (.11, .16, .055), "Vidro", .016)
+    place_plant((rx, 0.72, 2.62), .55)
+
+    # Banqueta redonda de oficina junto à mesa de pacotes (fora da área de interação).
+    sx, sy = -4.78, -0.96
+    tube("Assento da banqueta", (sx, sy, .56), (sx, sy, .63), .21, "Carvalho", 20)
+    for k in range(4):
+        ang = k * math.pi * .5 + .4
+        beam("Pé da banqueta", (sx + .12 * math.cos(ang), sy + .12 * math.sin(ang), .56),
+             (sx + .19 * math.cos(ang), sy + .19 * math.sin(ang), .09), .042, .042, "Metal_grafite", .007)
+    tube("Aro da banqueta", (sx, sy, .24), (sx, sy, .27), .16, "Metal_grafite", 18)
+
     # Ferramentas reconhecíveis em cima do painel, sem ocupar o corredor.
     box("Painel perfurado de ferramentas", (-6.775,1.66,1.86), (.069,1.57,.91), "Painel_ferramenta", .02)
     for i in range(6):
         y1 = 1.10+i*.222
-        tube("Ferramenta pendurada", (-6.71,y1,1.61), (-6.71,y1,2.01+i%2*.11), .027, "Aco", 10)
-        tube("Cabo da ferramenta", (-6.69,y1,1.59), (-6.69,y1,1.76), .045, ("Vermelho" if i%2 else "Couro"), 10)
+        top_z = 2.02 + (i % 2) * .11
+        tube("Ferramenta pendurada", (-6.71,y1,1.61), (-6.71,y1,top_z), .022, "Aco", 10)
+        if i < 3:
+            # Chaves de boca com cabeça aberta
+            box("Cabeça de chave", (-6.705, y1, top_z + .04), (.024, .095, .078), "Aco", .010)
+            box("Boca da chave", (-6.705, y1, 1.58), (.024, .082, .062), "Aco", .008)
+        else:
+            # Chaves de fenda com cabo colorido
+            tube("Cabo da ferramenta", (-6.69,y1,1.58), (-6.69,y1,1.80), .040, ("Vermelho" if i%2 else "Tecido_ocre"), 10)
     box("Carrinho de ferramentas", (-6.54,2.03,.55), (.58,1.05,.80), "Vermelho", .045)
     for z in (.37,.54,.71,.86):
-        box("Puxador do carrinho", (-6.214,2.03,z), (.063,.65,.045), "Aco", .012)
+        box("Frente gaveta carrinho", (-6.245,2.03,z), (.026,.90,.128), "Vermelho", .008)
+        box("Puxador do carrinho", (-6.210,2.03,z+.01), (.048,.65,.034), "Aco", .010)
     for y1 in (1.68,2.38):
         tube("Roda do carrinho", (-6.51,y1,.14), (-6.39,y1,.14), .061, "Couro", 12)
 
@@ -127,7 +181,7 @@ def living(box, beam, panel, place_plant):
             rotation=(math.radians(7),0,0))
     for side in (-1,1):
         x=1.0+side*.75
-        box("Almofada decorativa", (x,-1.31,.90), (.43,.18,.40), "Tecido_ocre", .085,
+        box("Almofada decorativa", (x,-1.31,.90), (.43,.18,.40), ("Tecido_ocre" if side < 0 else "Laranja_fruta"), .085,
             rotation=(.21,side*.19,side*.17))
         for y in (-1.46,-.81):
             box("Pé do sofá", (1+side*1.06,y,.131), (.1,.105,.08), "Carvalho", .015)
@@ -187,32 +241,49 @@ def kitchen(box, beam, tube, place_plant):
         box("Porta da geladeira", (5.45,5.384,z), (.79,.16,height), "Aco", .052)
         box("Puxador da geladeira", (5.716,5.274,z), (.061,.059,min(.43,height*.68)), "Metal_grafite", .019)
     place_plant((1.67,6.06,1.115), .43)
+    # Utensílios da bancada: cafeteira, tábua de madeira, potes e prateleiras abertas à esquerda.
+    box("Cafeteira da cozinha", (1.36, 5.95, 1.24), (.22, .26, .30), "Metal_grafite", .024)
+    box("Base cafeteira", (1.36, 5.83, 1.12), (.20, .14, .04), "Aco", .008)
+    tube("Jarra cafeteira", (1.36, 5.84, 1.14), (1.36, 5.84, 1.28), .068, "Vidro", 14)
+    box("Tábua de corte", (3.32, 5.76, 1.114), (.42, .30, .028), "Carvalho", .009)
+    for j_i, (jx, jcol) in enumerate(((2.86, "Ceramica"), (3.02, "Verde_menta"), (3.16, "Laranja_fruta"))):
+        tube("Pote de cerâmica", (jx, 6.08, 1.10), (jx, 6.08, 1.25 + (j_i % 2) * .04), .055, jcol, 14)
+        tube("Tampa do pote", (jx, 6.08, 1.25 + (j_i % 2) * .04), (jx, 6.08, 1.275 + (j_i % 2) * .04), .058, "Carvalho", 14)
+    for sz in (1.88, 2.30):
+        box("Prateleira aberta da cozinha", (.58, 6.06, sz), (.92, .34, .046), "Carvalho", .012)
+        for m_i, mx in enumerate((.28, .52, .78)):
+            tube("Caneca cozinha", (mx, 6.02, sz + .023), (mx, 6.02, sz + .13), .046, ("Ceramica", "Tinta_marinho", "Laranja_fruta")[(m_i + int(sz * 3)) % 3], 14)
 
-    box("Mesa redonda do jantar", (2.89,3.48,.81), (1.42,1.01,.112), "Carvalho", .053)
-    for x in (2.35,3.43):
-        for y in (3.13,3.81):
+    box("Mesa redonda do jantar", (2.90,3.48,.81), (1.46,1.02,.112), "Carvalho", .053)
+    for x in (2.35,3.45):
+        for y in (3.13,3.83):
             box("Pé da mesa de jantar", (x,y,.427), (.08,.08,.68), "Carvalho", .014)
-    for y in (2.68,4.31):
-        sign=1 if y>3 else -1
-        box("Assento da cadeira de jantar", (2.91,y,.49), (.51,.48,.14), "Carvalho", .032)
-        box("Encosto da cadeira de jantar", (2.91,y+.20*sign,.79), (.50,.089,.58), "Carvalho", .031)
-        for x in (2.72,3.10):
-            for dy in (-.16,.16):
-                box("Pé da cadeira", (x,y+dy,.284), (.057,.057,.39), "Carvalho", .011)
-    tube("Tigela da mesa", (2.90,3.54,.864), (2.90,3.54,.921), .22, "Pedra_areia", 28)
-    for i in range(5):
-        theta=math.tau*i/5
-        tube("Fruta", (2.90+.11*math.cos(theta),3.54+.11*math.sin(theta),.91),
-            (2.90+.11*math.cos(theta),3.54+.11*math.sin(theta),.987), .044, "Caixa_amarela", 12)
-    tube("Cabo do pendente", (2.89,3.48,2.98), (2.89,3.48,2.58), .017, "Metal_grafite", 12)
-    tube("Cúpula do pendente", (2.89,3.48,2.53), (2.89,3.48,2.63), .31, "Metal_grafite", 24)
-    tube("Difusor do pendente", (2.89,3.48,2.516), (2.89,3.48,2.528), .286, "LED_ambar", 24)
+    # Quatro cadeiras (2 de cada lado) mantendo x < 2.25 totalmente livre para circulação.
+    for cx in (2.56, 3.24):
+        for y in (2.72, 4.24):
+            sign = 1 if y > 3.4 else -1
+            box("Assento da cadeira de jantar", (cx,y,.49), (.46,.44,.11), "Carvalho", .028)
+            box("Encosto da cadeira de jantar", (cx,y+.19*sign,.80), (.45,.075,.56), "Carvalho", .026)
+            for dx in (-.16,.16):
+                for dy in (-.15,.15):
+                    box("Pé da cadeira", (cx+dx,y+dy,.284), (.052,.052,.39), "Carvalho", .010)
+    tube("Tigela da mesa", (2.90,3.48,.864), (2.90,3.48,.926), .22, "Ceramica", 28)
+    for i in range(6):
+        theta = math.tau * i / 6
+        r_f = .105 if i < 5 else 0.0
+        z_f = .955 if i < 5 else .995
+        box("Fruta da mesa", (2.90 + r_f * math.cos(theta), 3.48 + r_f * math.sin(theta), z_f),
+            (.092, .092, .086), ("Laranja_fruta" if i % 2 == 0 else "Vermelho"), .038)
+    tube("Cabo do pendente", (2.90,3.48,2.98), (2.90,3.48,2.58), .017, "Metal_grafite", 12)
+    tube("Cúpula do pendente", (2.90,3.48,2.53), (2.90,3.48,2.63), .31, "Metal_grafite", 24)
+    tube("Difusor do pendente", (2.90,3.48,2.516), (2.90,3.48,2.528), .286, "LED_ambar", 24)
 
-    # Pisos e corrimão usam o traçado existente da escada. Os balaústres ficam fora do vão.
-    for i in range(10):
-        y = -1.86+i*.576
-        z = .46 + (y+1.86)*.567
-        box("Balaústre extra da escada", (4.885,y,z), (.052,.052,.70), "Metal_grafite", .009)
+    # Viga lateral inclinada + balaústres perfeitamente apoiados sobre o banzo da escada.
+    beam("Banzo inclinado da escada", (4.96, -1.91, .21), (4.96, 3.75, 3.36), .11, .16, "Carvalho", .014)
+    for i in range(11):
+        y = -1.80 + i * .535
+        z_base = .26 + (y + 1.91) * .556
+        box("Balaústre extra da escada", (4.955, y, z_base + .43), (.046, .046, .86), "Metal_grafite", .008)
     for x,y,z in ((1.01,-2.35,3.037),(2.9,3.8,3.037)):
         box("Luminária de teto da sala", (x,y,z), (.49,.49,.074), "Metal_grafite", .019)
         box("Difusor quente da sala", (x,y,z-.043), (.41,.41,.024), "LED_ambar", .016)
@@ -240,6 +311,31 @@ def bedroom(box, tube, panel, sheet, place_plant):
     tube("Base do abajur", (1.82,1.01,4.03), (1.82,1.01,4.078), .143, "Metal_grafite", 20)
     tube("Haste do abajur", (1.82,1.01,4.06), (1.82,1.01,4.28), .032, "Aco", 14)
     box("Cúpula luminosa do abajur", (1.82,1.01,4.323), (.31,.31,.21), "LED_ambar", .045)
+
+    # Segundo criado-mudo compacto + abajur à esquerda da cama + prateleira com planta (Prancha 05/07).
+    box("Criado-mudo esquerdo", (-.98, 1.03, 3.715), (.39, .48, .62), "Carvalho", .032)
+    for z in (3.58, 3.85):
+        box("Gaveta criado esquerdo", (-.98, .775, z), (.31, .036, .195), "Carvalho", .011)
+        box("Puxador criado esquerdo", (-.98, .748, z), (.14, .038, .030), "Aco", .008)
+    tube("Base abajur esquerdo", (-.98, 1.02, 4.03), (-.98, 1.02, 4.075), .105, "Metal_grafite", 16)
+    tube("Haste abajur esquerdo", (-.98, 1.02, 4.06), (-.98, 1.02, 4.24), .024, "Aco", 12)
+    box("Cúpula abajur esquerdo", (-.98, 1.02, 4.29), (.24, .24, .18), "LED_ambar", .036)
+    box("Prateleira decorativa do quarto", (-.95, 1.44, 4.94), (.46, .24, .048), "Carvalho", .012)
+    place_plant((-.95, 1.43, 4.965), .48)
+
+    # Vitrine iluminada de miniaturas no canto frontal direito (visível também pela janela da fachada!).
+    sx_q = 6.50
+    box("Vitrine superior fundo", (sx_q + .16, -2.68, 4.52), (.05, 1.18, 2.18), "Tinta_marinho", .010)
+    for y_st in (-3.24, -2.12):
+        box("Lateral vitrine superior", (sx_q, y_st, 4.52), (.38, .055, 2.20), "Carvalho", .012)
+    for k_s, z_sh in enumerate((3.52, 4.00, 4.46, 4.92, 5.38)):
+        box("Prateleira vitrine superior", (sx_q, -2.68, z_sh), (.36, 1.14, .048), "Carvalho", .010)
+        if k_s > 0:
+            box("LED vitrine superior", (sx_q - .14, -2.68, z_sh - .030), (.02, 1.06, .016), "LED_ambar", .004)
+        if k_s in (1, 2, 3):
+            for c_i, cy in enumerate((-2.98, -2.68, -2.38)):
+                box("Miniatura vitrine quarto", (sx_q - .02, cy, z_sh + .062), (.13, .23, .072),
+                    ("Vermelho", "Laranja_fruta", "Tecido_ocre", "Verde_menta")[(k_s + c_i) % 4], .020)
 
     box("Corpo do guarda-roupa", (3.6,5.65,4.44), (2.80,.89,2.13), "Carvalho", .036)
     box("Rodapé do guarda-roupa", (3.6,5.64,3.438), (2.74,.83,.127), "Metal_grafite", .018)
@@ -285,10 +381,11 @@ def bathroom(box, tube, panel, basin, place_plant):
         x=-.91+i*.225
         tube("Frasco no chuveiro", (x,6.244,4.52), (x,6.244,4.688), .044,
             ("Tinta_marinho","Caixa_amarela","Teclas")[i], 14)
-    for y in (5.81,6.16):
-        box("Azulejo lateral azul", (-1.292,y,4.427), (.021,.36,1.73), "Ladrilho_azul", .002)
-    box("Azulejo azul atrás do chuveiro", (-.643,6.275,4.403), (1.28,.023,1.87), "Ladrilho_azul", .002)
-    box("Faixa cerâmica atrás do vaso", (.58,6.275,3.999), (1.16,.021,1.13), "Ladrilho_azul", .002)
+    box("Azulejo lateral azul esquerdo", (-1.292, 5.78, 4.44), (.024, 1.12, 1.92), "Ladrilho_azul", .002)
+    box("Azulejo azul atrás do chuveiro", (-.64, 6.275, 4.44), (1.34, .024, 1.92), "Ladrilho_azul", .002)
+    box("Faixa cerâmica atrás do vaso", (.66, 6.275, 4.02), (1.32, .024, 1.16), "Ladrilho_azul", .002)
+    box("Prateleira do banheiro", (.74, 6.14, 5.04), (.62, .22, .046), "Carvalho", .012)
+    place_plant((.74, 6.13, 5.065), .45)
 
     # Louça com pedestal, assento, junções e tampa separadas.
     box("Pedestal do vaso", (.64,5.91,3.593), (.38,.47,.405), "Ceramica", .135)
@@ -311,6 +408,10 @@ def bathroom(box, tube, panel, basin, place_plant):
     box("Base da luminária do espelho", (-.85,4.07,5.346), (.78,.157,.112), "Metal_grafite", .016)
     box("Luz do espelho", (-.85,4.152,5.329), (.71,.022,.063), "LED_ambar", .017)
     place_plant((-.535,4.42,4.247), .30)
+    # Saboneteira e copo cerâmico na bancada da pia
+    tube("Sabonete líquido", (-1.13, 4.35, 4.242), (-1.13, 4.35, 4.375), .036, "Tinta_marinho", 14)
+    tube("Válvula sabonete", (-1.13, 4.35, 4.375), (-1.13, 4.35, 4.415), .012, "Metal_grafite", 10)
+    tube("Copo escova", (-1.01, 4.33, 4.242), (-1.01, 4.33, 4.340), .032, "Laranja_fruta", 14)
     box("Tapete de banho", (.42,4.89,3.412), (.67,1.0,.017), "Tecido_azul", .009)
     tube("Barra de toalha", (.22,4.117,4.765), (1.024,4.117,4.765), .025, "Metal_grafite", 12)
     box("Toalha no suporte", (.59,4.142,4.506), (.51,.075,.528), "Tecido_azul", .031)

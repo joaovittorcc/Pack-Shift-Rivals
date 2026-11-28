@@ -11,11 +11,13 @@ def configure(palette, folder, material, texture_material, write_texture):
     grain = rng.normal(0.0, 0.008, (size,size))
     weave = .020*(np.cos(93*u*math.tau) * np.cos(82*v*math.tau)) + grain
     for name, color, roughness, metallic in (
-        ("Aco","AAB2BB",.34,.57), ("Teclas","465060",.72,0), ("Couro","2E3743",.66,0),
-        ("Vermelho","AA4740",.65,0), ("Caixa_amarela","B78049",.88,0),
-        ("Tecido_ocre","DC9C3F",.85,0), ("Ceramica","EBE1CF",.31,0),
-        ("Cuba","A7A69F",.38,0), ("Tela_TV","232B38",.26,.21), ("Espelho","9DADC0",.18,.84),
-        ("Vidro","B3D8EF",.14,.05), ("LED_ciano","4BBEDF",.39,0), ("LED_ambar","EAB982",.49,0),
+        ("Aco","AAB2BB",.32,.62), ("Teclas","465060",.72,0), ("Couro","2E3743",.66,0),
+        ("Vermelho","C8423A",.58,0), ("Caixa_amarela","C98D46",.84,0),
+        ("Laranja_fruta","E87C2B",.42,0), ("Verde_menta","5BA38B",.48,0),
+        ("Tecido_ocre","E6A43E",.84,0), ("Ceramica","F2EAE0",.26,0),
+        ("Cuba","B0B4BA",.34,.25), ("Tela_TV","1E2736",.18,.28),
+        ("Vidro","B8DDF2",.12,.05), ("LED_ciano","4BBEDF",.36,0), ("LED_ambar","F2C288",.46,0),
+        ("Forro_claro","EFE4D6",.86,0), ("Capacho","A6784B",.94,0),
     ):
         palette[name] = material(name, color, roughness, metallic)
     for name,color in (("LED_ciano",(.16,.73,1.0)),("LED_ambar",(1.0,.72,.39))):
@@ -101,3 +103,48 @@ def configure(palette, folder, material, texture_material, write_texture):
         poster[wheel<.039**2]=(.62,.66,.68)
         poster[wheel<.017**2]=(.22,.26,.30)
     image_material("Poster_corrida",poster)
+
+    # Espelho estilizado com brilho suave para nunca ficar preto em ambiente interno.
+    mirror = np.stack((.70 + .16 * v, .78 + .15 * v, .86 + .11 * v), axis=2)
+    sheen1 = np.exp(-((u + v * 0.55 - 0.68) ** 2) / 0.008) * 0.16
+    sheen2 = np.exp(-((u + v * 0.55 - 0.86) ** 2) / 0.003) * 0.11
+    tile_band = (v < 0.34)
+    mirror[tile_band] = np.clip(mirror[tile_band] * np.array([0.78, 0.86, 0.96]), 0.0, 1.0)
+    mirror = np.clip(mirror + (sheen1 + sheen2)[:, :, None], 0.0, 1.0)
+    image_material("Espelho", mirror, emission=0.28)
+    espelho_shader = next(n for n in palette["Espelho"].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    espelho_shader.inputs["Roughness"].default_value = 0.10
+    espelho_shader.inputs["Metallic"].default_value = 0.32
+
+    # Segundo cartaz automotivo (azul esportivo + listra dourada) para variedade nas paredes.
+    poster2 = np.stack((.10 + .16 * v, .20 + .24 * v, .34 + .32 * v), axis=2)
+    poster2[v < .30] = (.24, .27, .33)
+    poster2[(v > .17) & (v < .195)] = (.96, .76, .28)
+    for row in range(4):
+        for col in range(4):
+            if (row + col) % 2 == 0:
+                sq = (u > .06 + col * .045) & (u < .105 + col * .045) & (v > .68 + row * .065) & (v < .745 + row * .065)
+                poster2[sq] = (.92, .94, .97)
+    inside2 = np.zeros_like(u, dtype=bool)
+    car2 = [(.14,.35),(.19,.45),(.38,.50),(.49,.63),(.67,.63),(.78,.49),(.90,.42),(.89,.32),(.17,.31)]
+    for a, b in zip(car2, car2[1:] + car2[:1]):
+        ax, ay = a
+        bx, by = b
+        if ay == by:
+            continue
+        inside2 ^= ((v > ay) != (v > by)) & (u < (bx - ax) * (v - ay) / (by - ay) + ax)
+    poster2[inside2] = (.96, .66, .16)
+    win2 = np.zeros_like(u, dtype=bool)
+    glass2 = [(.42,.50),(.49,.60),(.65,.60),(.72,.50)]
+    for a, b in zip(glass2, glass2[1:] + glass2[:1]):
+        ax, ay = a
+        bx, by = b
+        if ay == by:
+            continue
+        win2 ^= ((v > ay) != (v > by)) & (u < (bx - ax) * (v - ay) / (by - ay) + ax)
+    poster2[win2] = (.14, .26, .42)
+    for cx in (.30, .75):
+        wheel = (u - cx) ** 2 + (v - .325) ** 2
+        poster2[wheel < .065 ** 2] = (.08, .10, .14)
+        poster2[wheel < .038 ** 2] = (.70, .74, .78)
+    image_material("Poster_corrida_amarelo", poster2)
