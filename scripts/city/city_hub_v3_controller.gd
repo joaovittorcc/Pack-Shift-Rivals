@@ -284,6 +284,7 @@ func _build_city_v3_geometry() -> void:
 
 	_process_glb_node(_city_root, trimesh_sectors)
 	_city_root.add_child(HOUSE_FINISH.instantiate())
+	_add_house_stair_collision()
 
 	# Colisores BoxShape3D simplificados para os 24 prédios de fundo (zero peso na física)
 	if _manifest.has("building_colliders") and _manifest["building_colliders"] is Array:
@@ -302,6 +303,30 @@ func _build_city_v3_geometry() -> void:
 			cs.shape = bx
 			cs.position = Vector3(float(c_arr[0]), float(c_arr[1]), float(c_arr[2]))
 			edif_body.add_child(cs)
+
+
+func _add_house_stair_collision() -> void:
+	# Rampa invisível por cima dos degraus. A cápsula segue uma superfície contínua.
+	# As medidas vão da aproximação ao primeiro espelho até o piso do patamar.
+	var bottom_left := Vector3(-89.58, 0.36, 63.66)
+	var bottom_right := Vector3(-88.02, 0.36, 63.66)
+	var top_left := Vector3(-89.58, 3.639, 69.43)
+	var top_right := Vector3(-88.02, 3.639, 69.43)
+	var landing_offset := Vector3(0.0, 0.0, 0.4)
+	var ramp := ConcavePolygonShape3D.new()
+	ramp.backface_collision = true
+	ramp.set_faces(PackedVector3Array([
+		bottom_left, top_left, bottom_right,
+		bottom_right, top_left, top_right,
+		top_left, top_left + landing_offset, top_right,
+		top_right, top_left + landing_offset, top_right + landing_offset,
+	]))
+	var collision := CollisionShape3D.new()
+	collision.shape = ramp
+	var body := StaticBody3D.new()
+	body.name = "HouseStairRamp"
+	body.add_child(collision)
+	_city_root.add_child(body)
 
 
 func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
