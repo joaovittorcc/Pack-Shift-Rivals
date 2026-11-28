@@ -277,13 +277,18 @@ func _build_start_finish_line() -> void:
 	add_child(line)
 
 
+const OVERVIEW_CAMERA_POS: Vector3 = Vector3(34.0, 38.0, 38.0)
+const OVERVIEW_CAMERA_TARGET: Vector3 = Vector3(-2.0, 0.0, 0.0)
+const FOLLOW_CAMERA_OFFSET: Vector3 = Vector3(16.0, 20.0, 18.0)
+
+
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "RaceCamera"
 	_camera.fov = 42.0
-	_camera.position = Vector3(0.0, 44.0, 40.0)
+	_camera.position = OVERVIEW_CAMERA_POS
 	add_child(_camera)
-	_camera.look_at(Vector3(0.0, 0.0, 1.0), Vector3.UP)
+	_camera.look_at(OVERVIEW_CAMERA_TARGET, Vector3.UP)
 	_camera.make_current()
 
 
@@ -391,12 +396,11 @@ func _update_camera(delta: float) -> void:
 	if _camera == null:
 		return
 	if camera_mode == CameraMode.OVERVIEW_TILTED:
-		var target_pos := Vector3(0.0, 44.0, 40.0)
-		_camera.position = _camera.position.lerp(target_pos, clampf(delta * 5.0, 0.0, 1.0))
-		_camera.look_at(Vector3(0.0, 0.0, 1.0), Vector3.UP)
+		_camera.position = _camera.position.lerp(OVERVIEW_CAMERA_POS, clampf(delta * 5.0, 0.0, 1.0))
+		_camera.look_at(OVERVIEW_CAMERA_TARGET, Vector3.UP)
 	elif not _car_followers.is_empty():
 		var player_pos: Vector3 = _car_followers[0].global_position
-		var follow_pos: Vector3 = player_pos + Vector3(0.0, 22.0, 21.0)
+		var follow_pos: Vector3 = player_pos + FOLLOW_CAMERA_OFFSET
 		_camera.position = _camera.position.lerp(follow_pos, clampf(delta * 6.0, 0.0, 1.0))
 		_camera.look_at(player_pos, Vector3.UP)
 
