@@ -1,14 +1,21 @@
 class_name RacePresenter
 extends Node3D
 
-## Apresentação 3D + HUD mínima da corrida greybox (M1).
-## Apenas consome o estado da RaceSimulation; nenhuma regra de corrida vive aqui.
+## Apresentação 3D + HUD da corrida greybox com cartas de habilidade (M1).
+## Consome exclusivamente o estado da RaceSimulation; nenhuma regra de jogo vive aqui.
 
 const DEFAULT_TRACK_PATH: String = "res://data/tracks/track_oval_greybox.tres"
 const DEFAULT_CAR_PATHS: Array[String] = [
 	"res://data/cars/car_vento_gt.tres",
 	"res://data/cars/car_apex_rs.tres",
 ]
+const DEFAULT_CARD_PATHS: Array[String] = [
+	"res://data/cards/card_turbo.tres",
+	"res://data/cards/card_missile.tres",
+	"res://data/cards/card_freeze.tres",
+]
+const INITIAL_PLAYER_STOCKS: Array[int] = [4, 3, 2]
+const RIVAL_STOCKS: Array[int] = [2, 1, 1]
 
 const OVAL_STRAIGHT_HALF: float = 24.0
 const OVAL_TURN_RADIUS: float = 14.0
@@ -24,7 +31,6 @@ const DYNAMIC_SHOT_DURATION: float = 6.5
 const LOCK_PLAYER_OFFSET: Vector3 = Vector3(11.0, 12.5, 13.0)
 const PELOTON_SHOT_OFFSET: Vector3 = Vector3(22.0, 24.0, 28.0)
 
-## Ângulos automáticos da câmera dinâmica (direita, esquerda, de cima e acompanhamento do pelotão).
 const DYNAMIC_SHOTS: Array[Dictionary] = [
 	{
 		"name": "Diagonal Direita",
@@ -53,31 +59,46 @@ const DYNAMIC_SHOTS: Array[Dictionary] = [
 
 @export var track_data: TrackData
 @export var cars_data: Array[CarData] = []
+@export var cards_data: Array[CardData] = []
 
 var simulation: RaceSimulation
 var camera_mode: CameraMode = CameraMode.DYNAMIC_BROADCAST
 var camera_zoom: float = 1.0
+var bot_enabled: bool = true
+
+## Estoque temporário em sessão (M1) para demonstrar consumo real entre corridas.
+var player_session_stocks: Array[int] = []
+
 var _dynamic_shot_index: int = 0
 var _dynamic_shot_timer: float = 0.0
 var _camera_look_current: Vector3 = Vector3(2.0, 0.0, 2.0)
+var _last_seen_event_count: int = 0
+var _toast_timer: float = 0.0
+var _race_stock_committed: bool = false
 
 var _track_path: Path3D
 var _camera: Camera3D
 var _car_followers: Array[PathFollow3D] = []
-var _car_visuals: Array[Node3D] = []
+var _car_vfx_nodes: Array[Dictionary] = []
 
 # Referências da HUD
 var _lbl_lap: Label
 var _lbl_pos: Label
 var _lbl_timer: Label
 var _lbl_standings: Label
+var _lbl_rival_cards: Label
 var _lbl_camera: Label
+var _lbl_toast: Label
+var _toast_panel: PanelContainer
+var _card_buttons: Array[Button] = []
+var _btn_bot_toggle: Button
 var _result_panel: PanelContainer
 var _lbl_result: Label
 
 
 func _ready() -> void:
 	_load_defaults_if_needed()
+	_reset_session_stocks()
 	_build_environment()
 	_build_oval_track()
 	_build_camera()
@@ -90,23 +111,33 @@ func _physics_process(delta: float) -> void:
 		return
 	simulation.advance_time(delta)
 	_sync_car_transforms()
+	_sync_car_vfx()
+	_consume_new_events()
 	_update_camera(delta)
+	_update_toast(delta)
 	_update_hud()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key_event: InputEventKey = event as InputEventKey
-		if key_event.keycode == KEY_R:
-			start_new_race()
-		elif key_event.keycode == KEY_C:
-			_toggle_camera_mode()
-		elif key_event.keycode == KEY_V:
-			_next_dynamic_shot()
-		elif key_event.keycode == KEY_EQUAL or key_event.keycode == KEY_KP_ADD:
-			camera_zoom = clampf(camera_zoom - 0.1, 0.5, 1.8)
-		elif key_event.keycode == KEY_MINUS or key_event.keycode == KEY_KP_SUBTRACT:
-			camera_zoom = clampf(camera_zoom + 0.1, 0.5, 1.8)
+		match key_event.keycode:
+			KEY_R:
+				start_new_race()
+			KEY_C:
+				_toggle_camera_mode()
+			KEY_V:
+				_next_dynamic_shot()
+			KEY_1, KEY_KP_1:
+				_try_use_player_card(0)
+			KEY_2, KEY_KP_2:
+				_try_use_player_card(1)
+			KEY_3, KEY_KP_3:
+				_try_use_player_card(2)
+			KEY_EQUAL, KEY_KP_ADD:
+				camera_zoom = clampf(camera_zoom - 0.1, 0.5, 1.8)
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				camera_zoom = clampf(camera_zoom + 0.1, 0.5, 1.8)
 	elif event is InputEventMouseButton and event.pressed:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -116,16 +147,62 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func start_new_race() -> void:
+	_commit_player_stocks_if_needed()
+
 	simulation = RaceSimulation.new()
 	simulation.setup(track_data, cars_data, 0)
+	simulation.set_competitor_loadout(0, cards_data, player_session_stocks)
+	if cars_data.size() > 1:
+		simulation.set_competitor_loadout(1, cards_data, RIVAL_STOCKS)
+	if bot_enabled:
+		simulation.set_bot_controller(RaceBotController.new())
+
 	_dynamic_shot_index = 0
 	_dynamic_shot_timer = 0.0
+	_last_seen_event_count = 0
+	_race_stock_committed = false
+
 	_rebuild_car_nodes()
 	_sync_car_transforms()
+	_sync_car_vfx()
 	if _result_panel != null:
 		_result_panel.visible = false
+	_show_toast("Largada! Use teclas 1, 2 e 3 para ativar suas cartas.", Color(0.85, 0.92, 1.0, 1.0))
 	_update_camera_label()
 	_update_hud()
+
+
+func _reset_session_stocks() -> void:
+	player_session_stocks = INITIAL_PLAYER_STOCKS.duplicate()
+
+
+func _refill_stocks_and_restart() -> void:
+	_race_stock_committed = true
+	_reset_session_stocks()
+	start_new_race()
+	_show_toast("Estoque reposto (Turbo ×4, Míssil ×3, Gelo ×2).", Color(0.55, 0.95, 0.65, 1.0))
+
+
+func _commit_player_stocks_if_needed() -> void:
+	if _race_stock_committed or simulation == null or simulation.competitors.is_empty():
+		return
+	var player: RaceSimulation.CompetitorState = simulation.competitors[0]
+	for i: int in range(player.card_slots.size()):
+		if i < player_session_stocks.size():
+			player_session_stocks[i] = player.card_slots[i].stock_remaining
+	_race_stock_committed = true
+
+
+func _try_use_player_card(slot_index: int) -> void:
+	if simulation == null:
+		return
+	var res: Dictionary = simulation.use_card(0, slot_index)
+	if res.get("accepted", false):
+		_consume_new_events()
+		_update_hud()
+	else:
+		var reason: String = res.get("reason", "Carta indisponível.")
+		_show_toast("Bloqueado: %s" % reason, Color(1.0, 0.55, 0.45, 1.0))
 
 
 func _toggle_camera_mode() -> void:
@@ -144,6 +221,13 @@ func _next_dynamic_shot() -> void:
 	_update_camera_label()
 
 
+func _toggle_bot() -> void:
+	bot_enabled = not bot_enabled
+	if _btn_bot_toggle != null:
+		_btn_bot_toggle.text = "Bot Rival: ON" if bot_enabled else "Bot Rival: OFF"
+	start_new_race()
+
+
 func _load_defaults_if_needed() -> void:
 	if track_data == null:
 		track_data = load(DEFAULT_TRACK_PATH) as TrackData
@@ -152,6 +236,11 @@ func _load_defaults_if_needed() -> void:
 			var car: CarData = load(path) as CarData
 			if car != null:
 				cars_data.append(car)
+	if cards_data.is_empty():
+		for path: String in DEFAULT_CARD_PATHS:
+			var card: CardData = load(path) as CardData
+			if card != null:
+				cards_data.append(card)
 
 
 func _build_environment() -> void:
@@ -174,7 +263,6 @@ func _build_environment() -> void:
 	world_env.environment = env
 	add_child(world_env)
 
-	# Chão greybox neutro
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
@@ -194,19 +282,15 @@ func _build_oval_track() -> void:
 	var curve := Curve3D.new()
 	curve.bake_interval = 0.5
 
-	# Gera um circuito oval suave e fechado:
-	# Começa na reta inferior (z = +R, andando para +X), curva direita, reta superior (-X), curva esquerda.
 	var points: Array[Vector3] = []
 	var straight_steps: int = 16
 	var turn_steps: int = 24
 
-	# Reta inferior (x: -S -> +S, z = +R)
 	for i: int in range(straight_steps):
 		var t: float = float(i) / float(straight_steps)
 		var x: float = lerpf(-OVAL_STRAIGHT_HALF, OVAL_STRAIGHT_HALF, t)
 		points.append(Vector3(x, 0.0, OVAL_TURN_RADIUS))
 
-	# Curva direita (centro em +S, 0; ângulo de +PI/2 até -PI/2)
 	for i: int in range(turn_steps):
 		var t: float = float(i) / float(turn_steps)
 		var angle: float = lerpf(PI * 0.5, -PI * 0.5, t)
@@ -214,13 +298,11 @@ func _build_oval_track() -> void:
 		var z: float = sin(angle) * OVAL_TURN_RADIUS
 		points.append(Vector3(x, 0.0, z))
 
-	# Reta superior (x: +S -> -S, z = -R)
 	for i: int in range(straight_steps):
 		var t: float = float(i) / float(straight_steps)
 		var x: float = lerpf(OVAL_STRAIGHT_HALF, -OVAL_STRAIGHT_HALF, t)
 		points.append(Vector3(x, 0.0, -OVAL_TURN_RADIUS))
 
-	# Curva esquerda (centro em -S, 0; ângulo de -PI/2 até -3*PI/2)
 	for i: int in range(turn_steps):
 		var t: float = float(i) / float(turn_steps)
 		var angle: float = lerpf(-PI * 0.5, -PI * 1.5, t)
@@ -230,13 +312,11 @@ func _build_oval_track() -> void:
 
 	for pt: Vector3 in points:
 		curve.add_point(pt)
-	# Fecha o circuito conectando ao primeiro ponto.
 	curve.add_point(points[0])
 
 	_track_path.curve = curve
 	add_child(_track_path)
 
-	# Malha visual da pista gerada ao longo do Path3D
 	_build_road_mesh(curve)
 	_build_start_finish_line()
 
@@ -280,7 +360,6 @@ func _build_road_mesh(curve: Curve3D) -> void:
 	road_mesh.material_override = road_mat
 	add_child(road_mesh)
 
-	# Faixas laterais de referência (curbs cinza-claro)
 	_build_border_strip(curve, half_w + 0.35, Color(0.76, 0.78, 0.82, 1.0))
 	_build_border_strip(curve, -(half_w + 0.35), Color(0.76, 0.78, 0.82, 1.0))
 
@@ -352,7 +431,7 @@ func _rebuild_car_nodes() -> void:
 		if is_instance_valid(follower):
 			follower.queue_free()
 	_car_followers.clear()
-	_car_visuals.clear()
+	_car_vfx_nodes.clear()
 
 	for state: RaceSimulation.CompetitorState in simulation.competitors:
 		var follower := PathFollow3D.new()
@@ -361,19 +440,19 @@ func _rebuild_car_nodes() -> void:
 		follower.rotation_mode = PathFollow3D.ROTATION_ORIENTED
 		_track_path.add_child(follower)
 
-		var visual: Node3D = _create_placeholder_car(state.car)
+		var visual_bundle: Dictionary = _create_placeholder_car(state.car)
+		var visual: Node3D = visual_bundle["root"]
 		visual.position = Vector3(state.lane_offset, 0.0, 0.0)
 		follower.add_child(visual)
 
 		_car_followers.append(follower)
-		_car_visuals.append(visual)
+		_car_vfx_nodes.append(visual_bundle["vfx"])
 
 
-func _create_placeholder_car(car: CarData) -> Node3D:
+func _create_placeholder_car(car: CarData) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "CarVisual_%s" % car.id
 
-	# Carroceria (aponta para -Z, orientação padrão do PathFollow3D)
 	var body := MeshInstance3D.new()
 	var body_mesh := BoxMesh.new()
 	body_mesh.size = Vector3(1.35, 0.55, 2.75)
@@ -386,7 +465,6 @@ func _create_placeholder_car(car: CarData) -> Node3D:
 	body.material_override = body_mat
 	root.add_child(body)
 
-	# Cabine
 	var cabin := MeshInstance3D.new()
 	var cabin_mesh := BoxMesh.new()
 	cabin_mesh.size = Vector3(1.1, 0.42, 1.35)
@@ -398,7 +476,6 @@ func _create_placeholder_car(car: CarData) -> Node3D:
 	cabin.material_override = cabin_mat
 	root.add_child(cabin)
 
-	# Farol frontal (para deixar clara a frente do carrinho)
 	var nose := MeshInstance3D.new()
 	var nose_mesh := BoxMesh.new()
 	nose_mesh.size = Vector3(1.15, 0.16, 0.14)
@@ -412,7 +489,6 @@ func _create_placeholder_car(car: CarData) -> Node3D:
 	nose.material_override = nose_mat
 	root.add_child(nose)
 
-	# 4 rodas simples
 	var wheel_mat := StandardMaterial3D.new()
 	wheel_mat.albedo_color = Color(0.08, 0.08, 0.1, 1.0)
 	wheel_mat.roughness = 0.9
@@ -434,7 +510,63 @@ func _create_placeholder_car(car: CarData) -> Node3D:
 		wheel.material_override = wheel_mat
 		root.add_child(wheel)
 
-	return root
+	# --- VFX 3D de Cartas (visíveis apenas quando o efeito está ativo) ---
+	# 1. Chama de Turbo atrás do carrinho (+Z)
+	var vfx_turbo := MeshInstance3D.new()
+	var flame_mesh := BoxMesh.new()
+	flame_mesh.size = Vector3(0.95, 0.35, 2.2)
+	vfx_turbo.mesh = flame_mesh
+	vfx_turbo.position = Vector3(0.0, 0.45, 2.2)
+	var turbo_mat := StandardMaterial3D.new()
+	turbo_mat.albedo_color = Color(1.0, 0.6, 0.1, 0.95)
+	turbo_mat.emission_enabled = true
+	turbo_mat.emission = Color(1.0, 0.55, 0.05, 1.0)
+	turbo_mat.emission_energy_multiplier = 3.0
+	vfx_turbo.material_override = turbo_mat
+	vfx_turbo.visible = false
+	root.add_child(vfx_turbo)
+
+	# 2. Alerta/Impacto de Míssil (halo vermelho acima do carro)
+	var vfx_missile := MeshInstance3D.new()
+	var missile_mesh := SphereMesh.new()
+	missile_mesh.radius = 0.9
+	missile_mesh.height = 1.8
+	vfx_missile.mesh = missile_mesh
+	vfx_missile.position = Vector3(0.0, 1.55, 0.0)
+	var missile_mat := StandardMaterial3D.new()
+	missile_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	missile_mat.albedo_color = Color(1.0, 0.18, 0.15, 0.65)
+	missile_mat.emission_enabled = true
+	missile_mat.emission = Color(1.0, 0.2, 0.15, 1.0)
+	missile_mat.emission_energy_multiplier = 2.6
+	vfx_missile.material_override = missile_mat
+	vfx_missile.visible = false
+	root.add_child(vfx_missile)
+
+	# 3. Bloco translúcido de Congelamento em volta do carro
+	var vfx_freeze := MeshInstance3D.new()
+	var ice_mesh := BoxMesh.new()
+	ice_mesh.size = Vector3(1.9, 1.35, 3.35)
+	vfx_freeze.mesh = ice_mesh
+	vfx_freeze.position = Vector3(0.0, 0.68, 0.0)
+	var ice_mat := StandardMaterial3D.new()
+	ice_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ice_mat.albedo_color = Color(0.35, 0.9, 1.0, 0.5)
+	ice_mat.emission_enabled = true
+	ice_mat.emission = Color(0.25, 0.82, 1.0, 1.0)
+	ice_mat.emission_energy_multiplier = 1.8
+	vfx_freeze.material_override = ice_mat
+	vfx_freeze.visible = false
+	root.add_child(vfx_freeze)
+
+	return {
+		"root": root,
+		"vfx": {
+			"turbo": vfx_turbo,
+			"missile": vfx_missile,
+			"freeze": vfx_freeze,
+		},
+	}
 
 
 func _sync_car_transforms() -> void:
@@ -445,6 +577,56 @@ func _sync_car_transforms() -> void:
 			break
 		var state: RaceSimulation.CompetitorState = simulation.competitors[i]
 		_car_followers[i].progress_ratio = simulation.get_lap_ratio(state)
+
+
+func _sync_car_vfx() -> void:
+	if simulation == null:
+		return
+	var pulse: float = 0.85 + 0.25 * sin(simulation.elapsed_time * 18.0)
+	for i: int in range(simulation.competitors.size()):
+		if i >= _car_vfx_nodes.size():
+			break
+		var state: RaceSimulation.CompetitorState = simulation.competitors[i]
+		var vfx: Dictionary = _car_vfx_nodes[i]
+		var turbo_node: MeshInstance3D = vfx["turbo"]
+		var missile_node: MeshInstance3D = vfx["missile"]
+		var freeze_node: MeshInstance3D = vfx["freeze"]
+
+		turbo_node.visible = state.has_active_effect_type(CardData.EffectType.TURBO)
+		if turbo_node.visible:
+			turbo_node.scale = Vector3(1.0, 1.0, pulse)
+
+		missile_node.visible = state.has_active_effect_type(CardData.EffectType.MISSILE)
+		if missile_node.visible:
+			missile_node.scale = Vector3.ONE * pulse
+
+		freeze_node.visible = state.has_active_effect_type(CardData.EffectType.FREEZE)
+
+
+func _consume_new_events() -> void:
+	if simulation == null:
+		return
+	while _last_seen_event_count < simulation.events.size():
+		var ev: Dictionary = simulation.events[_last_seen_event_count]
+		_last_seen_event_count += 1
+		var color: Color = ev.get("accent_color", Color.WHITE)
+		_show_toast(ev.get("message", ""), color)
+
+
+func _show_toast(text: String, color: Color) -> void:
+	if _lbl_toast == null or _toast_panel == null:
+		return
+	_lbl_toast.text = text
+	_lbl_toast.modulate = color
+	_toast_panel.visible = true
+	_toast_timer = 2.8
+
+
+func _update_toast(delta: float) -> void:
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0 and _toast_panel != null:
+			_toast_panel.visible = false
 
 
 func _update_camera(delta: float) -> void:
@@ -502,14 +684,14 @@ func _build_hud() -> void:
 	canvas.name = "RaceHUD"
 	add_child(canvas)
 
-	# Barra superior
+	# 1. Barra superior (volta, posição, cronômetro)
 	var top_panel := PanelContainer.new()
 	top_panel.anchor_left = 0.0
 	top_panel.anchor_right = 1.0
 	top_panel.offset_left = 16.0
-	top_panel.offset_top = 12.0
+	top_panel.offset_top = 10.0
 	top_panel.offset_right = -16.0
-	top_panel.offset_bottom = 64.0
+	top_panel.offset_bottom = 54.0
 	canvas.add_child(top_panel)
 
 	var top_bar := HBoxContainer.new()
@@ -530,73 +712,143 @@ func _build_hud() -> void:
 	_lbl_timer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(_lbl_timer)
 
-	# Painel de telemetria / classificação
+	# 2. Banner de eventos (ativação de cartas / alertas)
+	_toast_panel = PanelContainer.new()
+	_toast_panel.anchor_left = 0.5
+	_toast_panel.anchor_right = 0.5
+	_toast_panel.offset_left = -260.0
+	_toast_panel.offset_right = 260.0
+	_toast_panel.offset_top = 62.0
+	_toast_panel.offset_bottom = 100.0
+	_toast_panel.visible = false
+	canvas.add_child(_toast_panel)
+
+	_lbl_toast = Label.new()
+	_lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_toast_panel.add_child(_lbl_toast)
+
+	# 3. Painel superior-esquerdo (classificação + efeitos ativos)
 	var info_panel := PanelContainer.new()
 	info_panel.offset_left = 16.0
-	info_panel.offset_top = 76.0
+	info_panel.offset_top = 64.0
 	info_panel.offset_right = 430.0
-	info_panel.offset_bottom = 220.0
+	info_panel.offset_bottom = 188.0
 	canvas.add_child(info_panel)
 
 	_lbl_standings = Label.new()
 	_lbl_standings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_panel.add_child(_lbl_standings)
 
-	# Painel central de resultado
+	# 4. Painel superior-direito (cartas conhecidas do rival)
+	var rival_panel := PanelContainer.new()
+	rival_panel.anchor_left = 1.0
+	rival_panel.anchor_right = 1.0
+	rival_panel.offset_left = -300.0
+	rival_panel.offset_top = 64.0
+	rival_panel.offset_right = -16.0
+	rival_panel.offset_bottom = 188.0
+	canvas.add_child(rival_panel)
+
+	_lbl_rival_cards = Label.new()
+	_lbl_rival_cards.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rival_panel.add_child(_lbl_rival_cards)
+
+	# 5. Painel central de resultado
 	_result_panel = PanelContainer.new()
 	_result_panel.anchor_left = 0.5
 	_result_panel.anchor_right = 0.5
 	_result_panel.anchor_top = 0.5
 	_result_panel.anchor_bottom = 0.5
-	_result_panel.offset_left = -260.0
-	_result_panel.offset_right = 260.0
-	_result_panel.offset_top = -110.0
-	_result_panel.offset_bottom = 110.0
+	_result_panel.offset_left = -280.0
+	_result_panel.offset_right = 280.0
+	_result_panel.offset_top = -140.0
+	_result_panel.offset_bottom = 140.0
 	_result_panel.visible = false
 	canvas.add_child(_result_panel)
 
 	var result_box := VBoxContainer.new()
 	result_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	result_box.add_theme_constant_override("separation", 12)
+	result_box.add_theme_constant_override("separation", 10)
 	_result_panel.add_child(result_box)
 
 	_lbl_result = Label.new()
 	_lbl_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_box.add_child(_lbl_result)
 
+	var result_btns := HBoxContainer.new()
+	result_btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	result_btns.add_theme_constant_override("separation", 12)
+	result_box.add_child(result_btns)
+
 	var btn_restart_result := Button.new()
 	btn_restart_result.text = "Correr Novamente (R)"
 	btn_restart_result.pressed.connect(start_new_race)
-	result_box.add_child(btn_restart_result)
+	result_btns.add_child(btn_restart_result)
 
-	# Barra inferior (controles + aviso da etapa)
+	var btn_refill_result := Button.new()
+	btn_refill_result.text = "Repor Estoque e Correr"
+	btn_refill_result.pressed.connect(_refill_stocks_and_restart)
+	result_btns.add_child(btn_refill_result)
+
+	# 6. Área inferior: 3 botões de cartas + controles de câmera/teste
+	var bottom_vbox := VBoxContainer.new()
+	bottom_vbox.anchor_left = 0.0
+	bottom_vbox.anchor_right = 1.0
+	bottom_vbox.anchor_top = 1.0
+	bottom_vbox.anchor_bottom = 1.0
+	bottom_vbox.offset_left = 16.0
+	bottom_vbox.offset_right = -16.0
+	bottom_vbox.offset_top = -132.0
+	bottom_vbox.offset_bottom = -10.0
+	bottom_vbox.add_theme_constant_override("separation", 6)
+	canvas.add_child(bottom_vbox)
+
+	# Fileira dos 3 slots de cartas
+	var cards_row := HBoxContainer.new()
+	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards_row.add_theme_constant_override("separation", 14)
+	bottom_vbox.add_child(cards_row)
+
+	_card_buttons.clear()
+	for idx: int in range(3):
+		var cbtn := Button.new()
+		cbtn.custom_minimum_size = Vector2(230.0, 62.0)
+		var captured_idx: int = idx
+		cbtn.pressed.connect(func() -> void: _try_use_player_card(captured_idx))
+		cards_row.add_child(cbtn)
+		_card_buttons.append(cbtn)
+
+	# Barra de utilidades
 	var bottom_panel := PanelContainer.new()
-	bottom_panel.anchor_left = 0.0
-	bottom_panel.anchor_right = 1.0
-	bottom_panel.anchor_top = 1.0
-	bottom_panel.anchor_bottom = 1.0
-	bottom_panel.offset_left = 16.0
-	bottom_panel.offset_right = -16.0
-	bottom_panel.offset_top = -64.0
-	bottom_panel.offset_bottom = -12.0
-	canvas.add_child(bottom_panel)
+	bottom_vbox.add_child(bottom_panel)
 
 	var bottom_bar := HBoxContainer.new()
-	bottom_bar.add_theme_constant_override("separation", 16)
+	bottom_bar.add_theme_constant_override("separation", 10)
 	bottom_panel.add_child(bottom_bar)
 
 	var btn_restart := Button.new()
-	btn_restart.text = "Reiniciar Corrida (R)"
+	btn_restart.text = "Reiniciar (R)"
 	btn_restart.pressed.connect(start_new_race)
 	bottom_bar.add_child(btn_restart)
 
+	var btn_refill := Button.new()
+	btn_refill.text = "Repor Estoque"
+	btn_refill.pressed.connect(_refill_stocks_and_restart)
+	bottom_bar.add_child(btn_refill)
+
+	_btn_bot_toggle = Button.new()
+	_btn_bot_toggle.text = "Bot Rival: ON"
+	_btn_bot_toggle.pressed.connect(_toggle_bot)
+	bottom_bar.add_child(_btn_bot_toggle)
+
 	var btn_cam := Button.new()
-	btn_cam.text = "Travar no Carro (C)"
+	btn_cam.text = "Travar Carro (C)"
 	btn_cam.pressed.connect(_toggle_camera_mode)
 	bottom_bar.add_child(btn_cam)
 
 	var btn_next_angle := Button.new()
-	btn_next_angle.text = "Próx. Ângulo (V)"
+	btn_next_angle.text = "Ângulo (V)"
 	btn_next_angle.pressed.connect(_next_dynamic_shot)
 	bottom_bar.add_child(btn_next_angle)
 
@@ -614,10 +866,10 @@ func _update_camera_label() -> void:
 	var cam_text: String = ""
 	if camera_mode == CameraMode.DYNAMIC_BROADCAST:
 		var shot_name: String = DYNAMIC_SHOTS[_dynamic_shot_index]["name"]
-		cam_text = "Dinâmica Auto (%s)" % shot_name
+		cam_text = "Auto (%s)" % shot_name
 	else:
-		cam_text = "Travada no Carro (Perto)"
-	_lbl_camera.text = "Câmera: %s  |  Zoom: Scroll / +/-" % cam_text
+		cam_text = "Travada no Carro"
+	_lbl_camera.text = "Câmera: %s | Zoom: Scroll" % cam_text
 
 
 func _update_hud() -> void:
@@ -629,20 +881,53 @@ func _update_hud() -> void:
 	_lbl_pos.text = "JOGADOR: %dº LUGAR" % player.placement
 	_lbl_timer.text = "TEMPO %s" % _format_time(simulation.elapsed_time)
 
+	# Telemetria / Classificação
 	var lines: Array[String] = []
 	for state: RaceSimulation.CompetitorState in simulation.get_standings():
 		var pct: float = simulation.get_total_progress_ratio(state) * 100.0
-		var status_str: String = "CHEGOU (%s)" % _format_time(state.finish_time) if state.finished else "Volta %d/%d · %.0f%% · %.1f m/s" % [state.current_lap, track_data.total_laps, pct, state.current_speed]
-		var laps_str: String = ""
-		if not state.lap_times.is_empty():
-			var formatted_laps: Array[String] = []
-			for lt: float in state.lap_times:
-				formatted_laps.append(_format_time(lt))
-			laps_str = " | Voltas: %s" % ", ".join(formatted_laps)
-		lines.append("%dº  %s — %s%s" % [state.placement, state.car.display_name, status_str, laps_str])
+		var status_str: String = "CHEGOU (%s)" % _format_time(state.finish_time) if state.finished else "V%d/%d · %.0f%% · %.1f m/s" % [state.current_lap, track_data.total_laps, pct, state.current_speed]
+		var fx_tags: Array[String] = []
+		for eff: RaceSimulation.ActiveEffect in state.active_effects:
+			fx_tags.append("%s %.1fs" % [eff.card_name.to_upper(), eff.remaining_time])
+		var fx_str: String = "" if fx_tags.is_empty() else " [%s]" % ", ".join(fx_tags)
+		lines.append("%dº %s — %s%s" % [state.placement, state.car.display_name, status_str, fx_str])
 	_lbl_standings.text = "\n".join(lines)
 
+	# Cartas do Rival (visíveis ao jogador conforme decisão confirmada)
+	if simulation.competitors.size() > 1:
+		var rival: RaceSimulation.CompetitorState = simulation.competitors[1]
+		var r_lines: Array[String] = ["CARTAS DO RIVAL (%s):" % ("BOT ON" if bot_enabled else "BOT OFF")]
+		for slot: RaceSimulation.CardSlotState in rival.card_slots:
+			var r_state: String = "USADA" if slot.uses_this_race >= slot.card.max_uses_per_race else "Disp. (%d/%d)" % [slot.uses_this_race, slot.card.max_uses_per_race]
+			r_lines.append("• %s — %s" % [slot.card.display_name, r_state])
+		_lbl_rival_cards.text = "\n".join(r_lines)
+
+	# Botões das 3 cartas do jogador
+	for i: int in range(_card_buttons.size()):
+		var btn: Button = _card_buttons[i]
+		if i >= player.card_slots.size():
+			btn.visible = false
+			continue
+		btn.visible = true
+		var slot: RaceSimulation.CardSlotState = player.card_slots[i]
+		var state_tag: String = "PRONTO"
+		var usable: bool = simulation.can_use_card_slot(0, i)
+		if slot.stock_remaining <= 0:
+			state_tag = "SEM ESTOQUE"
+		elif slot.uses_this_race >= slot.card.max_uses_per_race:
+			state_tag = "LIMITE %d/%d" % [slot.uses_this_race, slot.card.max_uses_per_race]
+		elif slot.cooldown_remaining > 0.0:
+			state_tag = "RECARGA %.1fs" % slot.cooldown_remaining
+		else:
+			state_tag = "PRONTO (%d/%d)" % [slot.uses_this_race, slot.card.max_uses_per_race]
+
+		btn.text = "[%d] %s ×%d\n%s" % [i + 1, slot.card.display_name.to_upper(), slot.stock_remaining, state_tag]
+		btn.tooltip_text = slot.card.description
+		btn.modulate = slot.card.accent_color if usable else Color(0.55, 0.58, 0.62, 0.85)
+
+	# Resultado final
 	if simulation.race_finished and not _result_panel.visible:
+		_commit_player_stocks_if_needed()
 		var winner: RaceSimulation.CompetitorState = simulation.get_winner()
 		var summary: Array[String] = [
 			"CORRIDA FINALIZADA",
@@ -650,7 +935,19 @@ func _update_hud() -> void:
 			"",
 		]
 		for state: RaceSimulation.CompetitorState in simulation.get_standings():
-			summary.append("%dº %s — Total: %s" % [state.placement, state.car.display_name, _format_time(state.finish_time)])
+			summary.append("%dº %s — %s" % [state.placement, state.car.display_name, _format_time(state.finish_time)])
+
+		var spent_parts: Array[String] = []
+		var kept_parts: Array[String] = []
+		for slot: RaceSimulation.CardSlotState in player.card_slots:
+			if slot.uses_this_race > 0:
+				spent_parts.append("%s (-%d)" % [slot.card.display_name, slot.uses_this_race])
+			else:
+				kept_parts.append("%s (×%d)" % [slot.card.display_name, slot.stock_remaining])
+
+		summary.append("")
+		summary.append("Cartas gastas: %s" % ("nenhuma" if spent_parts.is_empty() else ", ".join(spent_parts)))
+		summary.append("Preservadas: %s" % ("todas gastas" if kept_parts.is_empty() else ", ".join(kept_parts)))
 		_lbl_result.text = "\n".join(summary)
 		_result_panel.visible = true
 

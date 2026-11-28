@@ -14,16 +14,16 @@ Baseado na Seção 36 de `docs/PLANO_MESTRE.md`. Novas ideias entram como `[PROP
 
 | ID | Entrega | Depende de | Status | Prova de pronto |
 |---|---|---|---|---|
-| P0-02 | Cena de corrida greybox (pista oval/simples + câmera 3D inclinada) | P0-01 | **Implementado (aguardando validação visual)** | Pista e câmera legíveis em execução |
+| P0-02 | Cena de corrida greybox (pista oval/simples + câmera 3D inclinada) | P0-01 | **Concluído** | Pista e câmera dinâmica validadas pelo criador |
 | P0-03 | Dados mínimos de 2 carrinhos e 1 pista | P0-01 | **Concluído** | Carros com atributos carregados via Resource/dados |
 | P0-04 | Simulação lógica de avanço (`RaceSimulation` passo fixo) | P0-02, P0-03 | **Concluído** | Tempo de volta repetível sem cartas |
 | P0-05 | Segundo competidor, voltas, chegada e classificação | P0-04 | **Concluído** | Vencedor e tempos corretos |
-| P0-06 | HUD mínima de corrida (voltas, posição, tempo, cartas, reiniciar) | P0-05 | **Base concluída (cartas na próxima etapa)** | Progresso e estado claros em tela |
-| P0-07 | Efeito de carta: Turbo | P0-04 | **Próximo** | Alteração temporária mensurável |
-| P0-08 | Efeito de carta: Míssil (limite 1 uso/corrida) | P0-05 | Pendente | 1º uso válido; 2º uso recusado |
-| P0-09 | Bot adversário simples (Nível 0) | P0-07, P0-08 | Pendente | Bot aciona carta durante a prova sem travar |
-| P0-10 | Testes automatizados de simulação (repetibilidade e limites) | P0-04 a P0-09 | Pendente | Casos verificados em execução real |
-| P0-11 | Revisão de diversão (experimento A/B sem cartas vs. com cartas) | P0-10 | Pendente | Decisão do criador: seguir para M2 ou ajustar M1 |
+| P0-06 | HUD mínima de corrida (voltas, posição, tempo, cartas, reiniciar) | P0-05 | **Concluído** | Progresso, 3 slots de cartas, rival e resultado claros |
+| P0-07 | Efeito de carta: Turbo | P0-04 | **Concluído** | Alteração temporária medida (`34.879s -> 33.668s`) |
+| P0-08 | Efeito de carta: Míssil (limite 1 uso/corrida) + Congelamento | P0-05 | **Concluído** | 1º uso válido; 2º uso recusado sem gastar estoque |
+| P0-09 | Bot adversário simples (Nível 1 determinístico) | P0-07, P0-08 | **Concluído** | Bot aciona cartas de forma determinística e sem travar |
+| P0-10 | Testes automatizados de simulação (repetibilidade e limites) | P0-04 a P0-09 | **Concluído** | 10/10 casos verificados em execução real |
+| P0-11 | Revisão de diversão (experimento A/B sem cartas vs. com cartas) | P0-10 | **Aguardando playtest do criador** | Decisão do criador: seguir para M2 ou ajustar M1 |
 
 ## P1 — Marco M2 (Vertical Slice — após aprovar P0-11)
 

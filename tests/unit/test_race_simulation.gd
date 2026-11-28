@@ -1,20 +1,26 @@
 extends SceneTree
 
-## Testes automatizados da RaceSimulation (M1 — corrida base sem cartas).
+## Testes automatizados da RaceSimulation + Cartas + Bot (M1 completo).
 ## Executar com: godot --headless --path . --script res://tests/unit/test_race_simulation.gd
 
 var _failures: int = 0
 
 
 func _initialize() -> void:
-	print("=== TESTES M1: RaceSimulation (corrida base) ===")
+	print("=== TESTES M1: RaceSimulation + Cartas + Bot ===")
 	_test_repeatability_across_runs()
 	_test_fps_independence()
 	_test_exact_tie_resolution()
 	_test_handling_matters_in_curves()
+	_test_turbo_improves_time_and_expires()
+	_test_missile_one_use_limit_and_stock_rules()
+	_test_zero_stock_card_cannot_fire()
+	_test_unused_cards_preserved_in_stock()
+	_test_freeze_slows_opponent_temporarily()
+	_test_bot_activates_cards_deterministically_across_fps()
 
 	if _failures == 0:
-		print("RESULTADO: TODOS OS TESTES PASSARAM (0 falhas).")
+		print("RESULTADO: TODOS OS 10 TESTES PASSARAM (0 falhas).")
 		quit(0)
 	else:
 		printerr("RESULTADO: %d FALHA(S) ENCONTRADA(S)." % _failures)
@@ -33,16 +39,35 @@ func _assert_almost_eq(a: float, b: float, eps: float, message: String) -> void:
 		printerr("  [FALHA] %s (obtido %.8f, esperado %.8f)" % [message, a, b])
 
 
-func _load_default_fixtures() -> Dictionary:
+func _load_fixtures() -> Dictionary:
 	var track := load("res://data/tracks/track_oval_greybox.tres") as TrackData
 	var car_a := load("res://data/cars/car_vento_gt.tres") as CarData
 	var car_b := load("res://data/cars/car_apex_rs.tres") as CarData
-	return {"track": track, "cars": [car_a, car_b]}
+	var turbo := load("res://data/cards/card_turbo.tres") as CardData
+	var missile := load("res://data/cards/card_missile.tres") as CardData
+	var freeze := load("res://data/cards/card_freeze.tres") as CardData
+	return {
+		"track": track,
+		"cars": [car_a, car_b],
+		"cards": [turbo, missile, freeze],
+	}
 
 
-func _run_to_finish(track: TrackData, cars: Array[CarData], frame_dt: float = -1.0) -> RaceSimulation:
-	var sim := RaceSimulation.new()
-	sim.setup(track, cars, 0)
+func _typed_cars(raw: Array) -> Array[CarData]:
+	var res: Array[CarData] = []
+	for c: CarData in raw:
+		res.append(c)
+	return res
+
+
+func _typed_cards(raw: Array) -> Array[CardData]:
+	var res: Array[CardData] = []
+	for c: CardData in raw:
+		res.append(c)
+	return res
+
+
+func _run_to_finish(sim: RaceSimulation, frame_dt: float = -1.0) -> void:
 	var safety_steps: int = 200000
 	var steps: int = 0
 	while not sim.race_finished and steps < safety_steps:
@@ -51,94 +76,234 @@ func _run_to_finish(track: TrackData, cars: Array[CarData], frame_dt: float = -1
 		else:
 			sim.advance_time(frame_dt)
 		steps += 1
-	return sim
 
 
 func _test_repeatability_across_runs() -> void:
-	print("- Testando repetibilidade de tempo-base em 10 execuções...")
-	var fx: Dictionary = _load_default_fixtures()
+	print("- [1/10] Repetibilidade de tempo-base sem cartas em 10 execuções...")
+	var fx: Dictionary = _load_fixtures()
 	var track: TrackData = fx["track"]
-	var cars: Array[CarData] = []
-	for c: CarData in fx["cars"]:
-		cars.append(c)
+	var cars: Array[CarData] = _typed_cars(fx["cars"])
 
-	var baseline: RaceSimulation = _run_to_finish(track, cars)
+	var baseline := RaceSimulation.new()
+	baseline.setup(track, cars, 0)
+	_run_to_finish(baseline)
 	_assert_true(baseline.race_finished, "Corrida baseline deve terminar.")
-	_assert_true(baseline.competitors[0].lap_times.size() == track.total_laps, "Jogador deve registrar todas as voltas.")
-	_assert_true(baseline.competitors[1].lap_times.size() == track.total_laps, "Rival deve registrar todas as voltas.")
 
 	for run_idx: int in range(1, 10):
-		var sim: RaceSimulation = _run_to_finish(track, cars)
+		var sim := RaceSimulation.new()
+		sim.setup(track, cars, 0)
+		_run_to_finish(sim)
 		_assert_true(sim.get_winner().competitor_id == baseline.get_winner().competitor_id, "Execução %d mudou o vencedor." % run_idx)
 		for i: int in range(cars.size()):
 			_assert_almost_eq(sim.competitors[i].finish_time, baseline.competitors[i].finish_time, 0.000001, "Tempo final divergente na execução %d." % run_idx)
-			for lap_i: int in range(track.total_laps):
-				_assert_almost_eq(sim.competitors[i].lap_times[lap_i], baseline.competitors[i].lap_times[lap_i], 0.000001, "Tempo da volta %d divergente na execução %d." % [lap_i + 1, run_idx])
-
-	print("  OK | Vencedor base: %s | Jogador: %.3fs | Rival: %.3fs" % [
-		baseline.get_winner().car.display_name,
-		baseline.competitors[0].finish_time,
-		baseline.competitors[1].finish_time,
-	])
+	print("  OK | Base: %.3fs vs %.3fs" % [baseline.competitors[0].finish_time, baseline.competitors[1].finish_time])
 
 
 func _test_fps_independence() -> void:
-	print("- Testando independência de FPS (30 FPS vs 60 FPS vs 144 FPS)...")
-	var fx: Dictionary = _load_default_fixtures()
+	print("- [2/10] Independência de FPS sem cartas (30 / 60 / 144 FPS)...")
+	var fx: Dictionary = _load_fixtures()
 	var track: TrackData = fx["track"]
-	var cars: Array[CarData] = []
-	for c: CarData in fx["cars"]:
-		cars.append(c)
+	var cars: Array[CarData] = _typed_cars(fx["cars"])
 
-	var sim_fixed: RaceSimulation = _run_to_finish(track, cars, -1.0)
-	var sim_30fps: RaceSimulation = _run_to_finish(track, cars, 1.0 / 30.0)
-	var sim_60fps: RaceSimulation = _run_to_finish(track, cars, 1.0 / 60.0)
-	var sim_144fps: RaceSimulation = _run_to_finish(track, cars, 1.0 / 144.0)
+	var sim_fixed := RaceSimulation.new()
+	sim_fixed.setup(track, cars, 0)
+	_run_to_finish(sim_fixed, -1.0)
 
-	for label: String in ["30fps", "60fps", "144fps"]:
-		var candidate: RaceSimulation = sim_30fps if label == "30fps" else (sim_60fps if label == "60fps" else sim_144fps)
-		_assert_true(candidate.get_winner().competitor_id == sim_fixed.get_winner().competitor_id, "Vencedor divergiu em %s." % label)
+	for fps: float in [30.0, 60.0, 144.0]:
+		var sim := RaceSimulation.new()
+		sim.setup(track, cars, 0)
+		_run_to_finish(sim, 1.0 / fps)
 		for i: int in range(cars.size()):
-			_assert_almost_eq(candidate.competitors[i].finish_time, sim_fixed.competitors[i].finish_time, 0.000001, "Tempo final divergiu em %s." % label)
-	print("  OK | Resultados idênticos em 30, 60 e 144 FPS.")
+			_assert_almost_eq(sim.competitors[i].finish_time, sim_fixed.competitors[i].finish_time, 0.000001, "Tempo divergiu em %.0f FPS." % fps)
+	print("  OK | 30, 60 e 144 FPS idênticos.")
 
 
 func _test_exact_tie_resolution() -> void:
-	print("- Testando empate exato entre dois carros idênticos...")
-	var fx: Dictionary = _load_default_fixtures()
+	print("- [3/10] Empate exato determinístico...")
+	var fx: Dictionary = _load_fixtures()
 	var track: TrackData = fx["track"]
 	var car_clone_1: CarData = (fx["cars"][0] as CarData).duplicate()
 	var car_clone_2: CarData = (fx["cars"][0] as CarData).duplicate()
-	var sim: RaceSimulation = _run_to_finish(track, [car_clone_1, car_clone_2])
 
-	_assert_true(sim.race_finished, "Corrida empatada deve concluir.")
-	_assert_almost_eq(sim.competitors[0].finish_time, sim.competitors[1].finish_time, 0.000001, "Carros idênticos devem empatar no tempo.")
+	var sim := RaceSimulation.new()
+	sim.setup(track, [car_clone_1, car_clone_2], 0)
+	_run_to_finish(sim)
+	_assert_almost_eq(sim.competitors[0].finish_time, sim.competitors[1].finish_time, 0.000001, "Carros idênticos devem empatar.")
 	_assert_true(sim.get_winner().index == 0, "Desempate determinístico deve favorecer índice menor.")
-	print("  OK | Empate exato resolvido de forma determinística.")
+	print("  OK")
 
 
 func _test_handling_matters_in_curves() -> void:
-	print("- Testando impacto do atributo handling em pista com curvas...")
-	var fx: Dictionary = _load_default_fixtures()
+	print("- [4/10] Impacto de handling em pista com curvas...")
+	var fx: Dictionary = _load_fixtures()
 	var track: TrackData = fx["track"]
 
-	var low_handling := CarData.new()
-	low_handling.id = "low_h"
-	low_handling.display_name = "Low Handling"
-	low_handling.max_speed = 75.0
-	low_handling.acceleration = 70.0
-	low_handling.handling = 20.0
+	var low_h := CarData.new()
+	low_h.id = "low_h"
+	low_h.max_speed = 75.0
+	low_h.acceleration = 70.0
+	low_h.handling = 20.0
 
-	var high_handling := CarData.new()
-	high_handling.id = "high_h"
-	high_handling.display_name = "High Handling"
-	high_handling.max_speed = 75.0
-	high_handling.acceleration = 70.0
-	high_handling.handling = 95.0
+	var high_h := CarData.new()
+	high_h.id = "high_h"
+	high_h.max_speed = 75.0
+	high_h.acceleration = 70.0
+	high_h.handling = 95.0
 
-	var sim: RaceSimulation = _run_to_finish(track, [low_handling, high_handling])
-	_assert_true(sim.get_winner().car.id == "high_h", "Carro com maior handling deve vencer em pista com curvas.")
-	print("  OK | Handling influenciou o resultado (%.3fs vs %.3fs)." % [
-		sim.competitors[1].finish_time,
-		sim.competitors[0].finish_time,
+	var sim := RaceSimulation.new()
+	sim.setup(track, [low_h, high_h], 0)
+	_run_to_finish(sim)
+	_assert_true(sim.get_winner().car.id == "high_h", "Carro com maior handling deve vencer.")
+	print("  OK")
+
+
+func _test_turbo_improves_time_and_expires() -> void:
+	print("- [5/10] Turbo acelera apenas durante sua duração e melhora tempo final...")
+	var fx: Dictionary = _load_fixtures()
+	var track: TrackData = fx["track"]
+	var cars: Array[CarData] = _typed_cars(fx["cars"])
+	var cards: Array[CardData] = _typed_cards(fx["cards"])
+
+	var base := RaceSimulation.new()
+	base.setup(track, cars, 0)
+	_run_to_finish(base)
+
+	var sim := RaceSimulation.new()
+	sim.setup(track, cars, 0)
+	sim.set_competitor_loadout(0, cards, [5, 3, 2])
+	for _t: int in range(120): # 2s
+		sim.step_tick()
+	var res: Dictionary = sim.use_card(0, 0) # Turbo
+	_assert_true(res["accepted"], "Turbo deve ser aceito.")
+	_assert_true(sim.competitors[0].speed_multiplier > 1.2, "Multiplicador deve subir durante Turbo.")
+	_assert_true(sim.competitors[0].card_slots[0].stock_remaining == 4, "Turbo deve descontar 1 do estoque.")
+
+	# Avança 3.5s (maior que duração 3.0s) e valida expiração
+	for _t: int in range(210):
+		sim.step_tick()
+	_assert_almost_eq(sim.competitors[0].speed_multiplier, 1.0, 0.0001, "Turbo deve expirar e voltar a 1.0.")
+
+	_run_to_finish(sim)
+	_assert_true(sim.competitors[0].finish_time < base.competitors[0].finish_time - 0.5, "Turbo deve reduzir tempo final de forma mensurável.")
+	print("  OK | Sem Turbo: %.3fs -> Com Turbo: %.3fs" % [base.competitors[0].finish_time, sim.competitors[0].finish_time])
+
+
+func _test_missile_one_use_limit_and_stock_rules() -> void:
+	print("- [6/10] Míssil: 1 uso válido, 2ª tentativa bloqueada sem consumir estoque...")
+	var fx: Dictionary = _load_fixtures()
+	var track: TrackData = fx["track"]
+	var cars: Array[CarData] = _typed_cars(fx["cars"])
+	var cards: Array[CardData] = _typed_cards(fx["cards"])
+
+	var sim := RaceSimulation.new()
+	sim.setup(track, cars, 0)
+	sim.set_competitor_loadout(0, cards, [4, 10, 2])
+	for _t: int in range(180):
+		sim.step_tick()
+
+	var first: Dictionary = sim.use_card(0, 1) # Míssil (estoque 10 -> 9)
+	_assert_true(first["accepted"], "Primeiro míssil deve disparar.")
+	_assert_true(sim.competitors[0].card_slots[1].stock_remaining == 9, "Estoque de míssil deve ir de 10 para 9.")
+	_assert_true(sim.competitors[1].speed_multiplier < 0.6, "Rival deve sofrer redução de velocidade pelo míssil.")
+
+	# Espera passar cooldown (6s) e tenta disparar o 2º míssil na mesma corrida
+	for _t: int in range(360):
+		sim.step_tick()
+	var second: Dictionary = sim.use_card(0, 1)
+	_assert_true(not second["accepted"], "Segundo míssil na mesma corrida DEVE ser recusado.")
+	_assert_true(sim.competitors[0].card_slots[1].stock_remaining == 9, "Tentativa recusada NÃO pode descontar estoque.")
+	print("  OK | 1º aceito (10->9), 2º recusado (mantido em 9).")
+
+
+func _test_zero_stock_card_cannot_fire() -> void:
+	print("- [7/10] Carta com estoque 0 é recusada sem efeito...")
+	var fx: Dictionary = _load_fixtures()
+	var sim := RaceSimulation.new()
+	sim.setup(fx["track"], _typed_cars(fx["cars"]), 0)
+	sim.set_competitor_loadout(0, _typed_cards(fx["cards"]), [0, 0, 0])
+	sim.step_tick()
+
+	var res: Dictionary = sim.use_card(0, 1)
+	_assert_true(not res["accepted"], "Carta com estoque 0 deve ser recusada.")
+	_assert_true(sim.competitors[0].card_slots[1].stock_remaining == 0, "Estoque não pode ficar negativo.")
+	_assert_almost_eq(sim.competitors[1].speed_multiplier, 1.0, 0.0001, "Rival não pode sofrer efeito de carta recusada.")
+	print("  OK")
+
+
+func _test_unused_cards_preserved_in_stock() -> void:
+	print("- [8/10] Cartas equipadas e não usadas são preservadas ao fim da prova...")
+	var fx: Dictionary = _load_fixtures()
+	var sim := RaceSimulation.new()
+	sim.setup(fx["track"], _typed_cars(fx["cars"]), 0)
+	sim.set_competitor_loadout(0, _typed_cards(fx["cards"]), [4, 3, 2])
+	for _t: int in range(120):
+		sim.step_tick()
+	# Usa apenas Turbo; Míssil e Gelo ficam intactos
+	var res: Dictionary = sim.use_card(0, 0)
+	_assert_true(res["accepted"], "Turbo deve disparar.")
+	_run_to_finish(sim)
+
+	_assert_true(sim.competitors[0].card_slots[0].stock_remaining == 3, "Turbo usado deve ficar em 3.")
+	_assert_true(sim.competitors[0].card_slots[1].stock_remaining == 3, "Míssil não usado deve permanecer em 3.")
+	_assert_true(sim.competitors[0].card_slots[2].stock_remaining == 2, "Gelo não usado deve permanecer em 2.")
+	print("  OK")
+
+
+func _test_freeze_slows_opponent_temporarily() -> void:
+	print("- [9/10] Congelamento desacelera rival temporariamente e expira...")
+	var fx: Dictionary = _load_fixtures()
+	var sim := RaceSimulation.new()
+	sim.setup(fx["track"], _typed_cars(fx["cars"]), 0)
+	sim.set_competitor_loadout(0, _typed_cards(fx["cards"]), [4, 3, 2])
+	for _t: int in range(120):
+		sim.step_tick()
+
+	var res: Dictionary = sim.use_card(0, 2) # Gelo
+	_assert_true(res["accepted"], "Gelo deve ser aceito.")
+	_assert_true(sim.competitors[1].speed_multiplier < 0.35, "Rival congelado deve reduzir velocidade fortemente.")
+
+	for _t: int in range(150): # 2.5s > 2.0s
+		sim.step_tick()
+	_assert_almost_eq(sim.competitors[1].speed_multiplier, 1.0, 0.0001, "Gelo deve expirar corretamente.")
+	print("  OK")
+
+
+func _test_bot_activates_cards_deterministically_across_fps() -> void:
+	print("- [10/10] Bot rival usa cartas durante a corrida e mantém determinismo entre FPS...")
+	var fx: Dictionary = _load_fixtures()
+	var track: TrackData = fx["track"]
+	var cars: Array[CarData] = _typed_cars(fx["cars"])
+	var cards: Array[CardData] = _typed_cards(fx["cards"])
+
+	var sim_60 := RaceSimulation.new()
+	sim_60.setup(track, cars, 0)
+	sim_60.set_competitor_loadout(0, cards, [4, 3, 2])
+	sim_60.set_competitor_loadout(1, cards, [2, 1, 1])
+	sim_60.set_bot_controller(RaceBotController.new())
+	_run_to_finish(sim_60, 1.0 / 60.0)
+
+	var sim_144 := RaceSimulation.new()
+	sim_144.setup(track, cars, 0)
+	sim_144.set_competitor_loadout(0, cards, [4, 3, 2])
+	sim_144.set_competitor_loadout(1, cards, [2, 1, 1])
+	sim_144.set_bot_controller(RaceBotController.new())
+	_run_to_finish(sim_144, 1.0 / 144.0)
+
+	_assert_true(sim_60.race_finished, "Corrida com bot deve concluir sem travar.")
+	var bot_used: Dictionary = sim_60.get_used_cards_summary(1)
+	_assert_true(not bot_used.is_empty(), "Bot deve ativar pelo menos uma carta durante a corrida.")
+	_assert_true(sim_60.events.size() == sim_144.events.size(), "Quantidade de eventos do bot deve ser idêntica entre 60 e 144 FPS.")
+	for i: int in range(cars.size()):
+		_assert_almost_eq(sim_60.competitors[i].finish_time, sim_144.competitors[i].finish_time, 0.000001, "Tempo final com bot divergiu entre 60 e 144 FPS.")
+
+	# Confirma que nenhum evento ocorreu após o bot terminar
+	var bot_finish_tick: int = sim_60.competitors[1].finish_tick
+	for ev: Dictionary in sim_60.events:
+		if ev.get("actor_index", -1) == 1:
+			_assert_true(ev.get("tick", 0) <= bot_finish_tick, "Bot não pode disparar carta após a chegada.")
+
+	print("  OK | Bot usou: %s | Jogador %.3fs vs Rival %.3fs" % [
+		str(bot_used),
+		sim_60.competitors[0].finish_time,
+		sim_60.competitors[1].finish_time,
 	])

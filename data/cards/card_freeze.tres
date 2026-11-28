@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/card_data.gd" id="1_card_script"]
+
+[resource]
+script = ExtResource("1_card_script")
+id = "card_freeze"
+display_name = "Gelo"
+description = "-72% velocidade no rival por 2.0s (máx. 1x)"
+card_class = "B"
+rarity = "raro"
+effect_type = 2
+target_mode = 1
+speed_multiplier = 0.28
+duration_seconds = 2.0
+max_uses_per_race = 1
+cooldown_seconds = 4.0
+accent_color = Color(0.28, 0.85, 1, 1)

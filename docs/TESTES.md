@@ -16,9 +16,11 @@ Registro dos testes executados por marco. Nenhuma tarefa deve ser marcada como c
 - [x] Empate exato: regra de desempate determinística validada (`tests/unit/test_race_simulation.gd`, 2026-11-28).
 - [x] Mudança de FPS (30 / 60 / 144 FPS) não altera o resultado lógico da simulação (`tests/unit/test_race_simulation.gd`, 2026-11-28).
 - [x] Atributo `handling` influencia desempenho em curvas (`tests/unit/test_race_simulation.gd`, 2026-11-28).
-- [ ] Turbo altera velocidade apenas durante sua duração.
-- [ ] Míssil sem estoque não dispara nem consome.
-- [ ] Míssil disparado 1 vez bloqueia nova ativação na mesma corrida.
-- [ ] Carta selecionada mas não utilizada permanece em estoque.
-- [ ] Rival/bot ativa carta sem travar a corrida.
-- [ ] Validação visual da pista greybox, câmera inclinada e HUD na Godot Editor (F5).
+- [x] Turbo altera velocidade apenas durante sua duração e melhora o tempo final (`34.879s -> 33.668s`, 2026-11-28).
+- [x] Míssil sem estoque não dispara nem consome (`tests/unit/test_race_simulation.gd`, 2026-11-28).
+- [x] Míssil disparado 1 vez bloqueia nova ativação na mesma corrida sem gastar estoque (`10 -> 9`, 2026-11-28).
+- [x] Carta selecionada mas não utilizada permanece em estoque ao fim da corrida (`tests/unit/test_race_simulation.gd`, 2026-11-28).
+- [x] Congelamento desacelera rival temporariamente e expira corretamente (`tests/unit/test_race_simulation.gd`, 2026-11-28).
+- [x] Rival/bot ativa cartas de forma determinística entre 60/144 FPS e nunca dispara após a chegada (`tests/unit/test_race_simulation.gd`, 2026-11-28).
+- [x] Validação visual da pista greybox e câmera dinâmica confirmada pelo criador (2026-11-28).
+- [ ] Playtest de diversão do M1 com cartas + bot (gate `P0-11` antes do M2).

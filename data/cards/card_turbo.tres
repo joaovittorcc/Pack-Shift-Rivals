@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/card_data.gd" id="1_card_script"]
+
+[resource]
+script = ExtResource("1_card_script")
+id = "card_turbo"
+display_name = "Turbo"
+description = "+40% velocidade por 3.0s"
+card_class = "B"
+rarity = "comum"
+effect_type = 0
+target_mode = 0
+speed_multiplier = 1.4
+duration_seconds = 3.0
+max_uses_per_race = 2
+cooldown_seconds = 5.0
+accent_color = Color(1, 0.62, 0.12, 1)

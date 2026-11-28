@@ -1,7 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://fhwxwfn10eeb"]
 
 [ext_resource type="PackedScene" path="res://scenes/race/race_greybox.tscn" id="1_race_greybox"]
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" unique_id=191345307]
 
-[node name="RaceGreybox" parent="." instance=ExtResource("1_race_greybox")]
+[node name="RaceGreybox" parent="." unique_id=551383180 instance=ExtResource("1_race_greybox")]

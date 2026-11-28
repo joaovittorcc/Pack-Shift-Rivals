@@ -1,7 +1,7 @@
 class_name RaceSimulation
 extends RefCounted
 
-## Motor lógico de corrida automática (M1).
+## Motor lógico de corrida automática + cartas consumíveis (M1).
 ## Independente de nós de cena e de FPS de renderização: avança sempre em passos fixos (FIXED_DT).
 
 const FIXED_DT: float = 1.0 / 60.0
@@ -13,6 +13,26 @@ const MIN_ACCEL_RATE: float = 4.0
 const MAX_ACCEL_RATE: float = 14.0
 const MAX_CURVE_PENALTY: float = 0.42
 const HANDLING_MITIGATION: float = 0.65
+const MIN_SPEED_MULTIPLIER: float = 0.15
+const MAX_SPEED_MULTIPLIER: float = 2.20
+
+
+class CardSlotState extends RefCounted:
+	var card: CardData
+	var stock_before_race: int = 0
+	var stock_remaining: int = 0
+	var uses_this_race: int = 0
+	var cooldown_remaining: float = 0.0
+
+
+class ActiveEffect extends RefCounted:
+	var card_id: String = ""
+	var card_name: String = ""
+	var effect_type: CardData.EffectType = CardData.EffectType.TURBO
+	var source_index: int = -1
+	var speed_multiplier: float = 1.0
+	var remaining_time: float = 0.0
+	var accent_color: Color = Color.WHITE
 
 
 class CompetitorState extends RefCounted:
@@ -33,12 +53,30 @@ class CompetitorState extends RefCounted:
 	var finish_tick: int = -1
 	var placement: int = 1
 
-	## Multiplicador reservado para cartas de habilidade na próxima etapa do M1.
 	var speed_multiplier: float = 1.0
+	var card_slots: Array[CardSlotState] = []
+	var active_effects: Array[ActiveEffect] = []
+
+
+	func has_active_effect_type(etype: CardData.EffectType) -> bool:
+		for eff: ActiveEffect in active_effects:
+			if eff.effect_type == etype and eff.remaining_time > 0.0:
+				return true
+		return false
+
+
+	func has_debuff() -> bool:
+		for eff: ActiveEffect in active_effects:
+			if eff.speed_multiplier < 1.0 and eff.remaining_time > 0.0:
+				return true
+		return false
 
 
 var track: TrackData
 var competitors: Array[CompetitorState] = []
+var bot_controller: RaceBotController
+var events: Array[Dictionary] = []
+
 var current_tick: int = 0
 var elapsed_time: float = 0.0
 var race_finished: bool = false
@@ -51,6 +89,8 @@ func setup(p_track: TrackData, p_cars: Array[CarData], p_player_index: int = 0) 
 
 	track = p_track
 	competitors.clear()
+	events.clear()
+	bot_controller = null
 	current_tick = 0
 	elapsed_time = 0.0
 	race_finished = false
@@ -68,6 +108,120 @@ func setup(p_track: TrackData, p_cars: Array[CarData], p_player_index: int = 0) 
 		state.lane_offset = (float(i) * lane_spacing) - half_span
 		state.placement = i + 1
 		competitors.append(state)
+
+
+## Configura até 3 cartas equipadas e o estoque disponível de cada competidor.
+func set_competitor_loadout(competitor_index: int, cards: Array[CardData], stocks: Array[int]) -> void:
+	if competitor_index < 0 or competitor_index >= competitors.size():
+		return
+	var state: CompetitorState = competitors[competitor_index]
+	state.card_slots.clear()
+	for i: int in range(cards.size()):
+		if cards[i] == null:
+			continue
+		var slot := CardSlotState.new()
+		slot.card = cards[i]
+		var initial_stock: int = maxi(stocks[i], 0) if i < stocks.size() else 0
+		slot.stock_before_race = initial_stock
+		slot.stock_remaining = initial_stock
+		slot.uses_this_race = 0
+		slot.cooldown_remaining = 0.0
+		state.card_slots.append(slot)
+
+
+func set_bot_controller(p_bot: RaceBotController) -> void:
+	bot_controller = p_bot
+	if bot_controller != null:
+		bot_controller.reset()
+
+
+func find_primary_opponent_index(competitor_index: int) -> int:
+	var best_idx: int = -1
+	var best_dist: float = -1.0
+	for state: CompetitorState in competitors:
+		if state.index == competitor_index or state.finished:
+			continue
+		if best_idx < 0 or state.total_distance > best_dist:
+			best_idx = state.index
+			best_dist = state.total_distance
+	return best_idx
+
+
+func can_use_card_slot(competitor_index: int, slot_index: int) -> bool:
+	return _validate_card_use(competitor_index, slot_index, -1).get("ok", false)
+
+
+## Contrato de ativação de carta (Seção 60.3): valida estoque, limite por corrida, cooldown e alvo.
+## Em caso inválido, nunca consome estoque nem registra uso.
+func use_card(competitor_index: int, slot_index: int, target_index: int = -1) -> Dictionary:
+	var check: Dictionary = _validate_card_use(competitor_index, slot_index, target_index)
+	if not check.get("ok", false):
+		return {
+			"accepted": false,
+			"reason": check.get("reason", "Ação inválida."),
+			"event": {},
+		}
+
+	var actor: CompetitorState = competitors[competitor_index]
+	var slot: CardSlotState = actor.card_slots[slot_index]
+	var resolved_target_idx: int = check["target_index"]
+	var target: CompetitorState = competitors[resolved_target_idx]
+
+	# Consome 1 unidade do estoque e contabiliza uso nesta corrida.
+	slot.stock_remaining -= 1
+	slot.uses_this_race += 1
+	slot.cooldown_remaining = slot.card.cooldown_seconds
+
+	var effect := ActiveEffect.new()
+	effect.card_id = slot.card.id
+	effect.card_name = slot.card.display_name
+	effect.effect_type = slot.card.effect_type
+	effect.source_index = competitor_index
+	effect.speed_multiplier = slot.card.speed_multiplier
+	effect.remaining_time = slot.card.duration_seconds
+	effect.accent_color = slot.card.accent_color
+	target.active_effects.append(effect)
+	_recompute_speed_multiplier(target)
+
+	var verb: String = "ativou"
+	if slot.card.effect_type == CardData.EffectType.MISSILE:
+		verb = "disparou Míssil em"
+	elif slot.card.effect_type == CardData.EffectType.FREEZE:
+		verb = "congelou"
+
+	var msg: String = "%s %s %s!" % [actor.car.display_name, verb, slot.card.display_name]
+	if resolved_target_idx != competitor_index:
+		msg = "%s %s %s!" % [actor.car.display_name, verb, target.car.display_name]
+
+	var ev: Dictionary = {
+		"tick": current_tick,
+		"time": elapsed_time,
+		"type": "card_used",
+		"actor_index": competitor_index,
+		"target_index": resolved_target_idx,
+		"card_id": slot.card.id,
+		"card_name": slot.card.display_name,
+		"effect_type": slot.card.effect_type,
+		"accent_color": slot.card.accent_color,
+		"message": msg,
+	}
+	events.append(ev)
+
+	return {
+		"accepted": true,
+		"reason": "",
+		"event": ev,
+	}
+
+
+func get_used_cards_summary(competitor_index: int) -> Dictionary:
+	var summary: Dictionary = {}
+	if competitor_index < 0 or competitor_index >= competitors.size():
+		return summary
+	for slot: CardSlotState in competitors[competitor_index].card_slots:
+		if slot.uses_this_race > 0:
+			summary[slot.card.id] = slot.uses_this_race
+	return summary
 
 
 ## Acumula delta variável da engine e executa apenas ticks fixos determinísticos.
@@ -94,6 +248,26 @@ func step_tick() -> void:
 	elapsed_time = float(current_tick) * FIXED_DT
 	var total_race_distance: float = track.lap_length * float(track.total_laps)
 
+	# 1. Atualiza cooldowns e efeitos ativos no início do tick.
+	for state: CompetitorState in competitors:
+		for slot: CardSlotState in state.card_slots:
+			if slot.cooldown_remaining > 0.0:
+				slot.cooldown_remaining = maxf(slot.cooldown_remaining - FIXED_DT, 0.0)
+		var remaining_effects: Array[ActiveEffect] = []
+		for eff: ActiveEffect in state.active_effects:
+			eff.remaining_time -= FIXED_DT
+			if eff.remaining_time > 0.0:
+				remaining_effects.append(eff)
+		state.active_effects = remaining_effects
+		_recompute_speed_multiplier(state)
+
+	# 2. Consulta decisões determinísticas dos bots.
+	if bot_controller != null:
+		for state: CompetitorState in competitors:
+			if not state.is_player and not state.finished:
+				bot_controller.evaluate_bot(self, state.index)
+
+	# 3. Avança cada competidor.
 	for state: CompetitorState in competitors:
 		if state.finished:
 			continue
@@ -105,16 +279,16 @@ func step_tick() -> void:
 		var target_speed: float = _compute_target_speed(state.car, curvature) * state.speed_multiplier
 		var accel_rate: float = _compute_accel_rate(state.car)
 
+		# Resposta mais imediata quando um buff/debuff de carta está ativo.
+		var speed_change_factor: float = 2.4 if not state.active_effects.is_empty() else 1.0
 		if state.current_speed < target_speed:
-			state.current_speed = minf(state.current_speed + accel_rate * FIXED_DT, target_speed)
+			state.current_speed = minf(state.current_speed + (accel_rate * speed_change_factor) * FIXED_DT, target_speed)
 		else:
-			# Desaceleração controlada ao entrar em curva.
-			state.current_speed = maxf(state.current_speed - (accel_rate * 1.4) * FIXED_DT, target_speed)
+			state.current_speed = maxf(state.current_speed - (accel_rate * 1.4 * speed_change_factor) * FIXED_DT, target_speed)
 
 		var step_distance: float = state.current_speed * FIXED_DT
 		state.total_distance = prev_distance + step_distance
 
-		# Detectar conclusão de voltas (com interpolação exata dentro do tick).
 		var prev_laps_completed: int = int(floor(prev_distance / track.lap_length))
 		var curr_laps_completed: int = int(floor(state.total_distance / track.lap_length))
 
@@ -135,6 +309,8 @@ func step_tick() -> void:
 				state.finish_tick = current_tick
 				state.current_lap = track.total_laps
 				state.total_distance = total_race_distance
+				state.active_effects.clear()
+				state.speed_multiplier = 1.0
 			else:
 				state.current_lap = completed_lap + 1
 
@@ -176,6 +352,48 @@ func get_winner() -> CompetitorState:
 	return get_standings()[0]
 
 
+func _validate_card_use(competitor_index: int, slot_index: int, target_index: int) -> Dictionary:
+	if race_finished:
+		return {"ok": false, "reason": "Corrida já encerrada."}
+	if competitor_index < 0 or competitor_index >= competitors.size():
+		return {"ok": false, "reason": "Competidor inválido."}
+
+	var actor: CompetitorState = competitors[competitor_index]
+	if actor.finished:
+		return {"ok": false, "reason": "Competidor já cruzou a linha de chegada."}
+	if slot_index < 0 or slot_index >= actor.card_slots.size():
+		return {"ok": false, "reason": "Slot de carta inválido."}
+
+	var slot: CardSlotState = actor.card_slots[slot_index]
+	if slot.card == null:
+		return {"ok": false, "reason": "Slot vazio."}
+	if slot.stock_remaining <= 0:
+		return {"ok": false, "reason": "%s sem estoque!" % slot.card.display_name}
+	if slot.uses_this_race >= slot.card.max_uses_per_race:
+		return {"ok": false, "reason": "Limite por corrida atingido (%d/%d)!" % [slot.uses_this_race, slot.card.max_uses_per_race]}
+	if slot.cooldown_remaining > 0.0:
+		return {"ok": false, "reason": "%s em recarga (%.1fs)." % [slot.card.display_name, slot.cooldown_remaining]}
+
+	var resolved_target: int = competitor_index
+	if slot.card.target_mode == CardData.TargetMode.OPPONENT:
+		if target_index >= 0 and target_index < competitors.size() and target_index != competitor_index:
+			resolved_target = target_index
+		else:
+			resolved_target = find_primary_opponent_index(competitor_index)
+		if resolved_target < 0 or competitors[resolved_target].finished:
+			return {"ok": false, "reason": "Nenhum alvo válido em pista."}
+
+	return {"ok": true, "reason": "", "target_index": resolved_target}
+
+
+func _recompute_speed_multiplier(state: CompetitorState) -> void:
+	var mult: float = 1.0
+	for eff: ActiveEffect in state.active_effects:
+		if eff.remaining_time > 0.0:
+			mult *= eff.speed_multiplier
+	state.speed_multiplier = clampf(mult, MIN_SPEED_MULTIPLIER, MAX_SPEED_MULTIPLIER)
+
+
 func _update_standings() -> void:
 	var ordered: Array[CompetitorState] = get_standings()
 	for rank: int in range(ordered.size()):
@@ -183,15 +401,12 @@ func _update_standings() -> void:
 
 
 func _compare_competitors(a: CompetitorState, b: CompetitorState) -> bool:
-	# Quem terminou vem antes de quem ainda corre.
 	if a.finished != b.finished:
 		return a.finished
-	# Se ambos terminaram, menor tempo de chegada vence; empate exato desempata por índice.
 	if a.finished and b.finished:
 		if not is_equal_approx(a.finish_time, b.finish_time):
 			return a.finish_time < b.finish_time
 		return a.index < b.index
-	# Durante a corrida, maior distância percorrida vence; empate exato desempata por índice.
 	if not is_equal_approx(a.total_distance, b.total_distance):
 		return a.total_distance > b.total_distance
 	return a.index < b.index
