@@ -40,13 +40,22 @@ Baseado na Seção 36 de `docs/PLANO_MESTRE.md`. Novas ideias entram como `[PROP
 - [x] P1-11 Consumo real de cartas usadas + preservação de não usadas + recompensa idempotente
 - [x] P1-12 Sistema de save/load offline (`user://save_v1.json` + `.bak`) e Menu Principal
 - [x] P1-13 Fluxo completo e orientação natural no HUD da cidade
-- [ ] P1-14 Playtest do vertical slice completo pelo criador (gate antes do M3)
+- [x] P1-14 Playtest do vertical slice completo aprovado pelo criador (2026-11-28)
 
-## P2 — Expansão Pós-Slice (M3–M5)
+## P2 — Marco M3 (Expansão Pós-Slice: Pistas, Cartas, Rivais e Cidade — PRÓXIMO)
 
-- [ ] Classes, múltiplas pistas contrastantes e mais modelos
-- [ ] Bots com personalidades e praça/lojas adicionais com função real
-- [ ] Campeonato com 8 carrinhos (M4)
+| ID | Entrega | Status | Objetivo |
+|---|---|---|---|
+| **P2-01** | 2 pistas novas contrastantes (Alta Velocidade + Circuito Técnico de Curvas) | Pendente | Carros diferentes da mesma classe brilham em pistas diferentes |
+| **P2-02** | Cartas defensivas (`Escudo` e `Recuperação`) + contrajogadas | Pendente | Pelo menos 2 estratégias viáveis na mesma classe |
+| **P2-03** | Mais rivais (Classes C, B e A) + personalidades de bot (agressivo/defensivo/oportunista) | Pendente | Progressão real de desafios com estilos reconhecíveis |
+| **P2-04** | Expansão compacta da cidade: Praça Central + Loja 2 com catálogo distinto | Pendente | Cada ponto do mapa tem função real (sem menu duplicado) |
+| **P2-05** | Mais carrinhos (10–12 modelos com silhuetas distintas) + filtros no Álbum | Pendente | Coleção variada com leitura clara de raridade e classe |
+| **P2-06** | Teste do pipeline Blender → `.glb` → Godot (2–3 carros piloto) | Pendente | Validar escala, materiais e visual antes de produzir coleção grande |
+
+## P2 (Futuro após M3) — M4 e M5
+
+- [ ] Campeonato com 8 carrinhos na mesma pista (M4)
 - [ ] Polimento visual, áudio, otimização e beta (M5)
 
 ## P3 — Congelado até após lançamento single-player PC

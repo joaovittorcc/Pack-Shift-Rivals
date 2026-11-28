@@ -34,4 +34,4 @@ Registro dos testes executados por marco. Nenhuma tarefa deve ser marcada como c
 - [x] Fechamento da corrida desconta apenas cartas usadas, preserva não usadas e garante idempotência por `race_id`.
 - [x] Save/Load offline em `user://` preserva estado completo e recupera automaticamente de `.bak` se corrompido.
 - [x] Boot headless das 3 cenas (`main_menu.tscn`, `city_hub.tscn`, `race_greybox.tscn`) com `0` erros.
-- [ ] Playtest visual completo do loop M2 pelo criador (Novo Jogo → Loja → Pacote → Scanner → Rival → Corrida → Save → Continuar).
+- [x] Playtest visual completo do loop M2 aprovado pelo criador (`"Testei aqui e funciona"`, 2026-11-28).
