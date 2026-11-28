@@ -16,16 +16,50 @@ const TRACK_WIDTH: float = 7.0
 const CURVE_SAMPLE_COUNT: int = 96
 
 enum CameraMode {
-	OVERVIEW_TILTED,
-	FOLLOW_PLAYER_TILTED,
+	DYNAMIC_BROADCAST,
+	LOCK_ON_PLAYER,
 }
+
+const DYNAMIC_SHOT_DURATION: float = 6.5
+const LOCK_PLAYER_OFFSET: Vector3 = Vector3(11.0, 12.5, 13.0)
+const PELOTON_SHOT_OFFSET: Vector3 = Vector3(22.0, 24.0, 28.0)
+
+## Ângulos automáticos da câmera dinâmica (direita, esquerda, de cima e acompanhamento do pelotão).
+const DYNAMIC_SHOTS: Array[Dictionary] = [
+	{
+		"name": "Diagonal Direita",
+		"type": "fixed",
+		"pos": Vector3(52.0, 56.0, 64.0),
+		"target": Vector3(2.0, 0.0, 2.0),
+	},
+	{
+		"name": "Vista de Cima",
+		"type": "fixed",
+		"pos": Vector3(0.0, 74.0, 42.0),
+		"target": Vector3(0.0, 0.0, 2.0),
+	},
+	{
+		"name": "Diagonal Esquerda",
+		"type": "fixed",
+		"pos": Vector3(-52.0, 56.0, 64.0),
+		"target": Vector3(-2.0, 0.0, 2.0),
+	},
+	{
+		"name": "Foco no Pelotão",
+		"type": "peloton",
+		"offset": PELOTON_SHOT_OFFSET,
+	},
+]
 
 @export var track_data: TrackData
 @export var cars_data: Array[CarData] = []
 
 var simulation: RaceSimulation
-var camera_mode: CameraMode = CameraMode.OVERVIEW_TILTED
+var camera_mode: CameraMode = CameraMode.DYNAMIC_BROADCAST
 var camera_zoom: float = 1.0
+var _dynamic_shot_index: int = 0
+var _dynamic_shot_timer: float = 0.0
+var _camera_look_current: Vector3 = Vector3(2.0, 0.0, 2.0)
 
 var _track_path: Path3D
 var _camera: Camera3D
@@ -67,29 +101,46 @@ func _unhandled_input(event: InputEvent) -> void:
 			start_new_race()
 		elif key_event.keycode == KEY_C:
 			_toggle_camera_mode()
+		elif key_event.keycode == KEY_V:
+			_next_dynamic_shot()
+		elif key_event.keycode == KEY_EQUAL or key_event.keycode == KEY_KP_ADD:
+			camera_zoom = clampf(camera_zoom - 0.1, 0.5, 1.8)
+		elif key_event.keycode == KEY_MINUS or key_event.keycode == KEY_KP_SUBTRACT:
+			camera_zoom = clampf(camera_zoom + 0.1, 0.5, 1.8)
 	elif event is InputEventMouseButton and event.pressed:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_zoom = clampf(camera_zoom - 0.08, 0.55, 1.8)
+			camera_zoom = clampf(camera_zoom - 0.08, 0.5, 1.8)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_zoom = clampf(camera_zoom + 0.08, 0.55, 1.8)
+			camera_zoom = clampf(camera_zoom + 0.08, 0.5, 1.8)
 
 
 func start_new_race() -> void:
 	simulation = RaceSimulation.new()
 	simulation.setup(track_data, cars_data, 0)
+	_dynamic_shot_index = 0
+	_dynamic_shot_timer = 0.0
 	_rebuild_car_nodes()
 	_sync_car_transforms()
 	if _result_panel != null:
 		_result_panel.visible = false
+	_update_camera_label()
 	_update_hud()
 
 
 func _toggle_camera_mode() -> void:
-	if camera_mode == CameraMode.OVERVIEW_TILTED:
-		camera_mode = CameraMode.FOLLOW_PLAYER_TILTED
+	if camera_mode == CameraMode.DYNAMIC_BROADCAST:
+		camera_mode = CameraMode.LOCK_ON_PLAYER
 	else:
-		camera_mode = CameraMode.OVERVIEW_TILTED
+		camera_mode = CameraMode.DYNAMIC_BROADCAST
+		_dynamic_shot_timer = 0.0
+	_update_camera_label()
+
+
+func _next_dynamic_shot() -> void:
+	camera_mode = CameraMode.DYNAMIC_BROADCAST
+	_dynamic_shot_index = (_dynamic_shot_index + 1) % DYNAMIC_SHOTS.size()
+	_dynamic_shot_timer = 0.0
 	_update_camera_label()
 
 
@@ -284,18 +335,15 @@ func _build_start_finish_line() -> void:
 	add_child(line)
 
 
-const OVERVIEW_CAMERA_POS: Vector3 = Vector3(52.0, 60.0, 68.0)
-const OVERVIEW_CAMERA_TARGET: Vector3 = Vector3(4.0, 0.0, 4.0)
-const FOLLOW_CAMERA_OFFSET: Vector3 = Vector3(24.0, 28.0, 26.0)
-
-
 func _build_camera() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "RaceCamera"
 	_camera.fov = 45.0
-	_camera.position = OVERVIEW_CAMERA_POS
+	var first_shot: Dictionary = DYNAMIC_SHOTS[0]
+	_camera.position = first_shot["pos"]
+	_camera_look_current = first_shot["target"]
 	add_child(_camera)
-	_camera.look_at(OVERVIEW_CAMERA_TARGET, Vector3.UP)
+	_camera.look_at(_camera_look_current, Vector3.UP)
 	_camera.make_current()
 
 
@@ -402,16 +450,51 @@ func _sync_car_transforms() -> void:
 func _update_camera(delta: float) -> void:
 	if _camera == null:
 		return
-	if camera_mode == CameraMode.OVERVIEW_TILTED:
-		var offset: Vector3 = (OVERVIEW_CAMERA_POS - OVERVIEW_CAMERA_TARGET) * camera_zoom
-		var target_pos: Vector3 = OVERVIEW_CAMERA_TARGET + offset
-		_camera.position = _camera.position.lerp(target_pos, clampf(delta * 6.0, 0.0, 1.0))
-		_camera.look_at(OVERVIEW_CAMERA_TARGET, Vector3.UP)
+
+	var desired_pos: Vector3 = _camera.position
+	var desired_target: Vector3 = _camera_look_current
+	var lerp_speed: float = 3.2
+
+	if camera_mode == CameraMode.DYNAMIC_BROADCAST:
+		if simulation != null and not simulation.race_finished:
+			_dynamic_shot_timer += delta
+			if _dynamic_shot_timer >= DYNAMIC_SHOT_DURATION:
+				_dynamic_shot_timer = 0.0
+				_dynamic_shot_index = (_dynamic_shot_index + 1) % DYNAMIC_SHOTS.size()
+				_update_camera_label()
+
+		var shot: Dictionary = DYNAMIC_SHOTS[_dynamic_shot_index]
+		if shot["type"] == "fixed":
+			var base_target: Vector3 = shot["target"]
+			var base_pos: Vector3 = shot["pos"]
+			desired_target = base_target
+			desired_pos = base_target + (base_pos - base_target) * camera_zoom
+			lerp_speed = 2.6
+		else:
+			var mid: Vector3 = _get_peloton_midpoint()
+			var shot_offset: Vector3 = shot["offset"]
+			desired_target = mid
+			desired_pos = mid + (shot_offset * camera_zoom)
+			lerp_speed = 4.2
 	elif not _car_followers.is_empty():
 		var player_pos: Vector3 = _car_followers[0].global_position
-		var follow_pos: Vector3 = player_pos + (FOLLOW_CAMERA_OFFSET * camera_zoom)
-		_camera.position = _camera.position.lerp(follow_pos, clampf(delta * 6.0, 0.0, 1.0))
-		_camera.look_at(player_pos, Vector3.UP)
+		desired_target = player_pos + Vector3(0.0, 0.6, 0.0)
+		desired_pos = player_pos + (LOCK_PLAYER_OFFSET * camera_zoom)
+		lerp_speed = 6.5
+
+	var weight: float = clampf(delta * lerp_speed, 0.0, 1.0)
+	_camera.position = _camera.position.lerp(desired_pos, weight)
+	_camera_look_current = _camera_look_current.lerp(desired_target, weight)
+	_camera.look_at(_camera_look_current, Vector3.UP)
+
+
+func _get_peloton_midpoint() -> Vector3:
+	if _car_followers.is_empty():
+		return Vector3.ZERO
+	var sum := Vector3.ZERO
+	for follower: PathFollow3D in _car_followers:
+		sum += follower.global_position
+	return sum / float(_car_followers.size())
 
 
 func _build_hud() -> void:
@@ -508,9 +591,14 @@ func _build_hud() -> void:
 	bottom_bar.add_child(btn_restart)
 
 	var btn_cam := Button.new()
-	btn_cam.text = "Alternar Câmera (C)"
+	btn_cam.text = "Travar no Carro (C)"
 	btn_cam.pressed.connect(_toggle_camera_mode)
 	bottom_bar.add_child(btn_cam)
+
+	var btn_next_angle := Button.new()
+	btn_next_angle.text = "Próx. Ângulo (V)"
+	btn_next_angle.pressed.connect(_next_dynamic_shot)
+	bottom_bar.add_child(btn_next_angle)
 
 	_lbl_camera = Label.new()
 	_lbl_camera.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -523,8 +611,13 @@ func _build_hud() -> void:
 func _update_camera_label() -> void:
 	if _lbl_camera == null:
 		return
-	var cam_text: String = "Visão Geral Inclinada" if camera_mode == CameraMode.OVERVIEW_TILTED else "Seguindo Jogador (Inclinada)"
-	_lbl_camera.text = "Câmera: %s  |  M1 Base (sem cartas ainda)" % cam_text
+	var cam_text: String = ""
+	if camera_mode == CameraMode.DYNAMIC_BROADCAST:
+		var shot_name: String = DYNAMIC_SHOTS[_dynamic_shot_index]["name"]
+		cam_text = "Dinâmica Auto (%s)" % shot_name
+	else:
+		cam_text = "Travada no Carro (Perto)"
+	_lbl_camera.text = "Câmera: %s  |  Zoom: Scroll / +/-" % cam_text
 
 
 func _update_hud() -> void:
