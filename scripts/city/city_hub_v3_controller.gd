@@ -38,10 +38,12 @@ var _sky_controller: DayNightSkyController
 var _city_root: Node3D
 var _garage_door: Node3D
 var _garage_door_open: bool = true
-var _garage_door_base_pos: Vector3 = Vector3.ZERO
+var _garage_door_open_pitch: float = 0.0
+var _garage_door_tween: Tween
 var _front_door: Node3D
 var _front_door_open: bool = true
-var _front_door_base_rot_y: float = 0.0
+var _front_door_open_yaw: float = 0.0
+var _front_door_tween: Tween
 
 var _player: CharacterBody3D
 var _camera: Camera3D
@@ -273,7 +275,6 @@ func _build_city_v3_geometry() -> void:
 		"Sector_01_Vias",
 		"Sector_02_Calcadas",
 		"Sector_03_Praca",
-		"Sector_04_Casa",
 		"Sector_05_Minibox",
 		"Sector_06_TurboPro",
 		"Sector_07_Boutique",
@@ -283,7 +284,13 @@ func _build_city_v3_geometry() -> void:
 	]
 
 	_process_glb_node(_city_root, trimesh_sectors)
-	_city_root.add_child(HOUSE_FINISH.instantiate())
+	var house: Node3D = HOUSE_FINISH.instantiate() as Node3D
+	_city_root.add_child(house)
+	var house_base: MeshInstance3D = house.find_child("CasaPrincipalBase", true, false) as MeshInstance3D
+	_process_glb_node(house_base, ["CasaPrincipalBase"])
+	var furniture_collision: MeshInstance3D = house.find_child("CasaPrincipalColisao", true, false) as MeshInstance3D
+	furniture_collision.hide()
+	furniture_collision.create_trimesh_collision()
 	_add_house_stair_collision()
 
 	# Colisores BoxShape3D simplificados para os 24 prédios de fundo (zero peso na física)
@@ -332,8 +339,11 @@ func _add_house_stair_collision() -> void:
 func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.name == "Sector_04_Casa":
+			mi.hide()
+			return
 		if mi.mesh != null:
-			var house_surface: bool = mi.name in [&"Sector_04_Casa", &"Prop_PortaCasa", &"Prop_PortaoGaragem"]
+			var house_surface: bool = mi.name in [&"CasaPrincipalBase", &"Prop_PortaCasa", &"Prop_PortaoGaragem"]
 			for surf_idx: int in range(mi.mesh.get_surface_count()):
 				var src_mat: Material = mi.get_active_material(surf_idx)
 				var pbr_mat: StandardMaterial3D = PBRMaterialFactory.upgrade_city_v3_material(src_mat, house_surface)
@@ -345,18 +355,46 @@ func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
 
 		if mi.name == "Prop_PortaoGaragem":
 			_garage_door = mi
-			_garage_door_base_pos = mi.position
+			_garage_door_open_pitch = mi.rotation.x
+			_add_house_door_collision(mi)
+			var bounds: AABB = mi.get_aabb()
+			var backing: MeshInstance3D = _add_box_to(mi, "GarageDoorBacking", bounds.get_center() + Vector3(0.0, 0.0, -0.024), Vector3(bounds.size.x, bounds.size.y, 0.022), Color(0.16, 0.18, 0.22))
+			backing.material_override = mi.get_active_material(0)
 		elif mi.name == "Prop_PortaCasa":
-			_front_door = mi
-			_front_door_base_rot_y = mi.rotation.y
-			# Porta da casa inicia aberta para o jogador entrar livremente pela sala ou pela garagem
-			_front_door.rotation.y = _front_door_base_rot_y + deg_to_rad(86.0)
-			_front_door_open = true
+			_prepare_house_front_door(mi)
 		elif trimesh_sectors.has(mi.name):
 			mi.create_trimesh_collision()
 
 	for child: Node in node.get_children():
 		_process_glb_node(child, trimesh_sectors)
+
+
+func _add_house_door_collision(leaf: MeshInstance3D) -> void:
+	var bounds: AABB = leaf.get_aabb()
+	var shape := BoxShape3D.new()
+	shape.size = bounds.size
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.position = bounds.get_center()
+	var body := StaticBody3D.new()
+	body.add_child(collider)
+	leaf.add_child(body)
+
+
+func _prepare_house_front_door(leaf: MeshInstance3D) -> void:
+	var hinge := Node3D.new()
+	hinge.name = "HouseFrontDoorHinge"
+	var offset: Vector3 = leaf.get_aabb().size.x * Vector3.RIGHT * 0.5
+	var pose: Transform3D = leaf.transform
+	pose.origin -= pose.basis * offset
+	leaf.get_parent().add_child(hinge)
+	hinge.transform = pose
+	leaf.reparent(hinge, false)
+	leaf.transform = Transform3D(Basis.IDENTITY, offset)
+	_front_door = hinge
+	_front_door_open_yaw = hinge.rotation.y
+	_add_house_door_collision(leaf)
+	_add_box_to(leaf, "DoorHandle", Vector3(.40, -.10, -.078), Vector3(.033, .23, .043), Color(.58, .59, .61))
 
 
 # --- 3. ILUMINAÇÃO CALIBRADA POR PRÉDIO (PRANCHAS 08 A 12) ---
@@ -386,9 +424,16 @@ func _build_interior_lighting() -> void:
 	_add_omni(lights_root, "GarageFill", Vector3(-77.7, 2.76, 66.0), Color(1.0, 0.93, 0.83), 0.78, 5.5)
 	_add_omni(lights_root, "GarageBounce", Vector3(-77.1, 2.25, 70.15), Color(1.0, 0.83, 0.68), 0.38, 4.5)
 	_add_omni(lights_root, "ScannerGlow", _marker_vec("INTERACT_SCANNER", Vector3(-79.55, 0.36, 70.75)) + Vector3(0.0, 1.25, 0.55), Color(0.32, 0.76, 0.96), 0.4, 2.8)
-	_add_omni(lights_root, "LivingRoomLight", Vector3(-85.4, 2.85, 67.5), Color(1.0, 0.86, 0.69), 1.2, 6.1)
-	_add_omni(lights_root, "BedroomLight", Vector3(-85.0, 5.75, 67.5), Color(1.0, 0.89, 0.75), 1.05, 5.8)
+	_add_omni(lights_root, "LivingRoomLight", Vector3(-84.6, 2.88, 65.4), Color(1.0, 0.86, 0.71), 1.05, 5.1)
+	_add_omni(lights_root, "DinnerPendant", Vector3(-85.89, 2.71, 69.48), Color(1.0, 0.79, 0.60), 0.86, 4.9)
+	_add_omni(lights_root, "KitchenCounterLight", Vector3(-85.6, 1.97, 71.42), Color(1.0, 0.78, 0.58), 0.62, 3.1)
+	_add_omni(lights_root, "BedroomLight", Vector3(-84.45, 6.23, 65.58), Color(1.0, 0.89, 0.75), 0.93, 5.3)
+	_add_omni(lights_root, "BedsideLamp", Vector3(-84.82, 4.60, 67.01), Color(1.0, 0.75, 0.52), 0.58, 3.3)
+	_add_omni(lights_root, "UpperHallLight", Vector3(-87.0, 6.12, 70.40), Color(1.0, 0.89, 0.76), 0.68, 4.2)
+	_add_omni(lights_root, "BathroomLight", Vector3(-82.81, 5.98, 71.03), Color(1.0, 0.87, 0.72), 1.0, 3.7)
+	_add_omni(lights_root, "BathroomMirrorLight", Vector3(-82.15, 5.55, 70.34), Color(1.0, 0.79, 0.57), 0.42, 2.6)
 	_add_omni(lights_root, "HouseEntryLight", Vector3(-83.0, 2.58, 62.26), Color(1.0, 0.75, 0.47), 0.42, 2.9)
+	_add_omni(lights_root, "GarageEntryLight", Vector3(-78.8, 2.86, 62.09), Color(1.0, 0.79, 0.57), 0.34, 2.7)
 
 	# 09 — Loja MiniBox (clara, amigável, neutra levemente quente)
 	var mb_pos: Vector3 = _marker_vec("INTERACT_LOJA_MINIBOX", Vector3(-21.0, 0.32, 70.1))
@@ -436,8 +481,7 @@ func _build_markers_and_npcs() -> void:
 
 	# Garagem-Hub: Scanner, PC, Mesa de Pacotes, Portão da Garagem e Porta da Casa
 	var scanner_pos: Vector3 = _marker_vec("INTERACT_SCANNER", Vector3(-79.55, 0.36, 70.75))
-	_scanner_ring = _add_interact_ring(scanner_pos + Vector3(0.0, 0.02, -0.35), Color(0.28, 0.88, 1.0, 1.0), 0.72)
-	_add_floating_label(self, "SCANNER 3D [E]", scanner_pos + Vector3(0.0, 1.62, 0.72), Color(0.45, 0.94, 1.0, 1.0))
+	_scanner_ring = _add_interact_ring(scanner_pos + Vector3(0.0, 0.02, -0.35), Color(0.28, 0.88, 1.0, 1.0), 0.72, 0.10)
 	_interactables.append({
 		"kind": "scanner",
 		"label": "Usar Scanner de Miniaturas (Garagem)",
@@ -447,7 +491,7 @@ func _build_markers_and_npcs() -> void:
 	})
 
 	var pc_pos: Vector3 = _marker_vec("INTERACT_PC", Vector3(-78.1, 0.36, 70.75))
-	var pc_ring: MeshInstance3D = _add_interact_ring(pc_pos + Vector3(0.0, 0.02, -0.35), Color(0.42, 0.82, 1.0, 1.0), 0.65)
+	var pc_ring: MeshInstance3D = _add_interact_ring(pc_pos + Vector3(0.0, 0.02, -0.35), Color(0.42, 0.82, 1.0, 1.0), 0.65, 0.10)
 	_interactables.append({
 		"kind": "album",
 		"label": "Abrir Computador (Álbum & Coleção)",
@@ -457,7 +501,7 @@ func _build_markers_and_npcs() -> void:
 	})
 
 	var pack_pos: Vector3 = _marker_vec("INTERACT_PACK_OPEN", Vector3(-78.3, 0.36, 66.1))
-	var pack_ring: MeshInstance3D = _add_interact_ring(pack_pos, Color(1.0, 0.82, 0.32, 1.0), 0.75)
+	var pack_ring: MeshInstance3D = _add_interact_ring(pack_pos, Color(1.0, 0.82, 0.32, 1.0), 0.75, 0.10)
 	_interactables.append({
 		"kind": "scanner",
 		"label": "Mesa da Oficina (Scanner & Miniaturas)",
@@ -681,6 +725,12 @@ func refresh_home_shelf() -> void:
 		visual.rotation.y = PI * 0.5
 		visual.position = spos + Vector3(0.0, -0.02, -0.08)
 		_shelf_root.add_child(visual)
+		if slot_num == 1:
+			var preview: Node3D = CarMeshFactory.build_car_visual(car)["root"]
+			preview.scale = Vector3.ONE * 0.12
+			preview.rotation.y = PI * 0.5
+			preview.position = Vector3(-79.57, 1.536, 71.61)
+			_shelf_root.add_child(preview)
 		slot_num += 1
 
 	# Troféus de Campeonato nos TROPHY_SLOT_01..05 (prateleira superior)
@@ -965,22 +1015,22 @@ func _toggle_garage_door() -> void:
 	if _garage_door == null:
 		return
 	_garage_door_open = not _garage_door_open
-	var tw: Tween = create_tween()
-	if _garage_door_open:
-		tw.tween_property(_garage_door, "position", _garage_door_base_pos, 0.55).set_trans(Tween.TRANS_CUBIC)
-		tw.parallel().tween_property(_garage_door, "rotation:x", 0.0, 0.55)
-	else:
-		tw.tween_property(_garage_door, "position", _garage_door_base_pos + Vector3(0.0, -1.35, -1.2), 0.55).set_trans(Tween.TRANS_CUBIC)
-		tw.parallel().tween_property(_garage_door, "rotation:x", -PI * 0.5, 0.55)
+	var pitch: float = _garage_door_open_pitch if _garage_door_open else 0.0
+	if _garage_door_tween != null:
+		_garage_door_tween.kill()
+	_garage_door_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_garage_door_tween.tween_property(_garage_door, "rotation:x", pitch, 0.55).set_trans(Tween.TRANS_CUBIC)
 
 
 func _toggle_front_door() -> void:
 	if _front_door == null:
 		return
 	_front_door_open = not _front_door_open
-	var target_rot: float = _front_door_base_rot_y + (deg_to_rad(86.0) if _front_door_open else 0.0)
-	var tw: Tween = create_tween()
-	tw.tween_property(_front_door, "rotation:y", target_rot, 0.35).set_trans(Tween.TRANS_CUBIC)
+	var target_rot: float = _front_door_open_yaw if _front_door_open else _front_door_open_yaw - PI * 0.5
+	if _front_door_tween != null:
+		_front_door_tween.kill()
+	_front_door_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_front_door_tween.tween_property(_front_door, "rotation:y", target_rot, 0.35).set_trans(Tween.TRANS_CUBIC)
 
 
 # --- 7. UI + OVERLAY DE GPS RÁPIDO [G] ---
@@ -1289,7 +1339,7 @@ func _add_emissive_box(parent: Node3D, node_name: String, pos: Vector3, size: Ve
 	return mi
 
 
-func _add_interact_ring(pos: Vector3, color: Color, radius: float = 1.2) -> MeshInstance3D:
+func _add_interact_ring(pos: Vector3, color: Color, radius: float = 1.2, opacity: float = 0.32) -> MeshInstance3D:
 	var ring := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = radius
@@ -1299,10 +1349,10 @@ func _add_interact_ring(pos: Vector3, color: Color, radius: float = 1.2) -> Mesh
 	ring.position = pos + Vector3(0.0, 0.04, 0.0)
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(color.r, color.g, color.b, 0.32)
+	mat.albedo_color = Color(color.r, color.g, color.b, opacity)
 	mat.emission_enabled = true
 	mat.emission = color
-	mat.emission_energy_multiplier = 1.1
+	mat.emission_energy_multiplier = 1.1 * opacity / 0.32
 	ring.material_override = mat
 	add_child(ring)
 	return ring
