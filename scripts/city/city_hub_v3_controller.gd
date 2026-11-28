@@ -8,6 +8,7 @@ extends Node3D
 
 const CITY_GLB_PATH: String = "res://assets/models/city/cidade_v3.glb"
 const HOUSE_FINISH: PackedScene = preload("res://assets/models/city/casa_v3_acabamento.glb")
+const HOUSE_TROPHY: PackedScene = preload("res://assets/models/city/casa_v3_trofeu.glb")
 const CITY_MANIFEST_PATH: String = "res://data/city/cidade_v3_manifest.json"
 const KENNEY_TRUCKS: Array[String] = [
 	"res://assets/kenney_racing/models/vehicle-truck-green.glb",
@@ -49,6 +50,7 @@ var _player: CharacterBody3D
 var _camera: Camera3D
 var _shelf_root: Node3D
 var _trophy_root: Node3D
+var _display_mounts: Node3D
 var _scanner_ring: MeshInstance3D
 var _ui: CityUIController
 
@@ -286,6 +288,7 @@ func _build_city_v3_geometry() -> void:
 	_process_glb_node(_city_root, trimesh_sectors)
 	var house: Node3D = HOUSE_FINISH.instantiate() as Node3D
 	_city_root.add_child(house)
+	_display_mounts = house.find_child("SuportesExposicao", true, false) as Node3D
 	var house_base: MeshInstance3D = house.find_child("CasaPrincipalBase", true, false) as MeshInstance3D
 	_process_glb_node(house_base, ["CasaPrincipalBase"])
 	var furniture_collision: MeshInstance3D = house.find_child("CasaPrincipalColisao", true, false) as MeshInstance3D
@@ -451,6 +454,8 @@ func _build_interior_lighting() -> void:
 	garage_key.look_at(Vector3(-78.4, 0.8, 70.3))
 	_add_omni(lights_root, "GarageFill", Vector3(-77.7, 2.76, 66.0), Color(1.0, 0.93, 0.83), 0.78, 5.5)
 	_add_omni(lights_root, "GarageBounce", Vector3(-77.1, 2.25, 70.15), Color(1.0, 0.83, 0.68), 0.38, 4.5)
+	_add_omni(lights_root, "ShelfWarmLeft", Vector3(-77.64, 2.88, 71.64), Color(1.0, 0.81, 0.57), 0.24, 1.55)
+	_add_omni(lights_root, "ShelfWarmRight", Vector3(-79.96, 2.88, 71.64), Color(1.0, 0.81, 0.57), 0.24, 1.55)
 	_add_omni(lights_root, "ScannerGlow", _marker_vec("INTERACT_SCANNER", Vector3(-79.55, 0.36, 70.75)) + Vector3(0.0, 1.25, 0.55), Color(0.32, 0.76, 0.96), 0.4, 2.8)
 	_add_omni(lights_root, "LivingRoomLight", Vector3(-84.6, 2.88, 65.4), Color(1.0, 0.86, 0.71), 1.05, 5.1)
 	_add_omni(lights_root, "DinnerPendant", Vector3(-85.89, 2.71, 69.48), Color(1.0, 0.79, 0.60), 0.86, 4.9)
@@ -736,10 +741,10 @@ func refresh_home_shelf() -> void:
 		for c: Node in _trophy_root.get_children():
 			c.queue_free()
 
-	if GameState == null or GameState.profile == null:
+	if GameState == null or GameState.profile == null or _display_mounts == null:
 		return
 
-	# Coloca cada miniatura possuída nos 24 slots reais da parede da garagem (COLLECTION_SLOT_01..24)
+	# A exposição usa os pontos do próprio modelo para acompanhar a altura de cada prateleira.
 	var slot_num: int = 1
 	for car: CarData in GameState.catalog.cars_list:
 		if not GameState.profile.has_car(car.id):
@@ -747,11 +752,11 @@ func refresh_home_shelf() -> void:
 		if slot_num > 24:
 			break
 		var slot_key: String = "COLLECTION_SLOT_%02d" % slot_num
-		var spos: Vector3 = _marker_vec(slot_key, Vector3(-76.92, 2.27, 72.05))
+		var mount: Node3D = _display_mounts.get_node(slot_key) as Node3D
 		var visual: Node3D = CarMeshFactory.build_car_visual(car, false, false)["root"]
 		visual.scale = Vector3.ONE * 0.165
 		visual.rotation.y = PI * 0.5
-		visual.position = spos + Vector3(0.0, -0.02, -0.08)
+		visual.position = _shelf_root.to_local(mount.global_position)
 		_shelf_root.add_child(visual)
 		if slot_num == 1:
 			var preview: Node3D = CarMeshFactory.build_car_visual(car)["root"]
@@ -761,25 +766,11 @@ func refresh_home_shelf() -> void:
 			_shelf_root.add_child(preview)
 		slot_num += 1
 
-	# Troféus de Campeonato nos TROPHY_SLOT_01..05 (prateleira superior)
 	for t_idx: int in range(mini(GameState.profile.trophies.size(), 5)):
 		var t_key: String = "TROPHY_SLOT_%02d" % (t_idx + 1)
-		var tpos: Vector3 = _marker_vec(t_key, Vector3(-77.1 - float(t_idx) * 0.85, 3.32, 72.05))
-		var cup := MeshInstance3D.new()
-		var cmesh := CylinderMesh.new()
-		cmesh.top_radius = 0.14
-		cmesh.bottom_radius = 0.09
-		cmesh.height = 0.36
-		cup.mesh = cmesh
-		cup.position = tpos + Vector3(0.0, 0.18, -0.05)
-		var gold := StandardMaterial3D.new()
-		gold.albedo_color = Color(1.0, 0.84, 0.22, 1.0)
-		gold.metallic = 0.85
-		gold.roughness = 0.2
-		gold.emission_enabled = true
-		gold.emission = Color(0.85, 0.62, 0.1, 1.0)
-		gold.emission_energy_multiplier = 0.45
-		cup.material_override = gold
+		var mount: Node3D = _display_mounts.get_node(t_key) as Node3D
+		var cup: Node3D = HOUSE_TROPHY.instantiate() as Node3D
+		cup.position = _trophy_root.to_local(mount.global_position)
 		_trophy_root.add_child(cup)
 
 
@@ -1184,10 +1175,6 @@ func _build_concept_art_polish() -> void:
 	var cars_list: Array[CarData] = GameState.catalog.cars_list if (GameState != null and GameState.catalog != null) else []
 
 	# A) GARAGEM-HUB & CASA DO PROTAGONISTA (fiel à referência 06/07)
-	# Fitas de LED quentes sob as 4 prateleiras da coleção
-	for row_y: float in [2.23, 2.51, 2.79, 3.07]:
-		_add_emissive_box(decor, "ShelfLED_%.2f" % row_y, Vector3(-78.8, row_y, 71.95), Vector3(3.8, 0.03, 0.05), Color(1.0, 0.86, 0.56, 1.0), 1.6)
-
 	# Caixas e pacotes centralizados em cima da mesa de abertura de pacotes na garagem
 	var pack_pos: Vector3 = _marker_vec("INTERACT_PACK_OPEN", Vector3(-78.3, 0.36, 66.1))
 	_spawn_prop_glb(decor, PROP_PACK_STACK, Vector3(pack_pos.x + 0.72, 1.14, pack_pos.z), 0.25, 0.92)

@@ -76,6 +76,25 @@ func _run() -> void:
 			textured += 1
 	_check(textured >= 12, "As texturas de acabamento e das telas precisam estar no GLB.")
 
+	var mounts: Node3D = city.find_child("SuportesExposicao", true, false) as Node3D
+	_check(mounts != null and mounts.get_child_count() == 29, "A estante precisa de 24 posições de carros e cinco de troféus.")
+	var profile: PlayerProfile = root.get_node("GameState").get("profile")
+	var trophies_before: Array[String] = profile.trophies.duplicate()
+	profile.trophies.assign(["championship_plaza_b", "championship_plaza_a"])
+	city.call("refresh_home_shelf")
+	await process_frame
+	var trophies: Node3D = city.get("_trophy_root")
+	_check(trophies.get_child_count() == 2, "Duas conquistas precisam exibir duas taças.")
+	for cup: Node in trophies.get_children():
+		var surfaces := cup.find_children("*", "MeshInstance3D", true, false)
+		_check(surfaces.size() == 1, "A taça precisa usar a malha importada.")
+		if surfaces.size() == 1:
+			var trophy_mesh: MeshInstance3D = surfaces[0] as MeshInstance3D
+			var trophy_top: float = (trophy_mesh.global_transform * trophy_mesh.get_aabb()).end.y
+			_check(trophy_top < 3.345 and trophy_top > 3.25, "A taça precisa ficar abaixo do teto da garagem.")
+	profile.trophies.assign(trophies_before)
+	city.call("refresh_home_shelf")
+
 	var player: CharacterBody3D = city.get("_player")
 	await _place(player, Vector3(-83.0, .38, 60.83), PI)
 	await _walk(player, 32)

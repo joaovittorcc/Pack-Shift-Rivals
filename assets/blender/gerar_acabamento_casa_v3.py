@@ -17,6 +17,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import materiais_interiores_casa_v3 as interior_materials
 import modelar_interiores_casa_v3 as rooms
 
+
+DISPLAY_LEVELS = (2.189, 2.412, 2.635, 2.858)
+TROPHY_DECK = 3.088
+
 def write_texture(name, rgb, folder, data=False):
     height, width, _ = rgb.shape
     image = bpy.data.images.new(name, width, height, alpha=False)
@@ -356,7 +360,12 @@ def build_finish(palette):
 
     box("Fundo da coleção", (-4.2,6.287,2.455), (4.74,.065,1.12), "Tinta_marinho")
     for x in (-6.56,-1.83):
-        box("Guarnição da coleção", (x,6.19,2.46), (.10,.22,1.18), "Carvalho")
+        box("Guarnição da coleção", (x,6.13,2.455), (.10,.46,1.23), "Carvalho")
+    for height in (*DISPLAY_LEVELS, TROPHY_DECK):
+        level = height-.27-.033
+        box("Prateleira em carvalho", (-4.20,6.08,level),(4.65,.58,.066),"Carvalho",.018)
+        box("Fita de luz embutida na prateleira", (-4.20,5.827,level-.038),
+            (4.48,.023,.016),"LED_ambar",.007)
     for y, width in ((-.88,5.03),(4.83,3.08)):
         box("Lambril da oficina", (-1.514,y,.46), (.041,width,.82), "Tinta_marinho", .009)
         box("Borda do lambril", (-1.538,y,.88), (.075,width,.055), "Carvalho", .010)
@@ -529,6 +538,7 @@ def base_meshes(house):
             "Bancada", "Gaveteiro", "Puxador gaveta", "Monitor", "Tela PC", "Base monitor",
             "Teclado", "Mouse", "Scanner", "Cadeira", "Mesa pacotes", "Pé mesa pacotes",
             "Tapete abertura", "Armário ferramentas", "Painel ferramentas", "Ferramenta decorativa",
+            "Prateleira coleção", "LED coleção", "Lateral estante", "Prateleira troféus",
         ),
         "CASA | Sala e cozinha": (
             "Piso térreo", "Sofá", "Braço sofá", "Mesa centro", "Pé mesa centro", "Rack TV", "TV", "Tela TV",
@@ -572,6 +582,78 @@ def combine(objects, name):
     return model
 
 
+def display_mounts(scene):
+    root = bpy.data.objects.new("SuportesExposicao", None)
+    scene.collection.objects.link(root)
+    for row, height in enumerate(DISPLAY_LEVELS):
+        for column in range(6):
+            slot = bpy.data.objects.new(f"COLLECTION_SLOT_{row*6+column+1:02}", None)
+            scene.collection.objects.link(slot)
+            slot.parent = root
+            slot.location = (-76.92-column*.75, -71.97, height)
+    for column in range(5):
+        slot = bpy.data.objects.new(f"TROPHY_SLOT_{column+1:02}", None)
+        scene.collection.objects.link(slot)
+        slot.parent = root
+        slot.location = (-77.10-column*.85, -72.01, TROPHY_DECK)
+    return [root, *root.children]
+
+
+def export_trophy(path, palette):
+    gold = material("Latão polido", "DFB053", .31, .72)
+    segments = 24
+    profile = ((.054,.029),(.058,.039),(.049,.046),(.027,.052),(.015,.075),
+               (.023,.096),(.047,.109),(.059,.131),(.067,.170),(.078,.205),
+               (.078,.213),(.068,.214),(.063,.206),(.056,.176),(.045,.142),(.026,.121),(.008,.116))
+    verts = [(radius*math.cos(a*math.tau/segments),radius*math.sin(a*math.tau/segments),height)
+             for radius,height in profile for a in range(segments)]
+    faces = [tuple(reversed(range(segments)))]
+    for row in range(len(profile)-1):
+        for a in range(segments):
+            b = row*segments+a
+            c = row*segments+(a+1)%segments
+            faces.append((b,c,c+segments,b+segments))
+    faces.append(tuple(range((len(profile)-1)*segments,len(profile)*segments)))
+    for side in (-1,1):
+        path_points = [Vector((side*x,0,z)) for x,z in
+                       ((.061,.190),(.086,.199),(.102,.192),(.105,.175),
+                        (.094,.152),(.078,.140),(.056,.137))]
+        start = len(verts)
+        for i, point in enumerate(path_points):
+            tangent = (path_points[min(i+1,len(path_points)-1)]-path_points[max(i-1,0)]).normalized()
+            across = tangent.cross(Vector((0,1,0)))
+            for j in range(8):
+                angle = j*math.tau/8
+                verts.append(tuple(point+.0075*(across*math.cos(angle)+Vector((0,math.sin(angle),0)))))
+        for row in range(len(path_points)-1):
+            for j in range(8):
+                a = start+row*8+j
+                b = start+row*8+(j+1)%8
+                faces.append((a,a+8,b+8,b))
+    data = bpy.data.meshes.new("Taça e alças")
+    data.from_pydata(verts, [], faces)
+    data.update()
+    data.materials.append(gold)
+    for face in data.polygons:
+        face.use_smooth = True
+    cup = bpy.data.objects.new("Taça", data)
+    bpy.context.scene.collection.objects.link(cup)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0,0,.017))
+    base = bpy.context.object
+    base.name = "Base do troféu"
+    for vertex in base.data.vertices:
+        vertex.co.x *= .129
+        vertex.co.y *= .112
+        vertex.co.z *= .034
+    base.data.materials.append(palette["Metal_grafite"])
+    bevel = base.modifiers.new("Borda da base", "BEVEL")
+    bevel.width, bevel.segments = .005, 2
+    bpy.ops.object.modifier_apply(modifier=bevel.name)
+    combine([cup,base], "TrofeuOficina")
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True,
+                            export_apply=True, export_cameras=False, export_lights=False)
+
+
 def furniture_collisions(details):
     solids = (
         "Assoalho", "Piso fosco", "Parede de destaque", "Parede dos fundos com vão",
@@ -579,7 +661,7 @@ def furniture_collisions(details):
         "Pilar do jardim", "Travessa da grade", "Placa de acesso", "Laje do caminho", "Tronco do jardim",
         "Bancada contínua", "Gaveteiro da oficina", "Tampo da mesa de abertura",
         "Carrinho de ferramentas", "Estante alta", "Estrutura da estante vertical",
-        "Prateleira lateral de carvalho", "Assento estofado", "Encosto de cadeira",
+        "Prateleira lateral de carvalho", "Prateleira em carvalho", "Assento estofado", "Encosto de cadeira",
         "Base do sofá", "Braço estofado do sofá", "Encosto do sofá", "Tampo da mesa de centro",
         "Corpo do rack", "Estrutura da cozinha", "Bancada clara", "Armário suspenso", "Geladeira",
         "Mesa redonda", "Assento da cadeira de jantar", "Colchão", "Estrado", "Cabeceira",
@@ -633,6 +715,7 @@ def main():
         house = target.collections[0]
         bpy.context.scene.collection.children.link(house)
         original = base_meshes(house)
+        mounts = display_mounts(bpy.context.scene)
         bpy.ops.object.select_all(action="DESELECT")
         for screen in bpy.data.screens:
             for area in screen.areas:
@@ -659,8 +742,11 @@ def main():
         original_model.select_set(True)
         detail_model.select_set(True)
         collision_model.select_set(True)
+        for mount in mounts:
+            mount.select_set(True)
         bpy.ops.export_scene.gltf(filepath=str(out_glb), export_format="GLB", use_selection=True,
             export_animations=False, export_cameras=False, export_lights=False, export_apply=True)
+        export_trophy(out_glb.with_name("casa_v3_trofeu.glb"), palette)
 
 
 main()
