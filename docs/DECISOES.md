@@ -54,3 +54,8 @@ Registro oficial das decisões **confirmadas** pelo criador. Em caso de conflito
   - **Bar Rota 88:** 3 desafiantes (`Classes C, B e A`) com 4 personalidades de bot (`Equilibrado`, `Agressivo`, `Defensivo`, `Oportunista`).
   - **Praça de Campeonatos (M4):** 2 eventos de **8 carrinhos simultâneos** (`Classe B` e `Classe A`) na `Arena do Campeonato` (3 voltas, pista larga `13.5m`), seleção de alvo `[T]` com mira 3D, prêmios de pódio (1º/2º/3º) e **Troféus dourados** exibidos em casa.
   - **Polimento PC (M5):** `AudioManager` 100% procedural (zero risco de copyright), `SettingsService` persistente (`user://settings_v1.json`), contagem regressiva `3-2-1-VAI`, Pausa segura na corrida (`Esc`) que impede consumo de cartas, Preview 3D giratório no Scanner/Reveal e filtros no Álbum.
+
+## 2026-11-28 — Referência Visual Confirmada (Estilo Simulador Indie da Steam)
+
+- **Direção artística da cidade, casa, lojas e NPCs:** visual **3D estilizado semi-realista na pegada de jogos simuladores da Steam** (ex.: *Supermarket Simulator*, *TCG Card Shop Simulator*), com um pouco mais de detalhe em materiais, iluminação e acabamento — mantendo leveza e boa performance no PC.
+- **Pipeline de arte:** combinar assets base gratuitos com licença comercial verificada (`CC0` / `CC-BY` / Mixamo) editados no **Blender 5.3** + materiais PBR (`Poly Haven` / `AmbientCG`) e modelos próprios para as miniaturas de carrinhos (sempre 100% originais, sem IP automotiva real). Registrar todas as origens/licenças em `docs/ASSET_LICENSES.md`.

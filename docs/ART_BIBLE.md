@@ -2,7 +2,8 @@
 
 ## Direção Visual Confirmada
 
-- **Exploração Urbana (Cidade, Casa, Lojas, Bar, Praça):** 3D estilizado em **Primeira Pessoa** (`FOV 72°`, iluminação solar limpa, fachadas coloridas reconhecíveis, tráfego e pedestres leves).
+- **Referência de Acabamento (Confirmada 2026-11-28):** estilo **simulador indie da Steam** (*Supermarket Simulator* / *TCG Card Shop Simulator*, com um nível a mais de detalhe em texturas PBR, iluminação interna de loja/casa, sombras suaves e proporções realistas estilizadas).
+- **Exploração Urbana (Cidade, Casa, Lojas, Bar, Praça):** 3D estilizado em **Primeira Pessoa** (`FOV 72°`, iluminação solar + luzes internas quentes nas lojas/casa/bar, materiais PBR com `Roughness`/`Normal`, interiores com prateleiras, balcões e NPCs articulados).
 - **Corridas (1v1 e Campeonatos 8 Carros):** 3D em **câmera isométrica/inclinada dinâmica** com troca automática entre 4 enquadramentos (Diagonal Direita, Vista de Cima, Diagonal Esquerda, Foco no Pelotão), trava próxima no carro (`C`), avanço de ângulo (`V`) e zoom no scroll.
 - **Identidade das Miniaturas:** 5 silhuetas originais (`COMPACT`, `SPORT_COUPE`, `RALLY_HATCH`, `SUPERCAR`, `HYPERCAR`), diferenciadas por forma, acabamento metálico/brilho e cores próprias — **nunca copiar marcas, logotipos ou designs reais**.
 
