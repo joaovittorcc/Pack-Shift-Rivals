@@ -8,7 +8,7 @@ Versões reais detectadas na máquina de desenvolvimento em **2026-11-28**. Evit
 |---|---|---|---|
 | Sistema Operacional | Windows (64-bit) | — | Ambiente principal de desenvolvimento e teste |
 | Engine | **Godot Engine** (GDScript padrão) | `4.7.2.stable.official.ed1daf0bf` | `C:\Tools\Godot\` (`godot` disponível no `PATH`) |
-| Export Templates | Godot Export Templates `4.7.2-stable` | **Pendente** | Instalar via Editor → Manage Export Templates |
+| Export Templates | Godot Export Templates `4.7.2-stable` | **Instalado (`4.7.2.stable`)** | `%APPDATA%\Godot\export_templates\4.7.2.stable` — build Windows `.exe` validada |
 | Renderizador | Forward+ *(inicial — validar performance no PC-alvo)* | Godot 4.7 | Configurado em `project.godot` |
 | Versionamento | **Git** + **Git LFS** | `Git 2.55.0.4` / `git-lfs 3.7.1` | Usuário configurado: `joaovittorcc` |
 | Repositório Remoto | GitHub (`gh` CLI + GitHub Desktop) | `gh 2.97.0` / Desktop `3.6.10` | Repositório remoto ainda não vinculado |

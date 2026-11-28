@@ -14,8 +14,8 @@ Baseado na Seção 35 e Seção 61 de `docs/PLANO_MESTRE.md`.
 
 ## Etapas Humanas para Publicação (M6 — Dependem do Criador)
 
-- [ ] Instalar **Godot 4.7.2 Export Templates** (`Editor → Manage Export Templates → Download and Install`).
-- [ ] Exportar build Windows 64-bit (`Projeto → Exportar → Windows Desktop`) para pasta `exports/` (fora do Git) e testar fora do editor.
+- [x] Instalar **Godot 4.7.2 Export Templates** (`%APPDATA%\Godot\export_templates\4.7.2.stable`, instalado e verificado em 2026-11-28).
+- [x] Exportar build Windows 64-bit (`exports/PackShiftRivals.exe` + `.pck`, fora do Git) e validar execução standalone fora do editor (`exit code 0`, 2026-11-28).
 - [ ] Playtest completo com amigos/testadores externos sem dar instruções prévias (avaliar ritmo, economia e legibilidade).
 - [ ] Substituir placeholders 3D prioritários por modelos polidos `.glb` feitos no Blender (opcional antes da demo; recomendado antes da Steam).
 - [ ] Criar arte da loja (capsule, ícone, screenshots reais e trailer gravado com OBS Studio).

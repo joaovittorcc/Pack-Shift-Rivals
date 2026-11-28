@@ -57,7 +57,7 @@ Baseado na Seção 36 de `docs/PLANO_MESTRE.md`. Novas ideias entram como `[PROP
 
 ## M6 — Publicação PC (Etapas Humanas / Arte Final)
 
-- [ ] Instalar Export Templates da Godot 4.7.2 e gerar build Windows fora do editor (`docs/RELEASE_CHECKLIST.md`)
+- [x] Instalar Export Templates da Godot 4.7.2 e gerar/validar primeira build Windows standalone (`exports/PackShiftRivals.exe`, 2026-11-28)
 - [ ] Playtest externo com jogadores reais e ajuste fino de economia/balanceamento
 - [ ] (Opcional/Arte) Substituir silhuetas 3D procedurais por modelos `.glb` feitos no Blender (`docs/ART_BIBLE.md`)
 - [ ] Preparar página da loja (itch.io / Steamworks), screenshots e trailer com OBS Studio
