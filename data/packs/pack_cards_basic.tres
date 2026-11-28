@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/pack_data.gd" id="1_pack_script"]
+
+[resource]
+script = ExtResource("1_pack_script")
+id = "pack_cards_basic"
+display_name = "Pacote de Cartas Táticas"
+description = "Contém 3 cartas consumíveis (Turbo, Míssil ou Gelo) para suas corridas."
+pack_kind = 1
+price = 60
+items_count = 3
+rarity_weights = {
+"comum": 55,
+"incomum": 30,
+"raro": 15
+}
+accent_color = Color(1, 0.62, 0.18, 1)

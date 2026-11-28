@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_kuro_s2"
+display_name = "Kuro Street S2"
+car_class = "B"
+rarity = "incomum"
+max_speed = 74.0
+acceleration = 78.0
+handling = 74.0
+body_color = Color(0.95, 0.76, 0.18, 1)

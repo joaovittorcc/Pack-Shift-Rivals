@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_solaris_v8"
+display_name = "Solaris V8 Edição Ouro"
+car_class = "B"
+rarity = "epico"
+max_speed = 81.0
+acceleration = 68.0
+handling = 76.0
+body_color = Color(1, 0.84, 0.25, 1)

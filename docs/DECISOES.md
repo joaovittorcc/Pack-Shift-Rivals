@@ -23,3 +23,15 @@ Registro oficial das decisões **confirmadas** pelo criador. Em caso de conflito
 - **Versão exata da engine travada para o início:** Godot `4.7.2-stable` (Windows 64-bit, GDScript).
 - **Pasta do projeto:** `Pack Shift Rivals`.
 - **Resolução inicial de viewport (provisória para testes):** `1280×720` (16:9). *(Ajustável conforme testes de câmera/UI.)*
+
+## 2026-11-28 — Aprovação M1 e Parâmetros Iniciais M2
+
+- **M1 aprovado pelo criador:** corrida automática 1v1 + câmera dinâmica com troca automática de ângulos (`C` trava de perto no carro, `V` alterna ângulo, scroll faz zoom) + cartas Turbo, Míssil (máx. 1x) e Gelo + bot rival determinístico.
+- **Diretrizes M2 adotadas para o Vertical Slice (`[PROPOSTA M2]` — ajustáveis após playtest):**
+  - **Scan permanente:** digitalizar uma miniatura no computador de casa desbloqueia o carro permanentemente para corridas.
+  - **Transição para corrida:** desafiar o rival na esquina abre a ficha + loadout e entra direto na pista 3D usando o carro escaneado.
+  - **Estado inicial de Novo Jogo:** `150` moedas, 1 miniatura inicial (`Vento GT`, aguardando scan) e cartas iniciais (`Turbo ×3`, `Míssil ×2`, `Gelo ×2`).
+  - **Pacotes da Loja MiniBox:** Pacote de Miniaturas Série 1 (`90` moedas, 1 carro; pesos Comum 50% / Incomum 27% / Raro 15% / Épico 8%) e Pacote de Cartas Táticas (`60` moedas, 3 cartas).
+  - **Duplicatas de miniatura:** acumulam contagem na coleção (`×2`, `×3`...) e concedem bônus de `+25` moedas por duplicata.
+  - **Recompensas do Rival Lucas (Classe B):** `+120` moedas por vitória e `+35` moedas por participação (evita travamento da economia).
+  - **Save offline:** `user://save_v1.json` com `schema_version = 1`, escrita atômica via `.tmp` e backup automático `.bak`.

@@ -23,24 +23,24 @@ Baseado na Seção 36 de `docs/PLANO_MESTRE.md`. Novas ideias entram como `[PROP
 | P0-08 | Efeito de carta: Míssil (limite 1 uso/corrida) + Congelamento | P0-05 | **Concluído** | 1º uso válido; 2º uso recusado sem gastar estoque |
 | P0-09 | Bot adversário simples (Nível 1 determinístico) | P0-07, P0-08 | **Concluído** | Bot aciona cartas de forma determinística e sem travar |
 | P0-10 | Testes automatizados de simulação (repetibilidade e limites) | P0-04 a P0-09 | **Concluído** | 10/10 casos verificados em execução real |
-| P0-11 | Revisão de diversão (experimento A/B sem cartas vs. com cartas) | P0-10 | **Aguardando playtest do criador** | Decisão do criador: seguir para M2 ou ajustar M1 |
+| P0-11 | Revisão de diversão (experimento A/B sem cartas vs. com cartas) | P0-10 | **Concluído (aprovado pelo criador)** | Conceito validado em playtest real (2026-11-28) |
 
-## P1 — Marco M2 (Vertical Slice — após aprovar P0-11)
+## P1 — Marco M2 (Vertical Slice — Implementado, aguardando playtest)
 
-- [ ] P1-01 Inventário persistente de carros
-- [ ] P1-02 Inventário persistente de cartas consumíveis
-- [ ] P1-03 Catálogo e abertura de pacotes
-- [ ] P1-04 Moeda virtual e compras
-- [ ] P1-05 Cena da casa e computador
-- [ ] P1-06 Scanner de miniaturas e estado de scan
-- [ ] P1-07 Cena da loja (1 loja)
-- [ ] P1-08 Rua simples com 1 rival na esquina
-- [ ] P1-09 Ficha de inspeção do rival (carro, classe, cartas)
-- [ ] P1-10 Seleção de carro escaneado + 3 cartas (validação de classe/estoque)
-- [ ] P1-11 Consumo real de cartas usadas + recompensa da prova
-- [ ] P1-12 Sistema de save/load offline (`user://`)
-- [ ] P1-13 Fluxo completo e tutorial mínimo
-- [ ] P1-14 Playtest externo
+- [x] P1-01 Inventário persistente de carros (6 carros originais + duplicatas)
+- [x] P1-02 Inventário persistente de cartas consumíveis
+- [x] P1-03 Catálogo e abertura de pacotes (Miniaturas e Cartas, com probabilidades transparentes)
+- [x] P1-04 Moeda virtual e compras
+- [x] P1-05 Cena da casa, computador e estante 3D dinâmica
+- [x] P1-06 Scanner de miniaturas e flags permanentes de scan
+- [x] P1-07 Cena da loja (Loja MiniBox)
+- [x] P1-08 Rua 3D compacta com 1 rival na esquina, tráfego leve e pedestres
+- [x] P1-09 Ficha de inspeção do rival (carro, classe, cartas e prêmio)
+- [x] P1-10 Seleção de carro escaneado + até 3 cartas (validação de classe/estoque)
+- [x] P1-11 Consumo real de cartas usadas + preservação de não usadas + recompensa idempotente
+- [x] P1-12 Sistema de save/load offline (`user://save_v1.json` + `.bak`) e Menu Principal
+- [x] P1-13 Fluxo completo e orientação natural no HUD da cidade
+- [ ] P1-14 Playtest do vertical slice completo pelo criador (gate antes do M3)
 
 ## P2 — Expansão Pós-Slice (M3–M5)
 

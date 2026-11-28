@@ -65,9 +65,14 @@ var simulation: RaceSimulation
 var camera_mode: CameraMode = CameraMode.DYNAMIC_BROADCAST
 var camera_zoom: float = 1.0
 var bot_enabled: bool = true
+var campaign_mode: bool = false
+var _campaign_rival: RivalData
+var _campaign_outcome: Dictionary = {}
 
-## Estoque temporário em sessão (M1) para demonstrar consumo real entre corridas.
+## Estoque temporário em sessão (usado apenas no modo sandbox M1).
 var player_session_stocks: Array[int] = []
+var _rival_cards: Array[CardData] = []
+var _rival_card_stocks: Array[int] = []
 
 var _dynamic_shot_index: int = 0
 var _dynamic_shot_timer: float = 0.0
@@ -97,13 +102,55 @@ var _lbl_result: Label
 
 
 func _ready() -> void:
-	_load_defaults_if_needed()
-	_reset_session_stocks()
+	_configure_from_game_state_or_defaults()
 	_build_environment()
 	_build_oval_track()
 	_build_camera()
 	_build_hud()
 	start_new_race()
+
+
+func _configure_from_game_state_or_defaults() -> void:
+	campaign_mode = false
+	_campaign_rival = null
+	_campaign_outcome.clear()
+	_rival_cards.clear()
+	_rival_card_stocks.clear()
+
+	if GameState != null and not GameState.pending_race.is_empty():
+		var req: Dictionary = GameState.pending_race
+		var track: TrackData = GameState.catalog.get_track(req.get("track_id", ""))
+		var player_car: CarData = GameState.catalog.get_car(req.get("player_car_id", ""))
+		var rival: RivalData = GameState.catalog.get_rival(req.get("rival_id", ""))
+		var rival_car: CarData = GameState.catalog.get_car(rival.car_id) if rival != null else null
+
+		if track != null and player_car != null and rival != null and rival_car != null:
+			campaign_mode = true
+			_campaign_rival = rival
+			bot_enabled = true
+			track_data = track
+			cars_data = [player_car, rival_car]
+
+			cards_data.clear()
+			player_session_stocks.clear()
+			for cid: Variant in req.get("player_card_ids", []):
+				var card: CardData = GameState.catalog.get_card(str(cid))
+				if card != null:
+					cards_data.append(card)
+					player_session_stocks.append(GameState.profile.get_card_count(card.id))
+
+			for idx: int in range(rival.card_ids.size()):
+				var rc: CardData = GameState.catalog.get_card(rival.card_ids[idx])
+				if rc != null:
+					_rival_cards.append(rc)
+					var st: int = rival.card_stocks[idx] if idx < rival.card_stocks.size() else 1
+					_rival_card_stocks.append(st)
+			return
+
+	_load_defaults_if_needed()
+	_reset_session_stocks()
+	_rival_cards = cards_data.duplicate()
+	_rival_card_stocks = RIVAL_STOCKS.duplicate()
 
 
 func _physics_process(delta: float) -> void:
@@ -123,7 +170,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var key_event: InputEventKey = event as InputEventKey
 		match key_event.keycode:
 			KEY_R:
-				start_new_race()
+				if not campaign_mode:
+					start_new_race()
 			KEY_C:
 				_toggle_camera_mode()
 			KEY_V:
@@ -147,13 +195,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func start_new_race() -> void:
-	_commit_player_stocks_if_needed()
+	if not campaign_mode:
+		_commit_player_stocks_if_needed()
 
 	simulation = RaceSimulation.new()
 	simulation.setup(track_data, cars_data, 0)
 	simulation.set_competitor_loadout(0, cards_data, player_session_stocks)
 	if cars_data.size() > 1:
-		simulation.set_competitor_loadout(1, cards_data, RIVAL_STOCKS)
+		simulation.set_competitor_loadout(1, _rival_cards, _rival_card_stocks)
 	if bot_enabled:
 		simulation.set_bot_controller(RaceBotController.new())
 
@@ -781,15 +830,22 @@ func _build_hud() -> void:
 	result_btns.add_theme_constant_override("separation", 12)
 	result_box.add_child(result_btns)
 
-	var btn_restart_result := Button.new()
-	btn_restart_result.text = "Correr Novamente (R)"
-	btn_restart_result.pressed.connect(start_new_race)
-	result_btns.add_child(btn_restart_result)
+	if campaign_mode:
+		var btn_city := Button.new()
+		btn_city.text = "Voltar para a Cidade"
+		btn_city.custom_minimum_size = Vector2(220.0, 44.0)
+		btn_city.pressed.connect(func() -> void: GameState.go_to_city())
+		result_btns.add_child(btn_city)
+	else:
+		var btn_restart_result := Button.new()
+		btn_restart_result.text = "Correr Novamente (R)"
+		btn_restart_result.pressed.connect(start_new_race)
+		result_btns.add_child(btn_restart_result)
 
-	var btn_refill_result := Button.new()
-	btn_refill_result.text = "Repor Estoque e Correr"
-	btn_refill_result.pressed.connect(_refill_stocks_and_restart)
-	result_btns.add_child(btn_refill_result)
+		var btn_refill_result := Button.new()
+		btn_refill_result.text = "Repor Estoque e Correr"
+		btn_refill_result.pressed.connect(_refill_stocks_and_restart)
+		result_btns.add_child(btn_refill_result)
 
 	# 6. Área inferior: 3 botões de cartas + controles de câmera/teste
 	var bottom_vbox := VBoxContainer.new()
@@ -827,20 +883,26 @@ func _build_hud() -> void:
 	bottom_bar.add_theme_constant_override("separation", 10)
 	bottom_panel.add_child(bottom_bar)
 
-	var btn_restart := Button.new()
-	btn_restart.text = "Reiniciar (R)"
-	btn_restart.pressed.connect(start_new_race)
-	bottom_bar.add_child(btn_restart)
+	if not campaign_mode:
+		var btn_restart := Button.new()
+		btn_restart.text = "Reiniciar (R)"
+		btn_restart.pressed.connect(start_new_race)
+		bottom_bar.add_child(btn_restart)
 
-	var btn_refill := Button.new()
-	btn_refill.text = "Repor Estoque"
-	btn_refill.pressed.connect(_refill_stocks_and_restart)
-	bottom_bar.add_child(btn_refill)
+		var btn_refill := Button.new()
+		btn_refill.text = "Repor Estoque"
+		btn_refill.pressed.connect(_refill_stocks_and_restart)
+		bottom_bar.add_child(btn_refill)
 
-	_btn_bot_toggle = Button.new()
-	_btn_bot_toggle.text = "Bot Rival: ON"
-	_btn_bot_toggle.pressed.connect(_toggle_bot)
-	bottom_bar.add_child(_btn_bot_toggle)
+		_btn_bot_toggle = Button.new()
+		_btn_bot_toggle.text = "Bot Rival: ON"
+		_btn_bot_toggle.pressed.connect(_toggle_bot)
+		bottom_bar.add_child(_btn_bot_toggle)
+	else:
+		var btn_abort := Button.new()
+		btn_abort.text = "Abandonar → Cidade"
+		btn_abort.pressed.connect(func() -> void: GameState.go_to_city())
+		bottom_bar.add_child(btn_abort)
 
 	var btn_cam := Button.new()
 	btn_cam.text = "Travar Carro (C)"
@@ -927,15 +989,29 @@ func _update_hud() -> void:
 
 	# Resultado final
 	if simulation.race_finished and not _result_panel.visible:
-		_commit_player_stocks_if_needed()
 		var winner: RaceSimulation.CompetitorState = simulation.get_winner()
+		var player_won: bool = (winner != null and winner.index == 0)
+
+		if campaign_mode and GameState != null:
+			var used_cards: Dictionary = simulation.get_used_cards_summary(0)
+			_campaign_outcome = GameState.complete_pending_race(player_won, used_cards)
+			_race_stock_committed = true
+		else:
+			_commit_player_stocks_if_needed()
+
+		var header: String = "VITÓRIA!" if player_won else "DERROTA"
 		var summary: Array[String] = [
-			"CORRIDA FINALIZADA",
+			header,
 			"Vencedor: %s" % winner.car.display_name,
 			"",
 		]
 		for state: RaceSimulation.CompetitorState in simulation.get_standings():
 			summary.append("%dº %s — %s" % [state.placement, state.car.display_name, _format_time(state.finish_time)])
+
+		if campaign_mode:
+			var coins_earned: int = int(_campaign_outcome.get("coins_earned", 0))
+			summary.append("")
+			summary.append("Recompensa: +%d moedas (Saldo atual: %d)" % [coins_earned, GameState.profile.coins])
 
 		var spent_parts: Array[String] = []
 		var kept_parts: Array[String] = []
@@ -945,9 +1021,8 @@ func _update_hud() -> void:
 			else:
 				kept_parts.append("%s (×%d)" % [slot.card.display_name, slot.stock_remaining])
 
-		summary.append("")
 		summary.append("Cartas gastas: %s" % ("nenhuma" if spent_parts.is_empty() else ", ".join(spent_parts)))
-		summary.append("Preservadas: %s" % ("todas gastas" if kept_parts.is_empty() else ", ".join(kept_parts)))
+		summary.append("Preservadas: %s" % ("nenhuma" if kept_parts.is_empty() else ", ".join(kept_parts)))
 		_lbl_result.text = "\n".join(summary)
 		_result_panel.visible = true
 

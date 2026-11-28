@@ -23,4 +23,15 @@ Registro dos testes executados por marco. Nenhuma tarefa deve ser marcada como c
 - [x] Congelamento desacelera rival temporariamente e expira corretamente (`tests/unit/test_race_simulation.gd`, 2026-11-28).
 - [x] Rival/bot ativa cartas de forma determinística entre 60/144 FPS e nunca dispara após a chegada (`tests/unit/test_race_simulation.gd`, 2026-11-28).
 - [x] Validação visual da pista greybox e câmera dinâmica confirmada pelo criador (2026-11-28).
-- [ ] Playtest de diversão do M1 com cartas + bot (gate `P0-11` antes do M2).
+- [x] Playtest de diversão do M1 com cartas + bot aprovado pelo criador (`"testei e o conceito funciona"`, 2026-11-28).
+
+## Casos Técnicos Executados para M2 (`tests/unit/test_m2_systems.gd`, 2026-11-28)
+
+- [x] Catálogo carrega 6 carros, 3 cartas, 1 pista, 2 pacotes e 1 rival.
+- [x] Miniatura não escaneada é barrada antes da corrida; scan desbloqueia permanentemente e recusa duplicata.
+- [x] Compra e abertura de pacotes (carros e cartas) desconta moedas, entrega itens e recusa saldo insuficiente.
+- [x] Validação de classe bloqueia carro acima do teto da prova (ex.: Classe S em desafio Classe B).
+- [x] Fechamento da corrida desconta apenas cartas usadas, preserva não usadas e garante idempotência por `race_id`.
+- [x] Save/Load offline em `user://` preserva estado completo e recupera automaticamente de `.bak` se corrompido.
+- [x] Boot headless das 3 cenas (`main_menu.tscn`, `city_hub.tscn`, `race_greybox.tscn`) com `0` erros.
+- [ ] Playtest visual completo do loop M2 pelo criador (Novo Jogo → Loja → Pacote → Scanner → Rival → Corrida → Save → Continuar).

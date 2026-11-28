@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/pack_data.gd" id="1_pack_script"]
+
+[resource]
+script = ExtResource("1_pack_script")
+id = "pack_cars_basic"
+display_name = "Pacote de Miniaturas Série 1"
+description = "Contém 1 miniatura colecionável para escanear no seu computador."
+pack_kind = 0
+price = 90
+items_count = 1
+rarity_weights = {
+"comum": 50,
+"epico": 8,
+"incomum": 27,
+"raro": 15
+}
+accent_color = Color(0.22, 0.7, 1, 1)

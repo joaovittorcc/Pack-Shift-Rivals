@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_breeze_c1"
+display_name = "Breeze C1"
+car_class = "C"
+rarity = "comum"
+max_speed = 64.0
+acceleration = 66.0
+handling = 68.0
+body_color = Color(0.45, 0.78, 0.48, 1)

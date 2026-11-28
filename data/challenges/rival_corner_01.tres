@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_corner_01"
+display_name = "Lucas da Esquina"
+title_tagline = "\"Seus carrinhos já passaram no scanner? Quero ver bater meu Apex RS na Classe B!\""
+max_class = "B"
+track_id = "track_oval_greybox"
+car_id = "car_apex_rs"
+card_ids = Array[String](["card_turbo", "card_missile", "card_freeze"])
+card_stocks = Array[int]([2, 1, 1])
+win_reward = 120
+participation_reward = 35
+accent_color = Color(0.95, 0.34, 0.24, 1)
