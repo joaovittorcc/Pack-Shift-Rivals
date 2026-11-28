@@ -42,14 +42,15 @@ Baseado na Seção 36 de `docs/PLANO_MESTRE.md`. Novas ideias entram como `[PROP
 - [x] P1-13 Fluxo completo e orientação natural no HUD da cidade
 - [x] P1-14 Playtest do vertical slice completo aprovado pelo criador (2026-11-28)
 
-## P2 — Marco M3 (Expansão Pós-Slice: Pistas, Cartas, Rivais e Cidade — PRÓXIMO)
+## P2 — Marco M3 (Expansão Pós-Slice: Pistas, Cartas, Rivais e Cidade — EM ANDAMENTO)
 
 | ID | Entrega | Status | Objetivo |
 |---|---|---|---|
-| **P2-01** | 2 pistas novas contrastantes (Alta Velocidade + Circuito Técnico de Curvas) | Pendente | Carros diferentes da mesma classe brilham em pistas diferentes |
-| **P2-02** | Cartas defensivas (`Escudo` e `Recuperação`) + contrajogadas | Pendente | Pelo menos 2 estratégias viáveis na mesma classe |
-| **P2-03** | Mais rivais (Classes C, B e A) + personalidades de bot (agressivo/defensivo/oportunista) | Pendente | Progressão real de desafios com estilos reconhecíveis |
-| **P2-04** | Expansão compacta da cidade: Praça Central + Loja 2 com catálogo distinto | Pendente | Cada ponto do mapa tem função real (sem menu duplicado) |
+| **P2-01** | 2 pistas novas contrastantes (Alta Velocidade + Circuito Técnico de Curvas) | **Concluído** | Carros diferentes da mesma classe brilham em pistas diferentes |
+| **P2-02** | Cartas defensivas (`Escudo` e `Recuperação`) + contrajogadas | **Concluído** | Pelo menos 2 estratégias viáveis na mesma classe |
+| **P2-02b** | Exploração da cidade em **3D Primeira Pessoa** + Praça + 3 rivais (1 por pista) | **Concluído** | Decisão confirmada: cidade/loja em 1ª pessoa, corridas em visão isométrica dinâmica |
+| **P2-03** | Mais rivais (Classes C e A) + personalidades de bot (agressivo/defensivo/oportunista) | Próximo | Progressão real de classes e estilos distintos |
+| **P2-04** | Loja 2 com catálogo distinto (Pacote Premium / Classe A) | Pendente | Cada ponto do mapa tem função real (sem menu duplicado) |
 | **P2-05** | Mais carrinhos (10–12 modelos com silhuetas distintas) + filtros no Álbum | Pendente | Coleção variada com leitura clara de raridade e classe |
 | **P2-06** | Teste do pipeline Blender → `.glb` → Godot (2–3 carros piloto) | Pendente | Validar escala, materiais e visual antes de produzir coleção grande |
 

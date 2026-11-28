@@ -102,6 +102,7 @@ var _lbl_result: Label
 
 
 func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_configure_from_game_state_or_defaults()
 	_build_environment()
 	_build_oval_track()
@@ -315,11 +316,11 @@ func _build_environment() -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "Ground"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(180.0, 140.0)
+	plane.size = Vector2(220.0, 170.0)
 	ground.mesh = plane
 	ground.position = Vector3(0.0, -0.05, 0.0)
 	var ground_mat := StandardMaterial3D.new()
-	ground_mat.albedo_color = Color(0.24, 0.29, 0.26, 1.0)
+	ground_mat.albedo_color = track_data.ground_color if track_data != null else Color(0.24, 0.29, 0.26, 1.0)
 	ground_mat.roughness = 0.95
 	ground.material_override = ground_mat
 	add_child(ground)
@@ -331,34 +332,7 @@ func _build_oval_track() -> void:
 	var curve := Curve3D.new()
 	curve.bake_interval = 0.5
 
-	var points: Array[Vector3] = []
-	var straight_steps: int = 16
-	var turn_steps: int = 24
-
-	for i: int in range(straight_steps):
-		var t: float = float(i) / float(straight_steps)
-		var x: float = lerpf(-OVAL_STRAIGHT_HALF, OVAL_STRAIGHT_HALF, t)
-		points.append(Vector3(x, 0.0, OVAL_TURN_RADIUS))
-
-	for i: int in range(turn_steps):
-		var t: float = float(i) / float(turn_steps)
-		var angle: float = lerpf(PI * 0.5, -PI * 0.5, t)
-		var x: float = OVAL_STRAIGHT_HALF + cos(angle) * OVAL_TURN_RADIUS
-		var z: float = sin(angle) * OVAL_TURN_RADIUS
-		points.append(Vector3(x, 0.0, z))
-
-	for i: int in range(straight_steps):
-		var t: float = float(i) / float(straight_steps)
-		var x: float = lerpf(OVAL_STRAIGHT_HALF, -OVAL_STRAIGHT_HALF, t)
-		points.append(Vector3(x, 0.0, -OVAL_TURN_RADIUS))
-
-	for i: int in range(turn_steps):
-		var t: float = float(i) / float(turn_steps)
-		var angle: float = lerpf(-PI * 0.5, -PI * 1.5, t)
-		var x: float = -OVAL_STRAIGHT_HALF + cos(angle) * OVAL_TURN_RADIUS
-		var z: float = sin(angle) * OVAL_TURN_RADIUS
-		points.append(Vector3(x, 0.0, z))
-
+	var points: Array[Vector3] = _generate_track_points()
 	for pt: Vector3 in points:
 		curve.add_point(pt)
 	curve.add_point(points[0])
@@ -367,7 +341,93 @@ func _build_oval_track() -> void:
 	add_child(_track_path)
 
 	_build_road_mesh(curve)
-	_build_start_finish_line()
+	_build_start_finish_line(curve)
+
+
+func _generate_track_points() -> Array[Vector3]:
+	var shape: TrackData.LayoutShape = track_data.layout_shape if track_data != null else TrackData.LayoutShape.OVAL
+	var points: Array[Vector3] = []
+
+	if shape == TrackData.LayoutShape.SPEEDWAY:
+		# Avenida do Porto: retões bem longos e curvas mais fechadas nas pontas
+		var straight_half: float = 34.0
+		var turn_radius: float = 11.5
+		for i: int in range(20):
+			var t: float = float(i) / 20.0
+			points.append(Vector3(lerpf(-straight_half, straight_half, t), 0.0, turn_radius))
+		for i: int in range(20):
+			var t: float = float(i) / 20.0
+			var angle: float = lerpf(PI * 0.5, -PI * 0.5, t)
+			points.append(Vector3(straight_half + cos(angle) * turn_radius, 0.0, sin(angle) * turn_radius))
+		for i: int in range(20):
+			var t: float = float(i) / 20.0
+			points.append(Vector3(lerpf(straight_half, -straight_half, t), 0.0, -turn_radius))
+		for i: int in range(20):
+			var t: float = float(i) / 20.0
+			var angle: float = lerpf(-PI * 0.5, -PI * 1.5, t)
+			points.append(Vector3(-straight_half + cos(angle) * turn_radius, 0.0, sin(angle) * turn_radius))
+		return points
+
+	if shape == TrackData.LayoutShape.TECHNICAL:
+		# Circuito Técnico da Praça: loop sinuoso fechado com chicanes e curvas fechadas
+		var waypoints: Array[Vector3] = [
+			Vector3(-24.0, 0.0, 15.0),
+			Vector3(-6.0, 0.0, 15.0),
+			Vector3(4.0, 0.0, 7.0),
+			Vector3(16.0, 0.0, 16.0),
+			Vector3(31.0, 0.0, 12.0),
+			Vector3(33.0, 0.0, -4.0),
+			Vector3(21.0, 0.0, -16.0),
+			Vector3(8.0, 0.0, -8.0),
+			Vector3(-4.0, 0.0, -18.0),
+			Vector3(-22.0, 0.0, -15.0),
+			Vector3(-33.0, 0.0, -4.0),
+			Vector3(-31.0, 0.0, 10.0),
+		]
+		# Subdivisão Catmull-Rom simples para curvas fluidas sem quinas duras
+		var n: int = waypoints.size()
+		var sub_steps: int = 8
+		for i: int in range(n):
+			var p0: Vector3 = waypoints[(i - 1 + n) % n]
+			var p1: Vector3 = waypoints[i]
+			var p2: Vector3 = waypoints[(i + 1) % n]
+			var p3: Vector3 = waypoints[(i + 2) % n]
+			for s: int in range(sub_steps):
+				var t: float = float(s) / float(sub_steps)
+				var pt: Vector3 = _catmull_rom(p0, p1, p2, p3, t)
+				pt.y = 0.0
+				points.append(pt)
+		return points
+
+	# Padrão: OVAL
+	var straight_steps: int = 16
+	var turn_steps: int = 24
+	for i: int in range(straight_steps):
+		var t: float = float(i) / float(straight_steps)
+		points.append(Vector3(lerpf(-OVAL_STRAIGHT_HALF, OVAL_STRAIGHT_HALF, t), 0.0, OVAL_TURN_RADIUS))
+	for i: int in range(turn_steps):
+		var t: float = float(i) / float(turn_steps)
+		var angle: float = lerpf(PI * 0.5, -PI * 0.5, t)
+		points.append(Vector3(OVAL_STRAIGHT_HALF + cos(angle) * OVAL_TURN_RADIUS, 0.0, sin(angle) * OVAL_TURN_RADIUS))
+	for i: int in range(straight_steps):
+		var t: float = float(i) / float(straight_steps)
+		points.append(Vector3(lerpf(OVAL_STRAIGHT_HALF, -OVAL_STRAIGHT_HALF, t), 0.0, -OVAL_TURN_RADIUS))
+	for i: int in range(turn_steps):
+		var t: float = float(i) / float(turn_steps)
+		var angle: float = lerpf(-PI * 0.5, -PI * 1.5, t)
+		points.append(Vector3(-OVAL_STRAIGHT_HALF + cos(angle) * OVAL_TURN_RADIUS, 0.0, sin(angle) * OVAL_TURN_RADIUS))
+	return points
+
+
+func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var t2: float = t * t
+	var t3: float = t2 * t
+	return 0.5 * (
+		(2.0 * p1)
+		+ (-p0 + p2) * t
+		+ (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+		+ (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+	)
 
 
 func _build_road_mesh(curve: Curve3D) -> void:
@@ -403,7 +463,7 @@ func _build_road_mesh(curve: Curve3D) -> void:
 	road_mesh.name = "RoadMesh"
 	road_mesh.mesh = st.commit()
 	var road_mat := StandardMaterial3D.new()
-	road_mat.albedo_color = Color(0.18, 0.19, 0.22, 1.0)
+	road_mat.albedo_color = track_data.road_color if track_data != null else Color(0.18, 0.19, 0.22, 1.0)
 	road_mat.roughness = 0.85
 	road_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	road_mesh.material_override = road_mat
@@ -450,13 +510,15 @@ func _build_border_strip(curve: Curve3D, lateral_offset: float, color: Color) ->
 	add_child(strip)
 
 
-func _build_start_finish_line() -> void:
+func _build_start_finish_line(curve: Curve3D) -> void:
 	var line := MeshInstance3D.new()
 	line.name = "StartFinishLine"
 	var box := BoxMesh.new()
-	box.size = Vector3(1.1, 0.05, TRACK_WIDTH)
+	box.size = Vector3(TRACK_WIDTH, 0.05, 1.1)
 	line.mesh = box
-	line.position = Vector3(-OVAL_STRAIGHT_HALF, 0.04, OVAL_TURN_RADIUS)
+	var xf: Transform3D = curve.sample_baked_with_rotation(0.0, true)
+	line.transform = xf
+	line.position.y = 0.04
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.96, 0.96, 0.96, 1.0)
 	line.material_override = mat
@@ -608,12 +670,49 @@ func _create_placeholder_car(car: CarData) -> Dictionary:
 	vfx_freeze.visible = false
 	root.add_child(vfx_freeze)
 
+	# 4. Domo protetor do Escudo
+	var vfx_shield := MeshInstance3D.new()
+	var shield_mesh := SphereMesh.new()
+	shield_mesh.radius = 1.95
+	shield_mesh.height = 2.1
+	vfx_shield.mesh = shield_mesh
+	vfx_shield.position = Vector3(0.0, 0.72, 0.0)
+	var shield_mat := StandardMaterial3D.new()
+	shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shield_mat.albedo_color = Color(0.28, 0.94, 0.56, 0.34)
+	shield_mat.emission_enabled = true
+	shield_mat.emission = Color(0.25, 0.9, 0.55, 1.0)
+	shield_mat.emission_energy_multiplier = 1.7
+	vfx_shield.material_override = shield_mat
+	vfx_shield.visible = false
+	root.add_child(vfx_shield)
+
+	# 5. Pulso de Recuperação
+	var vfx_recovery := MeshInstance3D.new()
+	var rec_mesh := CylinderMesh.new()
+	rec_mesh.top_radius = 1.65
+	rec_mesh.bottom_radius = 1.65
+	rec_mesh.height = 0.25
+	vfx_recovery.mesh = rec_mesh
+	vfx_recovery.position = Vector3(0.0, 0.35, 0.0)
+	var rec_mat := StandardMaterial3D.new()
+	rec_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rec_mat.albedo_color = Color(0.86, 0.52, 1.0, 0.65)
+	rec_mat.emission_enabled = true
+	rec_mat.emission = Color(0.86, 0.52, 1.0, 1.0)
+	rec_mat.emission_energy_multiplier = 2.4
+	vfx_recovery.material_override = rec_mat
+	vfx_recovery.visible = false
+	root.add_child(vfx_recovery)
+
 	return {
 		"root": root,
 		"vfx": {
 			"turbo": vfx_turbo,
 			"missile": vfx_missile,
 			"freeze": vfx_freeze,
+			"shield": vfx_shield,
+			"recovery": vfx_recovery,
 		},
 	}
 
@@ -640,6 +739,8 @@ func _sync_car_vfx() -> void:
 		var turbo_node: MeshInstance3D = vfx["turbo"]
 		var missile_node: MeshInstance3D = vfx["missile"]
 		var freeze_node: MeshInstance3D = vfx["freeze"]
+		var shield_node: MeshInstance3D = vfx["shield"]
+		var recovery_node: MeshInstance3D = vfx["recovery"]
 
 		turbo_node.visible = state.has_active_effect_type(CardData.EffectType.TURBO)
 		if turbo_node.visible:
@@ -650,6 +751,14 @@ func _sync_car_vfx() -> void:
 			missile_node.scale = Vector3.ONE * pulse
 
 		freeze_node.visible = state.has_active_effect_type(CardData.EffectType.FREEZE)
+
+		shield_node.visible = state.has_active_effect_type(CardData.EffectType.SHIELD)
+		if shield_node.visible:
+			shield_node.scale = Vector3.ONE * (0.96 + 0.06 * sin(simulation.elapsed_time * 8.0))
+
+		recovery_node.visible = state.has_active_effect_type(CardData.EffectType.RECOVERY)
+		if recovery_node.visible:
+			recovery_node.scale = Vector3(pulse, 1.0, pulse)
 
 
 func _consume_new_events() -> void:
@@ -980,6 +1089,8 @@ func _update_hud() -> void:
 			state_tag = "LIMITE %d/%d" % [slot.uses_this_race, slot.card.max_uses_per_race]
 		elif slot.cooldown_remaining > 0.0:
 			state_tag = "RECARGA %.1fs" % slot.cooldown_remaining
+		elif slot.card.effect_type == CardData.EffectType.RECOVERY and not player.has_debuff():
+			state_tag = "AGUARD. DEBUFF"
 		else:
 			state_tag = "PRONTO (%d/%d)" % [slot.uses_this_race, slot.card.max_uses_per_race]
 

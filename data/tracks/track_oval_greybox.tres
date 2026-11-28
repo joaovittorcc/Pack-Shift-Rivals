@@ -6,6 +6,10 @@
 script = ExtResource("1_track_script")
 id = "track_oval_greybox"
 display_name = "Circuito Oval Greybox"
+description = "Equilibrado entre retas e duas curvas suaves."
+layout_shape = 0
 total_laps = 2
 lap_length = 240.0
 curve_zones = Array[Vector3]([Vector3(0.18, 0.45, 0.85), Vector3(0.68, 0.95, 0.85)])
+ground_color = Color(0.24, 0.29, 0.26, 1)
+road_color = Color(0.18, 0.19, 0.22, 1)

@@ -46,6 +46,14 @@ func evaluate_bot(sim: RaceSimulation, bot_index: int) -> void:
 
 		var should_use: bool = false
 		match slot.card.effect_type:
+			CardData.EffectType.RECOVERY:
+				# Prioridade máxima: limpa debuff assim que for atingido por Míssil/Gelo!
+				if bot.has_debuff():
+					should_use = true
+			CardData.EffectType.SHIELD:
+				# Ativa Escudo preventivamente quando está liderando ou na reta final.
+				if progress >= 0.35 and distance_gap <= 5.0 and not bot.has_active_effect_type(CardData.EffectType.SHIELD):
+					should_use = true
 			CardData.EffectType.TURBO:
 				# Usa Turbo em reta após 4s ou na reta final.
 				if sim.elapsed_time >= 4.0 and curvature < 0.2 and not bot.has_active_effect_type(CardData.EffectType.TURBO):

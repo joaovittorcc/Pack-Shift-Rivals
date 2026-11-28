@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TrackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/track_data.gd" id="1_track_script"]
+
+[resource]
+script = ExtResource("1_track_script")
+id = "track_plaza_technical"
+display_name = "Circuito Técnico da Praça (Curvas)"
+description = "Chicanes e curvas fechadas que valorizam controle e aceleração."
+layout_shape = 2
+total_laps = 2
+lap_length = 230.0
+curve_zones = Array[Vector3]([Vector3(0.08, 0.28, 0.95), Vector3(0.34, 0.54, 1.0), Vector3(0.6, 0.78, 0.95), Vector3(0.84, 0.96, 0.9)])
+ground_color = Color(0.28, 0.25, 0.22, 1)
+road_color = Color(0.2, 0.2, 0.23, 1)

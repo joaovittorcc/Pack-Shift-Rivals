@@ -37,6 +37,8 @@ static func create_new() -> PlayerProfile:
 		"card_turbo": 3,
 		"card_missile": 2,
 		"card_freeze": 2,
+		"card_shield": 2,
+		"card_recovery": 2,
 	}
 	profile.races_played = 0
 	profile.races_won = 0

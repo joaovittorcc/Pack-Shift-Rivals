@@ -35,3 +35,11 @@ Registro dos testes executados por marco. Nenhuma tarefa deve ser marcada como c
 - [x] Save/Load offline em `user://` preserva estado completo e recupera automaticamente de `.bak` se corrompido.
 - [x] Boot headless das 3 cenas (`main_menu.tscn`, `city_hub.tscn`, `race_greybox.tscn`) com `0` erros.
 - [x] Playtest visual completo do loop M2 aprovado pelo criador (`"Testei aqui e funciona"`, 2026-11-28).
+
+## Casos Técnicos Executados para M3 (`P2-01` + `P2-02`, 2026-11-28)
+
+- [x] `Escudo` bloqueia Míssil recebido, consome o escudo, mantém velocidade do alvo e contabiliza uso do atacante.
+- [x] `Recuperação` é recusada sem consumir estoque se não houver debuff, e limpa Gelo/Míssil imediatamente quando há debuff.
+- [x] Pistas contrastantes: `Vento GT` vence `Sirocco GT` na `Avenida do Porto` (`37.65s` vs `38.27s`), e `Sirocco GT` vence `Vento GT` no `Circuito Técnico da Praça` (`34.55s` vs `35.48s`).
+- [x] Catálogo expandido (6 carros, 5 cartas, 3 pistas, 2 pacotes, 3 rivais) e boot headless de `city_hub.tscn` em 1ª pessoa com `0` erros.
+- [ ] Playtest visual da cidade em 1ª pessoa + 3 pistas + Escudo/Recuperação pelo criador.

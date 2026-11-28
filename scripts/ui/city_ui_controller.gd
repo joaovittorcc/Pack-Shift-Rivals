@@ -13,6 +13,7 @@ var _lbl_prompt: Label
 var _toast_panel: PanelContainer
 var _lbl_toast: Label
 var _toast_timer: float = 0.0
+var _crosshair: ColorRect
 
 var _modal_backdrop: ColorRect
 var _modal_panel: PanelContainer
@@ -69,6 +70,11 @@ func set_interact_prompt(text: String) -> void:
 	_lbl_prompt.text = text
 
 
+func set_crosshair_visible(is_visible: bool) -> void:
+	if _crosshair != null:
+		_crosshair.visible = is_visible and not _modal_open
+
+
 func show_toast(text: String, color: Color = Color(0.85, 0.95, 1.0, 1.0)) -> void:
 	if _toast_panel == null or _lbl_toast == null:
 		return
@@ -102,7 +108,7 @@ func refresh_hud() -> void:
 	elif prof.get_unscanned_car_ids().size() > 0:
 		_lbl_objective.text = "Dica: Você tem %d miniatura(s) nova(s) aguardando o SCANNER em casa!" % prof.get_unscanned_car_ids().size()
 	else:
-		_lbl_objective.text = "WASD: Andar  |  E: Interagir  |  Tab: Álbum  |  Scroll: Zoom  |  Esc: Menu"
+		_lbl_objective.text = "1ª Pessoa 3D: WASD Andar · Shift Correr · Mouse Olhar · E Interagir · Tab Álbum · Esc Pausa"
 
 
 func close_all_modals() -> void:
@@ -113,6 +119,7 @@ func close_all_modals() -> void:
 	refresh_hud()
 	if city_hub != null:
 		city_hub.refresh_home_shelf()
+		city_hub.recapture_mouse()
 
 
 # --- 1. LOJA E ABERTURA DE PACOTES ---
@@ -547,15 +554,16 @@ func _render_rival_modal() -> void:
 	card_hdr.modulate = Color(1.0, 0.78, 0.35, 1.0)
 	_modal_content.add_child(card_hdr)
 
-	var card_row := HBoxContainer.new()
-	card_row.add_theme_constant_override("separation", 10)
+	var card_row := HFlowContainer.new()
+	card_row.add_theme_constant_override("h_separation", 10)
+	card_row.add_theme_constant_override("v_separation", 8)
 	_modal_content.add_child(card_row)
 
 	for card: CardData in GameState.catalog.cards_list:
 		var qty: int = GameState.profile.get_card_count(card.id)
 		var is_equipped: bool = _selected_card_ids.has(card.id)
 		var btn := Button.new()
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(220.0, 56.0)
 		btn.text = "%s%s ×%d\n%s" % [
 			"[EQUIPADA] " if is_equipped else "",
 			card.display_name,
@@ -724,6 +732,20 @@ func _build_hud() -> void:
 	_lbl_prompt.add_theme_font_size_override("font_size", 18)
 	_lbl_prompt.modulate = Color(1.0, 0.92, 0.45, 1.0)
 	_prompt_panel.add_child(_lbl_prompt)
+
+	# Mira central discreta para exploração em primeira pessoa
+	_crosshair = ColorRect.new()
+	_crosshair.anchor_left = 0.5
+	_crosshair.anchor_right = 0.5
+	_crosshair.anchor_top = 0.5
+	_crosshair.anchor_bottom = 0.5
+	_crosshair.offset_left = -3.0
+	_crosshair.offset_right = 3.0
+	_crosshair.offset_top = -3.0
+	_crosshair.offset_bottom = 3.0
+	_crosshair.color = Color(1.0, 1.0, 1.0, 0.78)
+	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_crosshair)
 
 
 func _build_modal_shell() -> void:

@@ -72,6 +72,26 @@ class CompetitorState extends RefCounted:
 		return false
 
 
+	func consume_one_shield() -> bool:
+		for i: int in range(active_effects.size()):
+			if active_effects[i].effect_type == CardData.EffectType.SHIELD and active_effects[i].remaining_time > 0.0:
+				active_effects.remove_at(i)
+				return true
+		return false
+
+
+	func clear_all_debuffs() -> int:
+		var removed: int = 0
+		var kept: Array[ActiveEffect] = []
+		for eff: ActiveEffect in active_effects:
+			if eff.speed_multiplier < 1.0:
+				removed += 1
+			else:
+				kept.append(eff)
+		active_effects = kept
+		return removed
+
+
 var track: TrackData
 var competitors: Array[CompetitorState] = []
 var bot_controller: RaceBotController
@@ -172,6 +192,37 @@ func use_card(competitor_index: int, slot_index: int, target_index: int = -1) ->
 	slot.uses_this_race += 1
 	slot.cooldown_remaining = slot.card.cooldown_seconds
 
+	var is_offensive: bool = slot.card.target_mode == CardData.TargetMode.OPPONENT
+	if is_offensive and target.consume_one_shield():
+		_recompute_speed_multiplier(target)
+		var blocked_msg: String = "%s bloqueou %s de %s com Escudo!" % [
+			target.car.display_name,
+			slot.card.display_name,
+			actor.car.display_name,
+		]
+		var block_ev: Dictionary = {
+			"tick": current_tick,
+			"time": elapsed_time,
+			"type": "shield_blocked",
+			"actor_index": competitor_index,
+			"target_index": resolved_target_idx,
+			"card_id": slot.card.id,
+			"card_name": slot.card.display_name,
+			"effect_type": slot.card.effect_type,
+			"accent_color": Color(0.32, 0.92, 0.58, 1.0),
+			"message": blocked_msg,
+		}
+		events.append(block_ev)
+		return {
+			"accepted": true,
+			"blocked_by_shield": true,
+			"reason": "",
+			"event": block_ev,
+		}
+
+	if slot.card.effect_type == CardData.EffectType.RECOVERY:
+		actor.clear_all_debuffs()
+
 	var effect := ActiveEffect.new()
 	effect.card_id = slot.card.id
 	effect.card_name = slot.card.display_name
@@ -188,6 +239,8 @@ func use_card(competitor_index: int, slot_index: int, target_index: int = -1) ->
 		verb = "disparou Míssil em"
 	elif slot.card.effect_type == CardData.EffectType.FREEZE:
 		verb = "congelou"
+	elif slot.card.effect_type == CardData.EffectType.RECOVERY:
+		verb = "limpou penalidades com"
 
 	var msg: String = "%s %s %s!" % [actor.car.display_name, verb, slot.card.display_name]
 	if resolved_target_idx != competitor_index:
@@ -209,6 +262,7 @@ func use_card(competitor_index: int, slot_index: int, target_index: int = -1) ->
 
 	return {
 		"accepted": true,
+		"blocked_by_shield": false,
 		"reason": "",
 		"event": ev,
 	}
@@ -373,6 +427,8 @@ func _validate_card_use(competitor_index: int, slot_index: int, target_index: in
 		return {"ok": false, "reason": "Limite por corrida atingido (%d/%d)!" % [slot.uses_this_race, slot.card.max_uses_per_race]}
 	if slot.cooldown_remaining > 0.0:
 		return {"ok": false, "reason": "%s em recarga (%.1fs)." % [slot.card.display_name, slot.cooldown_remaining]}
+	if slot.card.effect_type == CardData.EffectType.RECOVERY and not actor.has_debuff():
+		return {"ok": false, "reason": "Recuperação exige um efeito negativo ativo."}
 
 	var resolved_target: int = competitor_index
 	if slot.card.target_mode == CardData.TargetMode.OPPONENT:

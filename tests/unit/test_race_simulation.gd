@@ -18,9 +18,12 @@ func _initialize() -> void:
 	_test_unused_cards_preserved_in_stock()
 	_test_freeze_slows_opponent_temporarily()
 	_test_bot_activates_cards_deterministically_across_fps()
+	_test_shield_blocks_incoming_missile()
+	_test_recovery_requires_and_clears_debuff()
+	_test_contrasting_tracks_favor_different_same_class_cars()
 
 	if _failures == 0:
-		print("RESULTADO: TODOS OS 10 TESTES PASSARAM (0 falhas).")
+		print("RESULTADO: TODOS OS 13 TESTES PASSARAM (0 falhas).")
 		quit(0)
 	else:
 		printerr("RESULTADO: %d FALHA(S) ENCONTRADA(S)." % _failures)
@@ -306,4 +309,79 @@ func _test_bot_activates_cards_deterministically_across_fps() -> void:
 		str(bot_used),
 		sim_60.competitors[0].finish_time,
 		sim_60.competitors[1].finish_time,
+	])
+
+
+func _test_shield_blocks_incoming_missile() -> void:
+	print("- [11/13] Escudo bloqueia Míssil recebido, consome Escudo e mantém velocidade...")
+	var fx: Dictionary = _load_fixtures()
+	var shield := load("res://data/cards/card_shield.tres") as CardData
+	var missile := load("res://data/cards/card_missile.tres") as CardData
+
+	var sim := RaceSimulation.new()
+	sim.setup(fx["track"], _typed_cars(fx["cars"]), 0)
+	sim.set_competitor_loadout(0, [shield], [2])
+	sim.set_competitor_loadout(1, [missile], [2])
+	for _t: int in range(120):
+		sim.step_tick()
+
+	var sh_res: Dictionary = sim.use_card(0, 0)
+	_assert_true(sh_res["accepted"], "Escudo deve ativar.")
+	_assert_true(sim.competitors[0].has_active_effect_type(CardData.EffectType.SHIELD), "Jogador deve estar com Escudo ativo.")
+
+	var ms_res: Dictionary = sim.use_card(1, 0, 0)
+	_assert_true(ms_res["accepted"] and ms_res.get("blocked_by_shield", false), "Míssil deve ser bloqueado pelo Escudo.")
+	_assert_true(not sim.competitors[0].has_debuff(), "Jogador protegido NÃO pode levar debuff de Míssil.")
+	_assert_true(not sim.competitors[0].has_active_effect_type(CardData.EffectType.SHIELD), "Escudo deve ser consumido após absorver o ataque.")
+	_assert_true(sim.competitors[1].card_slots[0].uses_this_race == 1, "Míssil bloqueado ainda consome o uso do atacante.")
+	print("  OK")
+
+
+func _test_recovery_requires_and_clears_debuff() -> void:
+	print("- [12/13] Recuperação recusa sem debuff e limpa Gelo/Míssil imediatamente...")
+	var fx: Dictionary = _load_fixtures()
+	var recovery := load("res://data/cards/card_recovery.tres") as CardData
+	var freeze := load("res://data/cards/card_freeze.tres") as CardData
+
+	var sim := RaceSimulation.new()
+	sim.setup(fx["track"], _typed_cars(fx["cars"]), 0)
+	sim.set_competitor_loadout(0, [recovery], [2])
+	sim.set_competitor_loadout(1, [freeze], [2])
+	for _t: int in range(120):
+		sim.step_tick()
+
+	var invalid: Dictionary = sim.use_card(0, 0)
+	_assert_true(not invalid["accepted"], "Recuperação sem debuff deve ser recusada.")
+	_assert_true(sim.competitors[0].card_slots[0].stock_remaining == 2, "Recusa não pode descontar estoque.")
+
+	var fr_res: Dictionary = sim.use_card(1, 0, 0)
+	_assert_true(fr_res["accepted"] and sim.competitors[0].has_debuff(), "Jogador deve estar congelado.")
+
+	var ok_rec: Dictionary = sim.use_card(0, 0)
+	_assert_true(ok_rec["accepted"], "Recuperação sob debuff deve ser aceita.")
+	_assert_true(not sim.competitors[0].has_debuff(), "Debuff deve ser limpo imediatamente.")
+	_assert_true(sim.competitors[0].speed_multiplier > 1.05, "Recuperação deve conceder breve impulso de retomada.")
+	print("  OK")
+
+
+func _test_contrasting_tracks_favor_different_same_class_cars() -> void:
+	print("- [13/13] Pistas contrastantes: Vento GT vence no Porto, Sirocco GT vence na Praça...")
+	var port := load("res://data/tracks/track_port_highway.tres") as TrackData
+	var tech := load("res://data/tracks/track_plaza_technical.tres") as TrackData
+	var vento := load("res://data/cars/car_vento_gt.tres") as CarData # Classe B, vel 78 / curves 66
+	var sirocco := load("res://data/cars/car_sirocco_gt.tres") as CarData # Classe B, vel 73 / curves 88
+
+	var sim_port := RaceSimulation.new()
+	sim_port.setup(port, [vento, sirocco], 0)
+	_run_to_finish(sim_port)
+
+	var sim_tech := RaceSimulation.new()
+	sim_tech.setup(tech, [vento, sirocco], 0)
+	_run_to_finish(sim_tech)
+
+	_assert_true(sim_port.get_winner().car.id == "car_vento_gt", "Avenida do Porto deve favorecer Vento GT (alta velocidade).")
+	_assert_true(sim_tech.get_winner().car.id == "car_sirocco_gt", "Circuito Técnico deve favorecer Sirocco GT (curvas).")
+	print("  OK | Porto: %s (%.2fs vs %.2fs) | Praça: %s (%.2fs vs %.2fs)" % [
+		sim_port.get_winner().car.display_name, sim_port.competitors[0].finish_time, sim_port.competitors[1].finish_time,
+		sim_tech.get_winner().car.display_name, sim_tech.competitors[0].finish_time, sim_tech.competitors[1].finish_time,
 	])

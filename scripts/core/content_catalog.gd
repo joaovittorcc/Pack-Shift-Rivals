@@ -16,10 +16,14 @@ const CARD_PATHS: Array[String] = [
 	"res://data/cards/card_turbo.tres",
 	"res://data/cards/card_missile.tres",
 	"res://data/cards/card_freeze.tres",
+	"res://data/cards/card_shield.tres",
+	"res://data/cards/card_recovery.tres",
 ]
 
 const TRACK_PATHS: Array[String] = [
 	"res://data/tracks/track_oval_greybox.tres",
+	"res://data/tracks/track_port_highway.tres",
+	"res://data/tracks/track_plaza_technical.tres",
 ]
 
 const PACK_PATHS: Array[String] = [
@@ -29,6 +33,8 @@ const PACK_PATHS: Array[String] = [
 
 const RIVAL_PATHS: Array[String] = [
 	"res://data/challenges/rival_corner_01.tres",
+	"res://data/challenges/rival_port_02.tres",
+	"res://data/challenges/rival_tech_03.tres",
 ]
 
 const CLASS_ORDER: Dictionary = {

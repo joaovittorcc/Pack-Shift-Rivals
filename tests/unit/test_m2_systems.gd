@@ -37,11 +37,12 @@ func _assert_true(condition: bool, message: String) -> void:
 
 
 func _test_catalog_loaded(catalog: ContentCatalog) -> void:
-	print("- [1/6] Catálogo carrega 6 carros, 3 cartas, 2 pacotes e 1 rival...")
+	print("- [1/6] Catálogo carrega 6 carros, 5 cartas, 3 pistas, 2 pacotes e 3 rivais...")
 	_assert_true(catalog.cars_list.size() == 6, "Esperado 6 carros, obtido %d." % catalog.cars_list.size())
-	_assert_true(catalog.cards_list.size() == 3, "Esperado 3 cartas, obtido %d." % catalog.cards_list.size())
+	_assert_true(catalog.cards_list.size() == 5, "Esperado 5 cartas, obtido %d." % catalog.cards_list.size())
+	_assert_true(catalog.tracks_by_id.size() == 3, "Esperado 3 pistas, obtido %d." % catalog.tracks_by_id.size())
 	_assert_true(catalog.packs_list.size() == 2, "Esperado 2 pacotes, obtido %d." % catalog.packs_list.size())
-	_assert_true(catalog.rivals_list.size() == 1, "Esperado 1 rival, obtido %d." % catalog.rivals_list.size())
+	_assert_true(catalog.rivals_list.size() == 3, "Esperado 3 rivais, obtido %d." % catalog.rivals_list.size())
 	print("  OK")
 
 
@@ -79,10 +80,14 @@ func _test_pack_purchase_and_insufficient_funds(catalog: ContentCatalog) -> void
 	_assert_true(r1["items"].size() == 1, "Pacote de miniaturas deve retornar 1 item.")
 	_assert_true(prof.packs_opened == 1, "Contador de pacotes deve ser 1.")
 
-	var cards_before: int = prof.get_card_count("card_turbo") + prof.get_card_count("card_missile") + prof.get_card_count("card_freeze")
+	var cards_before: int = 0
+	for c: CardData in catalog.cards_list:
+		cards_before += prof.get_card_count(c.id)
 	var r2: Dictionary = PackService.buy_and_open_pack(prof, catalog, card_pack, rng)
 	_assert_true(r2["ok"], "Compra de pacote de cartas deve ter sucesso.")
-	var cards_after: int = prof.get_card_count("card_turbo") + prof.get_card_count("card_missile") + prof.get_card_count("card_freeze")
+	var cards_after: int = 0
+	for c: CardData in catalog.cards_list:
+		cards_after += prof.get_card_count(c.id)
 	_assert_true(cards_after == cards_before + 3, "Pacote de cartas deve somar exatamente 3 cartas ao estoque.")
 
 	# Zera moedas e verifica recusa limpa

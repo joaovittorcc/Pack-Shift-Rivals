@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_port_02"
+display_name = "Marina do Porto"
+title_tagline = "\"Na Avenida do Porto quem manda é velocidade final. Traz escudo se não quiser levar míssil!\""
+max_class = "B"
+track_id = "track_port_highway"
+car_id = "car_vento_gt"
+card_ids = Array[String](["card_turbo", "card_missile", "card_shield"])
+card_stocks = Array[int]([2, 1, 1])
+win_reward = 140
+participation_reward = 40
+accent_color = Color(0.24, 0.74, 1, 1)

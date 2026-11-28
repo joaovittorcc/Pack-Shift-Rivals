@@ -35,3 +35,12 @@ Registro oficial das decisões **confirmadas** pelo criador. Em caso de conflito
   - **Duplicatas de miniatura:** acumulam contagem na coleção (`×2`, `×3`...) e concedem bônus de `+25` moedas por duplicata.
   - **Recompensas do Rival Lucas (Classe B):** `+120` moedas por vitória e `+35` moedas por participação (evita travamento da economia).
   - **Save offline:** `user://save_v1.json` com `schema_version = 1`, escrita atômica via `.tmp` e backup automático `.bak`.
+
+## 2026-11-28 — Câmera em Primeira Pessoa na Cidade + Início do Marco M3
+
+- **Exploração da cidade / casa / loja:** **3D em Primeira Pessoa** (`WASD` + `Shift` correr + mouse para olhar + `E` interagir), confirmado explicitamente pelo criador.
+- **Corridas:** mantêm a visão **3D isométrica/inclinada dinâmica** com troca automática de ângulos (`C` trava de perto no carro, `V` pula ângulo, scroll faz zoom).
+- **M3 (`P2-01` e `P2-02`) `[PROPOSTA]`:**
+  - 3 pistas contrastantes: `Circuito Oval Greybox`, `Avenida do Porto` (velocidade) e `Circuito Técnico da Praça` (curvas).
+  - 5 cartas consumíveis: `Turbo`, `Míssil`, `Gelo`, `Escudo` (bloqueia 1 ataque por `4.5s`) e `Recuperação` (limpa debuff ativo + `+15%` por `1.2s`; recusa sem debuff ativo).
+  - 3 rivais Classe B no bairro (`Lucas da Esquina`, `Marina do Porto`, `Kaio da Praça`), um para cada pista.

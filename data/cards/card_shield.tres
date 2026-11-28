@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/card_data.gd" id="1_card_script"]
+
+[resource]
+script = ExtResource("1_card_script")
+id = "card_shield"
+display_name = "Escudo"
+description = "Bloqueia 1 Míssil ou Gelo recebido por 4.5s (máx. 1x)"
+card_class = "B"
+rarity = "incomum"
+effect_type = 3
+target_mode = 0
+speed_multiplier = 1.0
+duration_seconds = 4.5
+max_uses_per_race = 1
+cooldown_seconds = 5.0
+accent_color = Color(0.32, 0.92, 0.58, 1)
