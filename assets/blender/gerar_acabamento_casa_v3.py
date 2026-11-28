@@ -78,6 +78,10 @@ def create_materials(folder):
     paint = .007*np.sin(36*x+12*y) + .008*np.cos(25*y-9*x) + grain
     clay = .026*np.sin(2*x+3*y) + .009*np.cos(54*x)*np.sin(49*y) + grain
     stone = .024*np.cos(4*x-3*y)+.016*np.sin(8*y+7*x)+grain
+    pixel_y, pixel_x = np.indices((size, size))
+    row = pixel_y//22
+    joint = (pixel_y%22 < 2) | ((pixel_x + 25*(row%2))%50 < 2)
+    masonry = grain + .044*np.sin(5*row+3*(pixel_x//50)) - .16*joint
     palette = {}
     for name, color, roughness, pattern, normal_strength in [
         ("Carvalho", "9B603B", .64, wood, 3.8),
@@ -85,15 +89,17 @@ def create_materials(folder):
         ("Reboco_quente", "E0C5AA", .81, paint, 7.0),
         ("Terracota", "AB522F", .77, clay, 6.0),
         ("Pedra_areia", "A3998B", .84, stone, 7.0),
+        ("Alvenaria_rodape", "AF9384", .82, masonry, 3.5),
     ]:
         mat = material(name, color, roughness)
         texture_material(mat, color, pattern, folder, normal_strength)
         palette[name] = mat
     palette["Metal_grafite"] = material("Metal_grafite", "35404A", .48, .20)
-    palette["Junta_concreto"] = material("Junta_concreto", "8D8374", .92)
     palette["Folha_escura"] = material("Folha_escura", "50753B", .83)
     palette["Folha_clara"] = material("Folha_clara", "779645", .81)
     palette["Flor"] = material("Flor", "BD5850", .76)
+    palette["Flor_cor de brasa"] = material("Flor_cor de brasa", "E78449", .72)
+    palette["Folha_nova"] = material("Folha_nova", "9AB44E", .79)
     return palette
 
 
@@ -234,33 +240,31 @@ def build_finish(palette):
             mesh("Folha de vaso",verts,[(0,1,2),(0,2,3)],"Folha_escura" if i%2 else "Folha_clara",
                  [(0,0),(0,1),(1,1),(1,0)])
 
-    def roof_tiles(cx, half, base, rise):
-        strips = 31
-        pitch = 10.68/strips
+    def roof_tiles(cx, half, base, rise, span_low=-3.84, span=10.68, facing_street=False):
+        strips = math.ceil(span/.35)
+        pitch = span/strips
         courses = math.ceil(half/.53)
         for side in (-1,1):
-            # O telhado da garagem termina na parede do sobrado.
-            limit = 2.79 if cx < 0 and side > 0 else half
             for course in range(courses):
                 inner,outer = course*half/courses, (course+1)*half/courses
-                if inner >= limit:
-                    break
                 verts,faces,uvs = [],[],[]
                 for lane in range(strips):
-                    cy = -3.84 + (lane+.5)*pitch
+                    cy = span_low + (lane+.5)*pitch
                     start = len(verts)
-                    for distance,lip in ((inner,.012),(min(outer+.045,limit),.0)):
+                    for distance,lip in ((inner,.012),(min(outer+.045,half),.0)):
                         for step in range(7):
                             fraction=step/6
                             across=math.cos(math.pi*(1-fraction))*pitch*.52
                             crown=.030+.103*math.sin(math.pi*fraction)
                             z=base+rise*(1-distance/half)+.105+crown+lip
-                            verts.append((cx+side*distance,cy+across,z))
+                            longitudinal, transverse = cx+side*distance, cy+across
+                            point = (transverse, longitudinal, z) if facing_street else (longitudinal, transverse, z)
+                            verts.append(point)
                             uvs.append(((distance+cx)*1.12,(cy+across)*.86))
                     for step in range(6):
                         a=start+step
                         face=(a,a+7,a+8,a+1)
-                        faces.append(face if side>0 else face[::-1])
+                        faces.append(face if (side>0) != facing_street else face[::-1])
                 obj=mesh("Fiada de telhas curvas",verts,faces,"Terracota",uvs)
                 for face in obj.data.polygons:
                     face.use_smooth=True
@@ -287,13 +291,13 @@ def build_finish(palette):
     box("Degrau da entrada", (0,-3.68,.12), (1.47,.36,.13), "Pedra_areia", .018)
 
     for x, width in ((-6.65,.70),(-1.75,.70),(1.45,1.65),(6.47,.94)):
-        box("Rodapé externo", (x,-3.531,.43), (width,.10,.76), "Pedra_areia", .017)
-    box("Rodapé sob janela", (4.2,-3.531,.43), (3.55,.10,.76), "Pedra_areia", .017)
+        box("Rodapé externo", (x,-3.531,.43), (width,.10,.76), "Alvenaria_rodape", .017)
+    box("Rodapé sob janela", (4.2,-3.531,.43), (3.55,.10,.76), "Alvenaria_rodape", .017)
     box("Cornija do térreo", (2.65,-3.59,3.27), (8.85,.25,.18), "Reboco_quente", .028)
     box("Acabamento da sacada", (.8,-4.83,3.34), (3.94,.12,.20), "Pedra_areia", .024)
     box("Apoio de mão da sacada", (.8,-4.80,4.34), (3.68,.13,.105), "Carvalho", .024)
 
-    for cx, half, base, rise in ((2.8,4.55,6.30,1.35),(-4.2,3.15,3.20,.85)):
+    for cx, half, base, rise in ((2.8,4.55,6.30,1.35),):
         roof_tiles(cx, half, base, rise)
         for side in (-1, 1):
             for front in (-3.91,6.88):
@@ -307,15 +311,48 @@ def build_finish(palette):
             x = cx+half*offset
             box("Condutor pluvial", (x,6.76,base*.5), (.096,.095,base-.16),
                 "Metal_grafite", .023)
+    # Cumeeira paralela à rua para as fiadas da garagem ficarem visíveis da calçada.
+    ridge, run, eave, rise = 1.49, 5.38, 3.22, 1.12
+    x0, x1 = -7.30, -1.42
+    roof_tiles(ridge, run, eave, rise, x0, x1-x0, facing_street=True)
+    for direction in (-1, 1):
+        edge = ridge + direction*run
+        corners = [(x0,ridge,eave+rise+.07),(x1,ridge,eave+rise+.07),
+                   (x1,edge,eave+.07),(x0,edge,eave+.07)]
+        deck = corners + [(x,y,z-.13) for x,y,z in corners]
+        faces = [(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)]
+        if direction < 0:
+            faces = [face[::-1] for face in faces]
+        mesh("Base da água do telhado", deck, faces, "Carvalho", [(x*.7,y*.7) for x,y,_ in deck])
+        box("Calha da garagem", ((x0+x1)*.5,edge,eave-.044),(x1-x0+.14,.174,.15),
+            "Metal_grafite", .029)
+        box("Testeira horizontal da garagem", ((x0+x1)*.5,edge+.06*direction,eave+.057),
+            (x1-x0,.155,.146), "Carvalho", .023)
+        beam("Testeira lateral da garagem", (x0,ridge,eave+rise+.047),(x0,edge,eave+.047),
+             .13,.17,"Carvalho",.027)
+        for i in range(12):
+            x = x0+.22+i*.48
+            beam("Caibro aparente da garagem", (x,edge,eave-.080),
+                 (x,edge-direction*.46,eave+.052),.101,.094,"Carvalho",.014)
+    beam("Cumeeira cerâmica da garagem", (x0-.05,ridge,eave+rise+.195),
+         (x1+.05,ridge,eave+rise+.195),.19,.155,"Terracota",.041)
+    mesh("Empena da garagem", [(x0+.13,ridge-run,eave-.12),(x0+.13,ridge,eave+rise),
+         (x0+.13,ridge+run,eave-.12)], [(0,1,2)], "Reboco_quente", [(0,0),(2.6,1),(5.3,0)])
 
     for x in (-6.43,-1.97):
         box("Perfil do portal da garagem", (x,-3.557,1.51), (.14,.16,2.84),
             "Metal_grafite", .018)
     box("Travessa sobre portão", (-4.2,-3.556,2.85), (4.55,.16,.14),
         "Metal_grafite", .018)
-    for y in (-4.60,-5.65,-6.70):
-        box("Junta da entrada da garagem", (-4.2,y,.131), (4.88,.018,.004),
-            "Junta_concreto", 0)
+    for index, y in enumerate((-3.98,-4.99,-6.0,-7.01)):
+        for side in (-1,1):
+            offset = side*(1.214 + .012*(index%2))
+            box("Placa de acesso à garagem",(-4.2+offset,y,.095),(2.40,.938,.088),
+                "Pedra_areia",.027)
+    for y in (-3.96,-4.90,-5.84,-6.78,-7.68):
+        box("Laje do caminho da entrada", (0,y,.091),(1.36,.866,.087),"Pedra_areia",.029)
+    box("Difusor da entrada de veículos",(-4.2,-3.99,3.074),(.92,.267,.078),
+        "LED_ambar",.027)
 
     box("Fundo da coleção", (-4.2,6.287,2.455), (4.74,.065,1.12), "Tinta_marinho")
     for x in (-6.56,-1.83):
@@ -390,36 +427,104 @@ def build_finish(palette):
     tube("Coluna da arandela da entrada", (-.94,-3.59,1.86), (-.94,-3.59,2.12), .052, "Metal_grafite", 14)
     box("Vidro da arandela da entrada", (-.94,-3.65,1.867), (.135,.119,.228), "LED_ambar", .016)
 
+    garden(mesh, tube, box, palette, root)
+
+
+def garden(mesh, tube, box, palette, root):
     rng = np.random.default_rng(260)
-    for x,y,z in ((2.1,-5.11,.47),(3.35,-5.08,.47),(4.72,-5.09,.46),(5.98,-5.04,.45)):
-        for i in range(35):
-            theta = rng.uniform(0, math.tau)
-            radius = rng.uniform(.31,.48)
-            height = rng.uniform(-.14,.34)
-            p = (x+math.cos(theta)*radius, y+math.sin(theta)*radius, z+height)
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1, location=p)
+    geometry = {}
+
+    def leaf(start, angle, length, width, rise, material, bank=0.0):
+        vertices, faces = geometry.setdefault(material, ([], []))
+        x, y, z = start
+        dx, dy = math.cos(angle), math.sin(angle)
+        first = len(vertices)
+        vertices.extend([
+            (x, y, z), (x+.44*dx*length-dy*width, y+.44*dy*length+dx*width, z+rise*.49+bank),
+            (x+dx*length, y+dy*length, z+rise),
+            (x+.49*dx*length+dy*width, y+.49*dy*length-dx*width, z+rise*.40-bank),
+            (x+.50*dx*length, y+.50*dy*length, z+rise*.60+width*.30),
+        ])
+        faces.extend(tuple(first+i for i in face) for face in ((0,1,4),(1,2,4),(2,3,4),(3,0,4)))
+
+    def crown(center, size, count):
+        x, y, z = center
+        directions = ((-.27,.15,-.09),(.24,.08,.11),(.06,-.29,.12),(.02,.12,.30))
+        for i, (ox,oy,oz) in enumerate(directions):
+            point = (x+ox*size[0],y+oy*size[1],z+oz*size[2])
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=point)
             obj = bpy.context.object
-            obj.name = "Folhagem de jardim"
+            obj.name = "Volume interno da copa"
             for vertex in obj.data.vertices:
-                for axis, size in enumerate((.15,.085,.065)):
-                    vertex.co[axis] *= size * rng.uniform(.83,1.16)
-            obj.rotation_euler = (0,rng.uniform(-.55,.55),theta)
-            obj.data.materials.append(palette["Folha_escura" if i%3 else "Folha_clara"])
-            obj.matrix_world = root @ obj.matrix_world
-        for i in range(9):
-            angle = i * 2.4
-            radius = rng.uniform(.25,.50)
-            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=.055,
-                location=(x+math.cos(angle)*radius,y+math.sin(angle)*radius,z+rng.uniform(.05,.36)))
-            obj = bpy.context.object
-            obj.name = "Flor de jardim"
-            obj.data.materials.append(palette["Flor"])
-            obj.matrix_world = root @ obj.matrix_world
+                perturbation = rng.uniform(.86,1.12)
+                for axis in range(3):
+                    vertex.co[axis] *= size[axis] * perturbation * .58
+            for face in obj.data.polygons:
+                face.use_smooth = True
+            obj.data.materials.append(palette["Folha_escura" if i%2 else "Folha_clara"])
+            obj.matrix_world = root @ Matrix.Translation(point)
+        for i in range(count):
+            azimuth = rng.uniform(0, math.tau)
+            height = rng.uniform(-.94, .98)
+            radius = math.sqrt(1-height*height) * rng.uniform(.43, .93)
+            start = (x+math.cos(azimuth)*radius*size[0], y+math.sin(azimuth)*radius*size[1],
+                     z+height*size[2])
+            leaf_colors = ("Folha_escura", "Folha_clara", "Folha_nova")
+            leaf(start, azimuth+rng.uniform(-.65,.65), rng.uniform(.21,.39)*size[0],
+                 rng.uniform(.10,.19)*size[0], rng.uniform(-.25,.29)*size[2], leaf_colors[i%3],
+                 rng.uniform(-.12,.12)*size[2])
+
+    for x,y,z,scale in ((2.13,-4.51,.59,.43),(3.28,-4.83,.57,.48),(4.72,-5.18,.58,.48),
+                        (6.10,-5.22,.67,.63),(-6.91,-5.20,.61,.50)):
+        tube("Galho do canteiro",(x,y,.095),(x+.07,y+.03,z+.08),.030,"Carvalho",9)
+        crown((x,y,z),(scale,scale*.89,scale*.73),115)
+        if 2 < x < 5:
+            for i in range(32):
+                angle = i*2.4
+                radius = rng.uniform(.22,.45)
+                center = (x+math.cos(angle)*radius,y+math.sin(angle)*radius,z+rng.uniform(.09,.30))
+                for petal in range(5):
+                    leaf(center, angle+petal*math.tau/5,.077,.031,-.012,
+                         "Flor" if i%3 else "Flor_cor de brasa")
+
+    tube("Tronco do jardim",(-7.00,-5.89,.08),(-6.97,-5.87,2.49),.122,"Carvalho",10)
+    for end in ((-7.41,-5.80,3.23),(-6.41,-5.53,3.44),(-7.02,-6.57,3.71),
+                (-6.68,-6.1,4.29),(-7.27,-5.19,3.86)):
+        tube("Ramo da árvore",(-6.97,-5.87,2.22),end,.064,"Carvalho",9)
+        crown(end,(.91,.83,.64),145)
+
+    tube("Vaso da entrada",(.93,-4.01,.10),(.93,-4.01,.47),.165,"Pedra_areia",18)
+    tube("Borda do vaso da entrada",(.93,-4.01,.435),(.93,-4.01,.489),.179,"Pedra_areia",18)
+    tube("Terra do vaso da entrada",(.93,-4.01,.49),(.93,-4.01,.498),.150,"Metal_grafite",18)
+    for i in range(13):
+        theta = i*2.4
+        leaf((.93+math.cos(theta)*.075,-4.01+math.sin(theta)*.075,.47),theta,
+             rng.uniform(.12,.33),rng.uniform(.032,.066),rng.uniform(.39,.90),
+             ("Folha_escura","Folha_clara","Folha_nova")[i%3])
+    box("Floreira da sacada", (-.82,-4.66,4.15), (.51,.34,.31), "Terracota",.036)
+    for i in range(63):
+        fall = rng.uniform(0,1.08)
+        leaf((-.81+rng.uniform(-.23,.23),-4.81-rng.uniform(.02,.19),4.30-fall),
+             rng.uniform(-math.pi,math.pi),rng.uniform(.12,.23),.085,-.068,
+             ("Folha_escura","Folha_clara","Folha_nova")[i%3])
+
+    # Baixa densidade nas bordas da grama e nos intervalos entre as placas.
+    for i in range(380):
+        if i < 160:
+            x, y = rng.uniform(-6.57,-1.83), (-4.49,-5.50,-6.51)[i%3] + rng.uniform(-.025,.025)
+        else:
+            x, y = rng.uniform(1.15,6.89), rng.uniform(-7.02,-4.55)
+        leaf((x,y,.083),rng.uniform(0,math.tau),.048,rng.uniform(.009,.014),
+             rng.uniform(.055,.115), "Folha_nova" if i%3 else "Folha_clara")
+
+    for material, (vertices, faces) in geometry.items():
+        mesh("Vegetação • " + material, vertices, faces, material, [(0,0)]*len(vertices))
 
 
 def base_meshes(house):
     replacements = {
         "CASA | Fachada e estrutura": ("Parede fundos superior", "Ripa telha", "Maçaneta"),
+        "CASA | Jardim": ("Entrada garagem", "Passo jardim", "Casa arbusto", "Casa flor"),
         "CASA | Garagem colecionador": (
             "Bancada", "Gaveteiro", "Puxador gaveta", "Monitor", "Tela PC", "Base monitor",
             "Teclado", "Mouse", "Scanner", "Cadeira", "Mesa pacotes", "Pé mesa pacotes",
@@ -443,7 +548,10 @@ def base_meshes(house):
             if obj.type != "MESH" or obj.name.startswith(("Portão garagem painel", "Porta madeira")):
                 continue  # As peças móveis continuam no modelo e controlador da cidade.
             name = obj.name.removeprefix("Casa | ")
-            if name.startswith(prefixes + ("Pé cadeira", "Base cadeira")):
+            garage_roof = group.name == "CASA | Fachada e estrutura" and obj.location.x < -1.5 and name.startswith(
+                ("Telhado terracota", "Cumeeira", "Casa empena")
+            )
+            if garage_roof or name.startswith(prefixes + ("Pé cadeira", "Base cadeira")):
                 obj.hide_set(True)
                 obj.hide_render = True
             else:
@@ -468,7 +576,7 @@ def furniture_collisions(details):
     solids = (
         "Assoalho", "Piso fosco", "Parede de destaque", "Parede dos fundos com vão",
         "Vidro do banheiro", "Forro do andar superior", "Rodapé externo", "Degrau da entrada",
-        "Pilar do jardim", "Travessa da grade",
+        "Pilar do jardim", "Travessa da grade", "Placa de acesso", "Laje do caminho", "Tronco do jardim",
         "Bancada contínua", "Gaveteiro da oficina", "Tampo da mesa de abertura",
         "Carrinho de ferramentas", "Estante alta", "Estrutura da estante vertical",
         "Prateleira lateral de carvalho", "Assento estofado", "Encosto de cadeira",

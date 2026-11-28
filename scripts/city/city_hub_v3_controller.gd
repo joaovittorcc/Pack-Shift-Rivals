@@ -357,9 +357,7 @@ func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
 			_garage_door = mi
 			_garage_door_open_pitch = mi.rotation.x
 			_add_house_door_collision(mi)
-			var bounds: AABB = mi.get_aabb()
-			var backing: MeshInstance3D = _add_box_to(mi, "GarageDoorBacking", bounds.get_center() + Vector3(0.0, 0.0, -0.024), Vector3(bounds.size.x, bounds.size.y, 0.022), Color(0.16, 0.18, 0.22))
-			backing.material_override = mi.get_active_material(0)
+			_build_garage_door_panels(mi)
 		elif mi.name == "Prop_PortaCasa":
 			_prepare_house_front_door(mi)
 		elif trimesh_sectors.has(mi.name):
@@ -379,6 +377,36 @@ func _add_house_door_collision(leaf: MeshInstance3D) -> void:
 	var body := StaticBody3D.new()
 	body.add_child(collider)
 	leaf.add_child(body)
+
+
+func _build_garage_door_panels(leaf: MeshInstance3D) -> void:
+	var bounds: AABB = leaf.get_aabb()
+	var finish := StandardMaterial3D.new()
+	finish.albedo_color = Color(0.25, 0.26, 0.30)
+	finish.roughness = 0.53
+	finish.metallic = 0.18
+	var backing_center: Vector3 = bounds.get_center()
+	backing_center.z = bounds.position.z
+	var backing_size := Vector3(bounds.size.x, bounds.size.y, 0.033)
+	var backing: MeshInstance3D = _add_box_to(leaf, "GarageDoorBacking", backing_center, backing_size, finish.albedo_color)
+	backing.material_override = finish
+	var panel_count: int = 10
+	var pitch: float = bounds.size.y / float(panel_count)
+	var rib := BoxMesh.new()
+	rib.size = Vector3(bounds.size.x - 0.024, pitch - 0.012, 0.028)
+	var panels := MultiMesh.new()
+	panels.transform_format = MultiMesh.TRANSFORM_3D
+	panels.mesh = rib
+	panels.instance_count = panel_count
+	for index: int in range(panel_count):
+		var center := Vector3(bounds.get_center().x, bounds.position.y + (float(index) + 0.5) * pitch, bounds.end.z - 0.016)
+		panels.set_instance_transform(index, Transform3D(Basis.IDENTITY, center))
+	var ribs := MultiMeshInstance3D.new()
+	ribs.name = "GarageDoorPanels"
+	ribs.multimesh = panels
+	ribs.material_override = finish
+	leaf.add_child(ribs)
+	leaf.mesh = null
 
 
 func _prepare_house_front_door(leaf: MeshInstance3D) -> void:
@@ -1168,10 +1196,7 @@ func _build_concept_art_polish() -> void:
 	_add_poster(decor, Vector3(-76.38, 2.28, 68.4), Vector3(0.05, 0.85, 1.3), Color(0.96, 0.28, 0.22, 1.0), Color(0.16, 0.26, 0.52, 1.0))
 	_add_poster(decor, Vector3(-76.38, 2.28, 65.8), Vector3(0.05, 0.85, 1.25), Color(1.0, 0.78, 0.16, 1.0), Color(0.12, 0.32, 0.44, 1.0))
 
-	# Vasos de plantas cartunescos na entrada da casa, garagem e canto interno
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-81.65, 0.36, 61.95), 0.2, 0.95)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-84.35, 0.36, 61.95), 1.4, 0.95)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-76.35, 0.36, 61.95), 2.1, 1.0)
+	# Os vasos da fachada fazem parte do modelo da casa.
 	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-76.75, 0.34, 71.3), 0.7, 0.9)
 
 	# B) LOJA 1 — MINIBOX (toldo amarelo vivo + ilhas de pacotes + 2 pedestais com carros girando)
