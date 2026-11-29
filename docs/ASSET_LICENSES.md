@@ -4,6 +4,7 @@ Controle obrigatório conforme `AGENTS.md` e `docs/PLANO_MESTRE.md` Seção 39.1
 
 | Asset / Pasta | Origem | Autor | Licença | Data | Observação |
 |---|---|---|---|---|---|
+| `assets/models/npcs/npc_boutique.glb` | V2 e prancha do treinador fornecidos pelo criador, refinados no Blender com `assets/blender/export_npc_boutique.py` | Projeto Pack Shift Rivals | Própria | 2026-11-29 | Rig, animação de espera, curativo, crachá e travas do colete originais |
 | `assets/models/cars/car_style_*.glb` (5 silhuetas 3D) | Criado no Blender 5.3 para este projeto | Projeto Pack Shift Rivals | Própria (100% original) | 2026-11-28 | Proporções originais, sem IP automotiva real |
 | `scripts/core/pbr_material_factory.gd` (texturas PBR) | Procedural (Godot `FastNoiseLite`) | Projeto Pack Shift Rivals | Própria (100% original) | 2026-11-28 | Asfalto, concreto, madeira, piso, reboco e grama |
 | `scripts/core/audio_manager.gd` (SFX e músicas) | Procedural (`AudioStreamWAV`) | Projeto Pack Shift Rivals | Própria (100% original) | 2026-11-28 | Sintetizado em tempo de execução |
@@ -25,5 +26,8 @@ Controle obrigatório conforme `AGENTS.md` e `docs/PLANO_MESTRE.md` Seção 39.1
 | `assets/city_props/nature/*.glb` (9 árvores/arbustos/flores/grama) | Ultimate Stylized Nature Pack (Quaternius) | Quaternius (`quaternius.com`) | **CC0 1.0** (Domínio Público) | 2026-11-29 | Árvores Maple/Birch, arbustos floridos e moitas de flores na cidade/praça |
 | `assets/city_props/urban/trash_bin.glb` | Poly Pizza (`Trash Bin`) | CreativeTrio | **CC0 1.0** (Domínio Público) | 2026-11-29 | Lixeira de rua |
 | `assets/city_props/urban/trash_bag_grey.glb` | Poly Pizza (`trah bag grey`) | **Jens Kull** | **CC-BY** (Atribuição) | 2026-11-29 | Sacos de lixo cinza estilizados junto a caçambas/becos (crédito mantido a Jens Kull) |
+| `assets/ui/main_menu/*` (`logo_oficial.png`, `menu_bg_fallback.png`, `oval_track_clean_patch.png`, `oval_track_occluders.png`, `hover_flag_pixel.png`, molduras 9-patch e fonte BMFont `rivals_pixel_font.fnt/.png`) | Arte oficial aprovada do projeto + gerador próprio `generate_menu_ui_assets.py` | Projeto Pack Shift Rivals | Própria (100% original) | 2026-11-29 | Menu Principal definitivo (logo oficial preservada byte a byte, fallback estático, patch limpo do oval, bandeirinha de hover, molduras 9-patch e fonte pixel art PT-BR própria) |
+| `assets/video/main_menu_bg.ogv` | Vídeo oficial fornecido pelo criador convertido via FFmpeg para Ogg Theora sem áudio em loop contínuo | Projeto Pack Shift Rivals | Própria | 2026-11-29 | Fundo animado do Rivals Café (`1280×720`, 24 fps, loop suave sem áudio) |
+| `assets/audio/menu/*.wav` (5 SFX de UI + `menu_cafe_theme.wav`) | Sintetizado via `assets/audio/menu/generate_menu_audio.py` | Projeto Pack Shift Rivals | Própria (100% original) | 2026-11-29 | Efeitos táteis normalizados e trilha original em loop do Rivals Café (44.1 kHz PCM 16-bit) |
 
 > **Para novos downloads gratuitos (Kenney, Quaternius, Poly Haven, AmbientCG, Mixamo, Poly Pizza):** adicionar uma linha acima informando link exato e licença (`CC0` / `CC-BY` / `Standard`) antes de commitar.

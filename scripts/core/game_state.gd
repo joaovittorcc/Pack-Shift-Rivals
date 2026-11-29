@@ -42,7 +42,14 @@ func has_saved_game() -> bool:
 	return SaveService.has_save()
 
 
-func start_new_game() -> void:
+func has_valid_saved_game() -> bool:
+	if not SaveService.has_save():
+		return false
+	var res: Dictionary = SaveService.load_profile(catalog)
+	return bool(res.get("ok", false)) and res.get("profile", null) != null
+
+
+func prepare_new_game_state() -> void:
 	SaveService.delete_save()
 	profile = PlayerProfile.create_new()
 	pending_race.clear()
@@ -51,10 +58,9 @@ func start_new_game() -> void:
 	inbox_messages.clear()
 	has_saved_city_pos = false
 	save_now()
-	go_to_city()
 
 
-func continue_game() -> bool:
+func prepare_continue_state() -> bool:
 	var res: Dictionary = SaveService.load_profile(catalog)
 	if res.get("ok", false):
 		profile = res["profile"] as PlayerProfile
@@ -62,6 +68,17 @@ func continue_game() -> bool:
 		last_race_report.clear()
 		session_transactions.clear()
 		inbox_messages.clear()
+		return true
+	return false
+
+
+func start_new_game() -> void:
+	prepare_new_game_state()
+	go_to_city()
+
+
+func continue_game() -> bool:
+	if prepare_continue_state():
 		go_to_city()
 		return true
 	return false
