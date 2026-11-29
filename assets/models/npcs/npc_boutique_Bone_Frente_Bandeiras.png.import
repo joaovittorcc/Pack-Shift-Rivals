@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://7u1q4dsj8o1n"
+uid="uid://dkuam8jbx36bw"
 path="res://.godot/imported/npc_boutique_Bone_Frente_Bandeiras.png-18ecc82d02abeda55c7b3e91e7c2b061.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "356e4853271675646c9e9c4763322156"
 }
 
 [deps]
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
