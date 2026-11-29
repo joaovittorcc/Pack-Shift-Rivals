@@ -35,14 +35,14 @@ var _objective_hint_unread: bool = false
 const VIGNETTE_SHADER_CODE: String = """
 shader_type canvas_item;
 
-uniform float intensity : hint_range(0.0, 1.0) = 0.28;
-uniform float softness : hint_range(0.1, 1.0) = 0.56;
-uniform vec4 tint_color : source_color = vec4(0.02, 0.04, 0.11, 1.0);
+uniform float intensity : hint_range(0.0, 1.0) = 0.36;
+uniform float softness : hint_range(0.1, 1.0) = 0.52;
+uniform vec4 tint_color : source_color = vec4(0.02, 0.04, 0.12, 1.0);
 
 void fragment() {
 	vec2 uv = UV - vec2(0.5);
 	float dist = length(uv * vec2(1.18, 1.0));
-	float vig = smoothstep(0.42, 0.42 + softness, dist);
+	float vig = smoothstep(0.32, 0.32 + softness, dist);
 	COLOR = vec4(tint_color.rgb, vig * intensity);
 }
 """
@@ -116,8 +116,8 @@ func _ready() -> void:
 
 func set_sprint_vignette(sprint_01: float) -> void:
 	if _vignette_mat != null:
-		var base_val: float = 0.28
-		var target: float = lerpf(base_val, 0.46, clampf(sprint_01, 0.0, 1.0))
+		var base_val: float = 0.36
+		var target: float = lerpf(base_val, 0.56, clampf(sprint_01, 0.0, 1.0))
 		_vignette_mat.set_shader_parameter("intensity", target)
 
 
@@ -132,7 +132,7 @@ func _build_vignette() -> void:
 		sh.code = VIGNETTE_SHADER_CODE
 		_vignette_mat = ShaderMaterial.new()
 		_vignette_mat.shader = sh
-		_vignette_mat.set_shader_parameter("intensity", 0.28)
+		_vignette_mat.set_shader_parameter("intensity", 0.36)
 		_vignette_rect.material = _vignette_mat
 	add_child(_vignette_rect)
 

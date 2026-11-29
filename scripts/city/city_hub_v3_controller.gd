@@ -65,6 +65,7 @@ var _active_interactable: Dictionary = {}
 var _traffic_agents: Array[Dictionary] = []
 var _animated_npcs: Array[Dictionary] = []
 var _spinning_showcases: Array[Node3D] = []
+var _ambient_air_particles: GPUParticles3D = null
 var _anim_clock: float = 0.0
 
 var _yaw: float = 0.0
@@ -117,6 +118,9 @@ func _physics_process(delta: float) -> void:
 
 	if _scanner_ring != null:
 		_scanner_ring.rotate_y(delta * 1.6)
+
+	if _ambient_air_particles != null and is_instance_valid(_ambient_air_particles):
+		_ambient_air_particles.global_position = Vector3(ppos.x, ppos.y + 2.2, ppos.z)
 
 	if _ui != null:
 		_ui.update_hud_player(ppos, _yaw, delta)
@@ -1384,6 +1388,11 @@ func _build_concept_art_polish() -> void:
 		Vector3(-6.2, 0.32, 6.2), Vector3(6.2, 0.32, 6.2),
 	]:
 		_spawn_prop_glb(decor, PROP_PLANT, fpos, fpos.x * 0.3, 1.15)
+
+	# G) PROPS VIVOS DE CIDADE, VAPOR ESTILO NY, NATUREZA E PARTÍCULAS ATMOSFÉRICAS
+	var living_root: Node3D = _city_root if _city_root != null else self
+	var living_res: Dictionary = CityV3LivingProps.populate(living_root, _manifest)
+	_ambient_air_particles = living_res.get("air_particles") as GPUParticles3D
 
 
 func _spawn_animated_npc(

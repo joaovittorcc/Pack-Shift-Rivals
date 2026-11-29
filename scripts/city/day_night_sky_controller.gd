@@ -23,7 +23,7 @@ uniform float day_factor : hint_range(0.0, 1.0) = 1.0;
 uniform float sunset_factor : hint_range(0.0, 1.0) = 0.0;
 uniform float night_factor : hint_range(0.0, 1.0) = 0.0;
 uniform float cloud_time = 0.0;
-uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.46;
+uniform float cloud_coverage : hint_range(0.0, 1.0) = 0.47;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -97,36 +97,40 @@ void sky() {
 		}
 	}
 
-	// Nuvens brancas fofinhas e bem definidas em movimento contínuo (estilo cartoon/simulador)
-	if (dir.y > 0.015) {
-		vec2 cloud_uv = dir.xz / (dir.y + 0.28);
-		vec2 drift_a = vec2(cloud_time * 0.024, cloud_time * 0.008);
-		vec2 drift_b = vec2(cloud_time * 0.038, -cloud_time * 0.006);
+	// Nuvens cartunescas pesadas, volumosas e bem baixas no horizonte
+	if (dir.y > 0.002) {
+		vec2 cloud_uv = dir.xz / (dir.y + 0.11);
+		vec2 drift_a = vec2(cloud_time * 0.018, cloud_time * 0.006);
+		vec2 drift_b = vec2(cloud_time * 0.030, -cloud_time * 0.005);
 
-		float n1 = fbm(cloud_uv * 0.95 + drift_a);
-		float n2 = fbm(cloud_uv * 2.1 - drift_b);
-		float cloud_val = n1 * 0.72 + n2 * 0.28;
+		float n1 = fbm(cloud_uv * 0.92 + drift_a);
+		float n2 = fbm(cloud_uv * 1.95 - drift_b);
+		float n3 = fbm(cloud_uv * 3.4 + drift_a * 1.4);
+		float cloud_val = n1 * 0.54 + n2 * 0.32 + n3 * 0.14;
 
-		float thresh = 1.0 - cloud_coverage;
-		float cloud_mask = smoothstep(thresh + 0.02, thresh + 0.14, cloud_val);
-		float horizon_fade = smoothstep(0.015, 0.11, dir.y);
+		// Camada extra baixa na linha do horizonte para enquadrar os prédios
+		float low_band = smoothstep(0.24, 0.02, dir.y) * 0.09;
+		float thresh = (1.0 - cloud_coverage) - low_band;
+		// Borda cartunesca marcada (sem ficar borrada demais)
+		float cloud_mask = smoothstep(thresh + 0.015, thresh + 0.044, cloud_val);
+		float horizon_fade = smoothstep(0.002, 0.042, dir.y);
 		cloud_mask *= horizon_fade;
 
-		// Topo branco brilhante + sombra inferior estilizada bem suave
-		float lit_edge = smoothstep(thresh + 0.04, thresh + 0.17, n1);
+		// Topo branco cremoso + barriga azulada/violeta bem estilizada
+		float rim_highlight = smoothstep(thresh + 0.04, thresh + 0.14, n1 * 0.68 + dir.y * 0.34);
 		vec3 day_cloud_lit = vec3(1.0, 1.0, 1.0);
-		vec3 day_cloud_shade = vec3(0.78, 0.88, 0.99);
-		vec3 sunset_cloud_lit = vec3(1.0, 0.82, 0.56);
-		vec3 sunset_cloud_shade = vec3(0.68, 0.38, 0.48);
-		vec3 night_cloud = vec3(0.12, 0.18, 0.32);
+		vec3 day_cloud_shade = vec3(0.68, 0.83, 0.99);
+		vec3 sunset_cloud_lit = vec3(1.0, 0.86, 0.56);
+		vec3 sunset_cloud_shade = vec3(0.68, 0.38, 0.56);
+		vec3 night_cloud = vec3(0.09, 0.14, 0.28);
 
-		vec3 c_lit = mix(night_cloud * 1.35, day_cloud_lit, day_factor);
+		vec3 c_lit = mix(night_cloud * 1.38, day_cloud_lit, day_factor);
 		c_lit = mix(c_lit, sunset_cloud_lit, sunset_factor);
-		vec3 c_shade = mix(night_cloud * 0.8, day_cloud_shade, day_factor);
+		vec3 c_shade = mix(night_cloud * 0.84, day_cloud_shade, day_factor);
 		c_shade = mix(c_shade, sunset_cloud_shade, sunset_factor);
 
-		vec3 cloud_col = mix(c_shade, c_lit, lit_edge);
-		col = mix(col, cloud_col, cloud_mask * 0.96);
+		vec3 cloud_col = mix(c_shade, c_lit, rim_highlight);
+		col = mix(col, cloud_col, cloud_mask * 0.98);
 	} else {
 		vec3 gcol = mix(ground_color * 0.2, ground_color, day_factor);
 		col = mix(hor_col, gcol, clamp(-dir.y * 5.0, 0.0, 1.0));
@@ -136,6 +140,21 @@ void sky() {
 		col *= 0.45;
 	}
 	COLOR = col;
+}
+"""
+
+const CLOUD_3D_SHADER_CODE: String = """
+shader_type spatial;
+render_mode unshaded, cull_back, fog_disabled;
+
+uniform vec3 top_color : source_color = vec3(1.0, 1.0, 1.0);
+uniform vec3 bottom_color : source_color = vec3(0.76, 0.87, 0.99);
+
+void fragment() {
+	vec3 world_n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float cel = smoothstep(-0.35, 0.38, world_n.y);
+	float mid_step = mix(cel, smoothstep(-0.08, 0.16, world_n.y), 0.45);
+	ALBEDO = mix(bottom_color, top_color, mid_step);
 }
 """
 
@@ -150,16 +169,25 @@ var _env: Environment
 var _sky_mat: ShaderMaterial
 var _night_lights: Array[OmniLight3D] = []
 var _night_lamp_mats: Array[StandardMaterial3D] = []
+var _cloud_clusters: Array[Dictionary] = []
+var _cloud_3d_mat: ShaderMaterial
 var _cloud_clock: float = 0.0
 
 
 func _ready() -> void:
 	_build_sky_and_sun()
+	_build_3d_cartoon_clouds()
 	_apply_time_of_day()
 
 
 func _process(delta: float) -> void:
 	_cloud_clock += delta
+	for cl: Dictionary in _cloud_clusters:
+		var node: Node3D = cl["node"] as Node3D
+		if is_instance_valid(node):
+			node.position.x += float(cl["speed"]) * delta
+			if node.position.x > 210.0:
+				node.position.x = -210.0
 	if not cycle_paused:
 		var next_time: float = time_of_day + (24.0 / DAY_DURATION_SECONDS) * delta
 		if next_time >= 24.0:
@@ -296,6 +324,59 @@ func _build_sky_and_sun() -> void:
 	add_child(_world_env)
 
 
+func _build_3d_cartoon_clouds() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var cloud_root := Node3D.new()
+	cloud_root.name = "LowCartoonClouds3D"
+	add_child(cloud_root)
+
+	var sh := Shader.new()
+	sh.code = CLOUD_3D_SHADER_CODE
+	_cloud_3d_mat = ShaderMaterial.new()
+	_cloud_3d_mat.shader = sh
+
+	var puff_mesh := SphereMesh.new()
+	puff_mesh.radius = 1.0
+	puff_mesh.height = 1.65
+	puff_mesh.radial_segments = 16
+	puff_mesh.rings = 8
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4042
+	for c_idx: int in range(34):
+		var cluster := Node3D.new()
+		cluster.name = "CartoonCloud_%02d" % c_idx
+		# Nuvens cartunescas fofas, pesadas e baixas pairando sobre os quarteirões
+		var cx: float = rng.randf_range(-195.0, 195.0)
+		var cz: float = rng.randf_range(-185.0, 185.0)
+		var cy: float = rng.randf_range(29.0, 48.0)
+		cluster.position = Vector3(cx, cy, cz)
+		cluster.rotation.y = rng.randf_range(-0.45, 0.45)
+		cloud_root.add_child(cluster)
+
+		var puff_count: int = rng.randi_range(6, 10)
+		var spread: float = rng.randf_range(9.0, 16.0)
+		for p_i: int in range(puff_count):
+			var puff := MeshInstance3D.new()
+			puff.mesh = puff_mesh
+			puff.material_override = _cloud_3d_mat
+			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var t_idx: float = float(p_i) / float(puff_count - 1)
+			var px: float = (t_idx - 0.5) * spread * 1.45 + rng.randf_range(-1.8, 1.8)
+			var pz: float = rng.randf_range(-spread * 0.36, spread * 0.36)
+			var py: float = (1.0 - absf(t_idx - 0.5) * 1.65) * 2.8 + rng.randf_range(-0.5, 1.0)
+			var r_scale: float = rng.randf_range(4.8, 8.2) * (1.18 if (p_i >= 2 and p_i <= puff_count - 3) else 0.82)
+			puff.position = Vector3(px, py, pz)
+			puff.scale = Vector3(r_scale * 1.18, r_scale * 0.94, r_scale)
+			cluster.add_child(puff)
+
+		_cloud_clusters.append({
+			"node": cluster,
+			"speed": rng.randf_range(1.1, 2.3),
+		})
+
+
 func _apply_time_of_day() -> void:
 	if _sun == null or _env == null:
 		return
@@ -352,3 +433,15 @@ func _apply_time_of_day() -> void:
 	for m: StandardMaterial3D in _night_lamp_mats:
 		if is_instance_valid(m):
 			m.emission_energy_multiplier = lerpf(0.35, 3.2, street_strength)
+
+	if _cloud_3d_mat != null:
+		var top_day := Color(1.0, 1.0, 1.0, 1.0)
+		var bot_day := Color(0.75, 0.88, 1.0, 1.0)
+		var top_sunset := Color(1.0, 0.88, 0.62, 1.0)
+		var bot_sunset := Color(0.70, 0.42, 0.60, 1.0)
+		var top_night := Color(0.28, 0.36, 0.60, 1.0)
+		var bot_night := Color(0.14, 0.19, 0.36, 1.0)
+		var top_col3d: Color = top_night.lerp(top_day, day_f).lerp(top_sunset, sunset_f * 0.9)
+		var bot_col3d: Color = bot_night.lerp(bot_day, day_f).lerp(bot_sunset, sunset_f * 0.9)
+		_cloud_3d_mat.set_shader_parameter("top_color", top_col3d)
+		_cloud_3d_mat.set_shader_parameter("bottom_color", bot_col3d)
