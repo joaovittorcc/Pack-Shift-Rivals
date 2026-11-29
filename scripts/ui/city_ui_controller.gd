@@ -5,8 +5,12 @@ extends CanvasLayer
 ## Álbum com Filtros, Bar Rota 88, Campeonatos de 8 Carros, Loadout e Opções.
 
 var city_hub: Node3D
+var use_legacy_hud: bool = false
+var hud_overlay: CityHudOverlay
 
 var _ui_root: Control
+var _legacy_top_panel: PanelContainer
+var _legacy_obj_panel: PanelContainer
 var _lbl_coins: Label
 var _lbl_collection: Label
 var _lbl_objective: Label
@@ -73,16 +77,31 @@ func is_modal_open() -> bool:
 	return _modal_open
 
 
+func is_any_ui_open() -> bool:
+	return _modal_open or (hud_overlay != null and hud_overlay.is_overlay_open())
+
+
+func configure_hud_city_data(manifest: Dictionary, gps_destinations: Array[Dictionary], sky: DayNightSkyController) -> void:
+	if hud_overlay != null:
+		hud_overlay.city_hub = city_hub
+		hud_overlay.configure_city_data(manifest, gps_destinations, sky)
+
+
+func update_hud_player(world_pos: Vector3, yaw_rad: float, delta: float) -> void:
+	if hud_overlay != null:
+		hud_overlay.update_player_state(world_pos, yaw_rad, delta)
+
+
 func set_interact_prompt(text: String) -> void:
 	if _prompt_panel == null or _lbl_prompt == null:
 		return
-	_prompt_panel.visible = not text.is_empty() and not _modal_open
+	_prompt_panel.visible = not text.is_empty() and not is_any_ui_open()
 	_lbl_prompt.text = text
 
 
 func set_crosshair_visible(is_visible: bool) -> void:
 	if _crosshair != null:
-		_crosshair.visible = is_visible and not _modal_open
+		_crosshair.visible = is_visible and not is_any_ui_open()
 
 
 func show_toast(text: String, color: Color = Color(0.85, 0.95, 1.0, 1.0)) -> void:
@@ -97,6 +116,8 @@ func show_toast(text: String, color: Color = Color(0.85, 0.95, 1.0, 1.0)) -> voi
 func refresh_hud() -> void:
 	if GameState == null or GameState.profile == null:
 		return
+	if hud_overlay != null:
+		hud_overlay.refresh_all()
 	var prof: PlayerProfile = GameState.profile
 	var total_cars: int = GameState.catalog.cars_list.size()
 	var owned_unique: int = prof.owned_cars.size()
@@ -118,7 +139,7 @@ func refresh_hud() -> void:
 	elif prof.get_unscanned_car_ids().size() > 0:
 		_lbl_objective.text = "Dica: %d miniatura(s) nova(s) aguardando o SCANNER em casa! | WASD + Shift + Mouse + E" % prof.get_unscanned_car_ids().size()
 	else:
-		_lbl_objective.text = "1ª Pessoa 3D: WASD Andar · Shift Correr · Mouse Olhar · E Interagir · Tab Álbum · Esc Pausa"
+		_lbl_objective.text = "1ª Pessoa 3D: WASD Andar · Shift Correr · Mouse Olhar · E Interagir · Tab Mochila · Esc Pausa"
 
 
 func close_all_modals() -> void:
@@ -130,7 +151,8 @@ func close_all_modals() -> void:
 	refresh_hud()
 	if city_hub != null:
 		city_hub.refresh_home_shelf()
-		city_hub.recapture_mouse()
+		if not is_any_ui_open():
+			city_hub.recapture_mouse()
 
 
 # --- 1. AS 3 LOJAS E ABERTURA DE PACOTES (COM PREVIEW 3D) ---
@@ -980,18 +1002,38 @@ func _build_hud() -> void:
 	_ui_root.theme = UIThemeFactory.create_game_theme()
 	add_child(_ui_root)
 
-	var top_panel := PanelContainer.new()
-	top_panel.anchor_left = 0.0
-	top_panel.anchor_right = 1.0
-	top_panel.offset_left = 14.0
-	top_panel.offset_top = 10.0
-	top_panel.offset_right = -14.0
-	top_panel.offset_bottom = 60.0
-	_ui_root.add_child(top_panel)
+	# Nova HUD Retrô Moderna + Celular + Mochila [Tab] + Mapa [M]
+	hud_overlay = CityHudOverlay.new()
+	hud_overlay.name = "RetroCityHudOverlay"
+	hud_overlay.city_hub = city_hub
+	hud_overlay.visible = not use_legacy_hud
+	hud_overlay.overlay_state_changed.connect(func(blocking: bool) -> void:
+		if blocking:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			set_interact_prompt("")
+			set_crosshair_visible(false)
+		elif city_hub != null and not _modal_open:
+			city_hub.recapture_mouse()
+	)
+	hud_overlay.inspect_car_3d_requested.connect(func(car: CarData) -> void:
+		open_car_inspect_3d(car)
+	)
+	_ui_root.add_child(hud_overlay)
+
+	# Fallback de desenvolvimento da HUD antiga (oculto por padrão)
+	_legacy_top_panel = PanelContainer.new()
+	_legacy_top_panel.anchor_left = 0.0
+	_legacy_top_panel.anchor_right = 1.0
+	_legacy_top_panel.offset_left = 14.0
+	_legacy_top_panel.offset_top = 10.0
+	_legacy_top_panel.offset_right = -14.0
+	_legacy_top_panel.offset_bottom = 60.0
+	_legacy_top_panel.visible = use_legacy_hud
+	_ui_root.add_child(_legacy_top_panel)
 
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 18)
-	top_panel.add_child(top_row)
+	_legacy_top_panel.add_child(top_row)
 
 	_lbl_coins = Label.new()
 	_lbl_coins.modulate = Color(1.0, 0.86, 0.3, 1.0)
@@ -1012,26 +1054,28 @@ func _build_hud() -> void:
 	btn_menu.pressed.connect(open_pause_menu)
 	top_row.add_child(btn_menu)
 
-	var obj_panel := PanelContainer.new()
-	obj_panel.anchor_left = 0.0
-	obj_panel.anchor_right = 1.0
-	obj_panel.offset_left = 14.0
-	obj_panel.offset_top = 66.0
-	obj_panel.offset_right = -14.0
-	obj_panel.offset_bottom = 102.0
-	_ui_root.add_child(obj_panel)
+	_legacy_obj_panel = PanelContainer.new()
+	_legacy_obj_panel.anchor_left = 0.0
+	_legacy_obj_panel.anchor_right = 1.0
+	_legacy_obj_panel.offset_left = 14.0
+	_legacy_obj_panel.offset_top = 66.0
+	_legacy_obj_panel.offset_right = -14.0
+	_legacy_obj_panel.offset_bottom = 102.0
+	_legacy_obj_panel.visible = use_legacy_hud
+	_ui_root.add_child(_legacy_obj_panel)
 
 	_lbl_objective = Label.new()
 	_lbl_objective.modulate = Color(0.84, 0.92, 1.0, 1.0)
-	obj_panel.add_child(_lbl_objective)
+	_legacy_obj_panel.add_child(_lbl_objective)
 
 	_toast_panel = PanelContainer.new()
 	_toast_panel.anchor_left = 0.5
 	_toast_panel.anchor_right = 0.5
-	_toast_panel.offset_left = -300.0
-	_toast_panel.offset_right = 300.0
-	_toast_panel.offset_top = 112.0
-	_toast_panel.offset_bottom = 152.0
+	_toast_panel.offset_left = -280.0
+	_toast_panel.offset_right = 280.0
+	_toast_panel.offset_top = 24.0
+	_toast_panel.offset_bottom = 66.0
+	_toast_panel.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_pill_cyan.png", 14, 16, 6))
 	_toast_panel.visible = false
 	_ui_root.add_child(_toast_panel)
 
@@ -1045,18 +1089,19 @@ func _build_hud() -> void:
 	_prompt_panel.anchor_right = 0.5
 	_prompt_panel.anchor_top = 1.0
 	_prompt_panel.anchor_bottom = 1.0
-	_prompt_panel.offset_left = -260.0
-	_prompt_panel.offset_right = 260.0
-	_prompt_panel.offset_top = -68.0
+	_prompt_panel.offset_left = -240.0
+	_prompt_panel.offset_right = 240.0
+	_prompt_panel.offset_top = -66.0
 	_prompt_panel.offset_bottom = -20.0
+	_prompt_panel.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_pill_purple.png", 14, 16, 6, RetroHudTheme.COL_NAVY, RetroHudTheme.COL_PURPLE))
 	_prompt_panel.visible = false
 	_ui_root.add_child(_prompt_panel)
 
 	_lbl_prompt = Label.new()
 	_lbl_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lbl_prompt.add_theme_font_size_override("font_size", 18)
-	_lbl_prompt.modulate = Color(1.0, 0.92, 0.45, 1.0)
+	_lbl_prompt.add_theme_font_size_override("font_size", 17)
+	_lbl_prompt.modulate = RetroHudTheme.COL_GOLD
 	_prompt_panel.add_child(_lbl_prompt)
 
 	_crosshair = ColorRect.new()
@@ -1064,10 +1109,10 @@ func _build_hud() -> void:
 	_crosshair.anchor_right = 0.5
 	_crosshair.anchor_top = 0.5
 	_crosshair.anchor_bottom = 0.5
-	_crosshair.offset_left = -3.0
-	_crosshair.offset_right = 3.0
-	_crosshair.offset_top = -3.0
-	_crosshair.offset_bottom = 3.0
+	_crosshair.offset_left = -2.5
+	_crosshair.offset_right = 2.5
+	_crosshair.offset_top = -2.5
+	_crosshair.offset_bottom = 2.5
 	_crosshair.color = Color(1.0, 1.0, 1.0, 0.78)
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui_root.add_child(_crosshair)
@@ -1120,6 +1165,8 @@ func _build_modal_shell() -> void:
 
 
 func _open_modal(title: String) -> void:
+	if hud_overlay != null and hud_overlay.is_overlay_open():
+		hud_overlay.close_overlay()
 	_anim_active = false
 	_active_turntables.clear()
 	_modal_open = true
@@ -1129,6 +1176,7 @@ func _open_modal(title: String) -> void:
 	for child: Node in _modal_content.get_children():
 		child.queue_free()
 	set_interact_prompt("")
+	set_crosshair_visible(false)
 
 
 func _add_modal_footer_close(label: String) -> void:

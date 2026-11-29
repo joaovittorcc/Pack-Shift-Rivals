@@ -141,6 +141,7 @@ void sky() {
 
 ## Hora do dia em horas decimais (0.0 a 24.0). Começa às 10h30 (céu bem azul e vivo!).
 var time_of_day: float = 10.5
+var day_index: int = 0
 var cycle_paused: bool = false
 
 var _sun: DirectionalLight3D
@@ -160,13 +161,39 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_cloud_clock += delta
 	if not cycle_paused:
-		time_of_day = fposmod(time_of_day + (24.0 / DAY_DURATION_SECONDS) * delta, 24.0)
+		var next_time: float = time_of_day + (24.0 / DAY_DURATION_SECONDS) * delta
+		if next_time >= 24.0:
+			day_index += int(floor(next_time / 24.0))
+		time_of_day = fposmod(next_time, 24.0)
 	_apply_time_of_day()
 
 
 func set_time_of_day(hour_decimal: float) -> void:
 	time_of_day = fposmod(hour_decimal, 24.0)
 	_apply_time_of_day()
+
+
+func get_clock_hhmm() -> String:
+	var h: int = int(floor(time_of_day)) % 24
+	var m: int = int(floor((time_of_day - floor(time_of_day)) * 60.0)) % 60
+	return "%02d:%02d" % [h, m]
+
+
+func get_game_date_parts() -> Dictionary:
+	const WEEKDAYS: Array[String] = ["SÁB", "DOM", "SEG", "TER", "QUA", "QUI", "SEX"]
+	const MONTHS: Array[String] = ["NOV", "DEZ", "JAN", "FEV"]
+	var total_day: int = 28 + day_index
+	var month_idx: int = 0
+	var day_num: int = total_day
+	if day_num > 30:
+		day_num -= 30
+		month_idx = 1 + int((day_num - 1) / 31)
+		day_num = ((day_num - 1) % 31) + 1
+	return {
+		"weekday": WEEKDAYS[day_index % WEEKDAYS.size()],
+		"day": "%02d" % day_num,
+		"month": MONTHS[month_idx % MONTHS.size()],
+	}
 
 
 func advance_phase() -> String:

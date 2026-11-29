@@ -11,6 +11,8 @@ var profile: PlayerProfile
 var settings: SettingsService
 var pending_race: Dictionary = {}
 var last_race_report: Dictionary = {}
+var session_transactions: Array[Dictionary] = []
+var inbox_messages: Array[Dictionary] = []
 
 var saved_city_player_pos: Vector3 = Vector3(-79.5, 0.36, 68.5)
 var has_saved_city_pos: bool = false
@@ -45,6 +47,8 @@ func start_new_game() -> void:
 	profile = PlayerProfile.create_new()
 	pending_race.clear()
 	last_race_report.clear()
+	session_transactions.clear()
+	inbox_messages.clear()
 	has_saved_city_pos = false
 	save_now()
 	go_to_city()
@@ -56,6 +60,8 @@ func continue_game() -> bool:
 		profile = res["profile"] as PlayerProfile
 		pending_race.clear()
 		last_race_report.clear()
+		session_transactions.clear()
+		inbox_messages.clear()
 		go_to_city()
 		return true
 	return false
@@ -69,8 +75,125 @@ func buy_and_open_pack(pack_id: String) -> Dictionary:
 	var pack: PackData = catalog.get_pack(pack_id)
 	var result: Dictionary = PackService.buy_and_open_pack(profile, catalog, pack)
 	if result.get("ok", false):
+		if pack != null:
+			_record_transaction("Compra: %s" % pack.display_name, -pack.price)
+		var dup_bonus: int = 0
+		for raw_item: Variant in result.get("items", []):
+			if raw_item is Dictionary:
+				dup_bonus += int((raw_item as Dictionary).get("duplicate_bonus", 0))
+		if dup_bonus > 0:
+			_record_transaction("Bônus de duplicata", dup_bonus)
 		save_now()
 	return result
+
+
+func _record_transaction(title: String, delta_coins: int) -> void:
+	session_transactions.push_front({
+		"title": title,
+		"delta": delta_coins,
+		"balance_after": profile.coins if profile != null else 0,
+	})
+	if session_transactions.size() > 30:
+		session_transactions.pop_back()
+
+
+func push_inbox_message(sender: String, subject: String, body: String, timestamp: String = "") -> void:
+	inbox_messages.push_front({
+		"sender": sender,
+		"subject": subject,
+		"body": body,
+		"timestamp": timestamp,
+		"read": false,
+	})
+	if inbox_messages.size() > 30:
+		inbox_messages.pop_back()
+
+
+func get_unread_message_count() -> int:
+	var count: int = 0
+	for m: Dictionary in inbox_messages:
+		if not bool(m.get("read", false)):
+			count += 1
+	return count
+
+
+func mark_all_messages_read() -> void:
+	for m: Dictionary in inbox_messages:
+		m["read"] = true
+
+
+func get_active_objectives() -> Array[Dictionary]:
+	## Gera a lista real de missões/objetivos simultâneos a partir do perfil persistente.
+	var list: Array[Dictionary] = []
+	if profile == null or catalog == null:
+		return list
+
+	var total_cars: int = catalog.cars_list.size()
+	var owned_cars_count: int = profile.owned_cars.size()
+	var scanned_count: int = profile.get_scanned_car_ids().size()
+	var unscanned_count: int = profile.get_unscanned_car_ids().size()
+	var total_champs: int = catalog.get_championships().size()
+
+	if scanned_count == 0:
+		list.append({
+			"id": "obj_first_scan",
+			"title": "Digitalize sua primeira miniatura",
+			"description": "Vá até a bancada da Garagem em casa e passe uma miniatura no Scanner [E] para correr.",
+			"progress": "0/1",
+			"completed": false,
+			"category": "Oficina",
+		})
+	elif unscanned_count > 0:
+		list.append({
+			"id": "obj_pending_scan_%d" % unscanned_count,
+			"title": "Miniaturas aguardando Scanner",
+			"description": "Você tem %d miniatura(s) física(s) na coleção prontas para digitalizar na Garagem." % unscanned_count,
+			"progress": "%d/%d escaneadas" % [scanned_count, owned_cars_count],
+			"completed": false,
+			"category": "Oficina",
+		})
+
+	if profile.races_won == 0:
+		list.append({
+			"id": "obj_first_win",
+			"title": "Vença sua primeira corrida",
+			"description": "Desafie Lucas, Marina, Kaio nas ruas ou um rival no Bar Rota 88.",
+			"progress": "0/1 vitória",
+			"completed": false,
+			"category": "Corridas",
+		})
+
+	if owned_cars_count < mini(6, total_cars):
+		list.append({
+			"id": "obj_collect_six",
+			"title": "Expanda sua coleção",
+			"description": "Visite a MiniBox, Garagem Turbo Pro e Boutique Colecionador para abrir pacotes.",
+			"progress": "%d/6 carrinhos" % owned_cars_count,
+			"completed": false,
+			"category": "Coleção",
+		})
+
+	if total_champs > 0 and profile.trophies.size() < total_champs:
+		list.append({
+			"id": "obj_championship_trophy",
+			"title": "Conquiste o Rivals Cup",
+			"description": "Inscreva-se na Praça Central (8 carrinhos) e vença para ganhar troféus na estante.",
+			"progress": "%d/%d troféus" % [profile.trophies.size(), total_champs],
+			"completed": false,
+			"category": "Campeonato",
+		})
+
+	if owned_cars_count < total_cars and owned_cars_count >= mini(6, total_cars):
+		list.append({
+			"id": "obj_complete_album",
+			"title": "Complete o Álbum da Cidade",
+			"description": "Descubra todos os %d modelos originais da V1." % total_cars,
+			"progress": "%d/%d" % [owned_cars_count, total_cars],
+			"completed": false,
+			"category": "Coleção",
+		})
+
+	return list
 
 
 func scan_car(car_id: String) -> Dictionary:
@@ -133,15 +256,24 @@ func complete_pending_race(player_placement: int, used_cards: Dictionary) -> Dic
 		trophy_id
 	)
 	if outcome.get("applied", false):
+		var rname: String = rival.display_name if rival != null else "Rival"
+		var earned: int = int(outcome.get("coins_earned", 0))
+		if earned > 0:
+			_record_transaction("Corrida (%s · %dº)" % [rname, player_placement], earned)
+		if player_won:
+			var msg_body: String = "Você venceu %s e recebeu +%d moedas." % [rname, earned]
+			if bool(outcome.get("earned_new_trophy", false)):
+				msg_body += " Novo troféu exposto na estante da sua garagem!"
+			push_inbox_message("Liga Rivals", "Vitória em %s" % rname, msg_body)
 		save_now()
 		last_race_report = {
 			"player_won": player_won,
 			"player_placement": player_placement,
 			"is_championship": rival.is_championship if rival != null else false,
-			"coins_earned": outcome.get("coins_earned", 0),
+			"coins_earned": earned,
 			"spent_cards": outcome.get("spent_cards", {}),
 			"earned_new_trophy": outcome.get("earned_new_trophy", false),
-			"rival_name": rival.display_name if rival != null else "Rival",
+			"rival_name": rname,
 		}
 	return outcome
 

@@ -113,7 +113,10 @@ func _physics_process(delta: float) -> void:
 	if _scanner_ring != null:
 		_scanner_ring.rotate_y(delta * 1.6)
 
-	var ui_blocking: bool = _gps_open or (_ui != null and _ui.is_modal_open())
+	if _ui != null:
+		_ui.update_hud_player(ppos, _yaw, delta)
+
+	var ui_blocking: bool = _gps_open or (_ui != null and _ui.is_any_ui_open())
 	if ui_blocking:
 		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -143,6 +146,26 @@ func _unhandled_input(event: InputEvent) -> void:
 				_capture_mouse_if_allowed()
 		return
 
+	if _ui != null and _ui.hud_overlay != null and _ui.hud_overlay.is_overlay_open():
+		if event is InputEventKey and event.pressed and not event.echo:
+			var ok_key: Key = (event as InputEventKey).keycode
+			if ok_key == KEY_ESCAPE:
+				_ui.hud_overlay.handle_escape()
+				get_viewport().set_input_as_handled()
+			elif ok_key == KEY_TAB:
+				_ui.hud_overlay.toggle_backpack()
+				get_viewport().set_input_as_handled()
+			elif ok_key == KEY_M:
+				_ui.hud_overlay.toggle_map()
+				get_viewport().set_input_as_handled()
+			elif ok_key == KEY_J:
+				_ui.hud_overlay.open_missions_direct()
+				get_viewport().set_input_as_handled()
+			elif ok_key == KEY_P:
+				_ui.hud_overlay.open_phone("home")
+				get_viewport().set_input_as_handled()
+		return
+
 	if event is InputEventMouseButton and event.pressed:
 		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 			_capture_mouse_if_allowed()
@@ -166,12 +189,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			if AudioManager != null:
 				AudioManager.play_sfx("click")
 			if _ui != null:
+				_ui.refresh_hud()
 				_ui.show_toast("Horário alterado: %s" % clock_txt, Color(1.0, 0.88, 0.42, 1.0))
-		elif key == KEY_G or key == KEY_M:
-			_set_gps_open(true)
+		elif key == KEY_M or key == KEY_G:
+			if _ui != null and _ui.hud_overlay != null:
+				_ui.hud_overlay.toggle_map()
+			else:
+				_set_gps_open(true)
 		elif key == KEY_TAB or key == KEY_I:
-			if _ui != null:
+			if _ui != null and _ui.hud_overlay != null:
+				_ui.hud_overlay.toggle_backpack()
+			elif _ui != null:
 				_ui.open_album()
+		elif key == KEY_J:
+			if _ui != null and _ui.hud_overlay != null:
+				_ui.hud_overlay.open_missions_direct()
+		elif key == KEY_P:
+			if _ui != null and _ui.hud_overlay != null:
+				_ui.hud_overlay.open_phone("home")
 		elif key == KEY_ESCAPE:
 			if _ui != null:
 				_ui.open_pause_menu()
@@ -188,7 +223,7 @@ func recapture_mouse() -> void:
 func _capture_mouse_if_allowed() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	if not _gps_open and (_ui == null or not _ui.is_modal_open()):
+	if not _gps_open and (_ui == null or not _ui.is_any_ui_open()):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -1047,8 +1082,7 @@ func _update_nearest_interactable() -> void:
 
 	_active_interactable = best
 	if best.is_empty():
-		var clock_str: String = _sky_controller.get_formatted_clock() if _sky_controller != null else ""
-		_ui.set_interact_prompt("%s  ·  [N] Dia/Noite  ·  [G] GPS  ·  [Tab] Álbum" % clock_str)
+		_ui.set_interact_prompt("")
 	else:
 		_ui.set_interact_prompt("[E] %s" % best["label"])
 
@@ -1114,6 +1148,21 @@ func _build_ui() -> void:
 	_ui.name = "CityUI"
 	_ui.city_hub = self
 	add_child(_ui)
+	_ui.configure_hud_city_data(_manifest, _gps_destinations, _sky_controller)
+	if _ui.hud_overlay != null:
+		_ui.hud_overlay.travel_requested.connect(func(dpos: Vector3, yaw_target: float, dest_name: String) -> void:
+			if _player != null:
+				_player.global_position = dpos + Vector3(0.0, 0.15, 0.0)
+				_player.velocity = Vector3.ZERO
+				_yaw = yaw_target
+				_pitch = -0.04
+				_apply_look_rotation()
+			if AudioManager != null:
+				AudioManager.play_sfx("click")
+			if _ui != null:
+				_ui.show_toast("Chegou em: %s" % dest_name, Color(0.45, 0.92, 1.0, 1.0))
+			_capture_mouse_if_allowed()
+		)
 
 
 func _build_gps_overlay() -> void:

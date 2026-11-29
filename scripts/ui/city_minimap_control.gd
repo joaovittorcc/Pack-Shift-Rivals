@@ -1,0 +1,308 @@
+class_name CityMinimapControl
+extends Control
+
+## Mapa 2D real da Cidade V3 (9 quarteirões, ruas, praça, edifícios e POIs do manifesto).
+## Reutilizado tanto no minimapa compacto da HUD (superior esquerdo) quanto no Mapa ampliado [M].
+
+signal poi_clicked(poi: Dictionary)
+
+const WORLD_HALF_EXTENT: float = 120.0
+
+var interactive_mode: bool = false
+var follow_player: bool = true
+var zoom_level: float = 1.95
+var pan_world_offset: Vector2 = Vector2.ZERO
+var selected_poi_id: String = ""
+
+var _player_world_pos: Vector3 = Vector3(-79.5, 0.36, 68.5)
+var _player_yaw: float = PI
+var _roads: Array[PackedVector2Array] = []
+var _blocks: Array[Rect2] = []
+var _pois: Array[Dictionary] = []
+var _dragging: bool = false
+var _drag_moved: bool = false
+
+
+func _ready() -> void:
+	clip_contents = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+
+func configure_from_manifest(manifest: Dictionary, gps_destinations: Array[Dictionary]) -> void:
+	_roads.clear()
+	_blocks.clear()
+	_pois.clear()
+
+	# Ruas reais derivadas das rotas de tráfego do manifesto + malha principal da Cidade V3
+	if manifest.has("traffic_paths") and manifest["traffic_paths"] is Dictionary:
+		var paths_dict: Dictionary = manifest["traffic_paths"] as Dictionary
+		for key: Variant in paths_dict.keys():
+			var arr: Variant = paths_dict[key]
+			if not (arr is Array):
+				continue
+			var pts := PackedVector2Array()
+			for p: Variant in (arr as Array):
+				if p is Array and (p as Array).size() >= 3:
+					pts.append(Vector2(float(p[0]), float(p[2])))
+			if pts.size() >= 2:
+				if str(key).begins_with("TRAFFIC_OUTER"):
+					pts.append(pts[0])
+				_roads.append(pts)
+
+	# Blocos / edifícios secundários reais do manifesto
+	if manifest.has("building_colliders") and manifest["building_colliders"] is Array:
+		for entry: Variant in manifest["building_colliders"]:
+			if not (entry is Dictionary):
+				continue
+			var d: Dictionary = entry as Dictionary
+			var c: Array = d.get("center", [0.0, 0.0, 0.0])
+			var s: Array = d.get("size", [10.0, 10.0, 10.0])
+			var cx: float = float(c[0])
+			var cz: float = float(c[2])
+			var sx: float = float(s[0])
+			var sz: float = float(s[2])
+			_blocks.append(Rect2(cx - sx * 0.5, cz - sz * 0.5, sx, sz))
+
+	# Prédios-herói principais da Cidade V3 (Casa, 3 Lojas, Bar Rota 88, Posto Octane)
+	_blocks.append(Rect2(-90.0, 62.5, 14.0, 10.0))  # Casa / Garagem
+	_blocks.append(Rect2(-24.0, 58.0, 16.0, 14.0))  # MiniBox
+	_blocks.append(Rect2(-67.0, -21.0, 16.0, 18.0)) # Garagem Turbo Pro
+	_blocks.append(Rect2(53.0, -21.0, 16.0, 18.0))  # Boutique Colecionador
+	_blocks.append(Rect2(52.0, 58.0, 16.0, 14.0))   # Bar Rota 88
+	_blocks.append(Rect2(60.0, -64.0, 22.0, 16.0))  # Posto Octane
+
+	# POIs reais para legenda, pins e navegação
+	for idx: int in range(gps_destinations.size()):
+		var dest: Dictionary = gps_destinations[idx]
+		var pname: String = str(dest.get("name", "Local"))
+		var pos3: Vector3 = dest.get("pos", Vector3.ZERO)
+		var kind: String = _classify_poi(pname)
+		_pois.append({
+			"id": "poi_%d" % idx,
+			"name": pname,
+			"pos": pos3,
+			"yaw": float(dest.get("yaw", 0.0)),
+			"kind": kind,
+			"color": _poi_color(kind),
+			"short": _poi_short_tag(kind),
+		})
+
+	queue_redraw()
+
+
+func update_player(world_pos: Vector3, yaw_rad: float) -> void:
+	_player_world_pos = world_pos
+	_player_yaw = yaw_rad
+	queue_redraw()
+
+
+func set_zoom(new_zoom: float) -> void:
+	zoom_level = clampf(new_zoom, 0.85, 3.8)
+	queue_redraw()
+
+
+func reset_view() -> void:
+	pan_world_offset = Vector2.ZERO
+	zoom_level = 1.05 if interactive_mode else 1.95
+	queue_redraw()
+
+
+func get_pois() -> Array[Dictionary]:
+	return _pois
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not interactive_mode:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			set_zoom(zoom_level * 1.16)
+			accept_event()
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			set_zoom(zoom_level / 1.16)
+			accept_event()
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_dragging = true
+				_drag_moved = false
+			else:
+				var was_click: bool = _dragging and not _drag_moved
+				_dragging = false
+				if was_click:
+					_try_select_poi_at(mb.position)
+	elif event is InputEventMouseMotion and _dragging:
+		var mm: InputEventMouseMotion = event as InputEventMouseMotion
+		if mm.relative.length() > 1.5:
+			_drag_moved = true
+		var px_per_m: float = _pixels_per_meter()
+		if px_per_m > 0.001:
+			pan_world_offset -= mm.relative / px_per_m
+			pan_world_offset.x = clampf(pan_world_offset.x, -WORLD_HALF_EXTENT, WORLD_HALF_EXTENT)
+			pan_world_offset.y = clampf(pan_world_offset.y, -WORLD_HALF_EXTENT, WORLD_HALF_EXTENT)
+			queue_redraw()
+
+
+func _try_select_poi_at(local_click: Vector2) -> void:
+	var best_poi: Dictionary = {}
+	var best_dist: float = 24.0
+	for poi: Dictionary in _pois:
+		var p3: Vector3 = poi["pos"]
+		var screen_p: Vector2 = _world_to_canvas(Vector2(p3.x, p3.z))
+		var d: float = screen_p.distance_to(local_click)
+		if d < best_dist:
+			best_dist = d
+			best_poi = poi
+	if not best_poi.is_empty():
+		selected_poi_id = str(best_poi["id"])
+		poi_clicked.emit(best_poi)
+		queue_redraw()
+
+
+func _pixels_per_meter() -> float:
+	var min_dim: float = minf(size.x, size.y)
+	return (min_dim / (WORLD_HALF_EXTENT * 2.0)) * zoom_level
+
+
+func _center_world() -> Vector2:
+	if follow_player and not interactive_mode:
+		return Vector2(_player_world_pos.x, _player_world_pos.z)
+	return pan_world_offset
+
+
+func _world_to_canvas(world_xz: Vector2) -> Vector2:
+	var px_per_m: float = _pixels_per_meter()
+	var c_world: Vector2 = _center_world()
+	return size * 0.5 + (world_xz - c_world) * px_per_m
+
+
+func _draw() -> void:
+	if size.x < 8.0 or size.y < 8.0:
+		return
+
+	# 1. Fundo urbano escuro estilizado (terreno base)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.19, 0.25, 0.29, 1.0))
+
+	# 2. Áreas verdes (Praça Central e cinturão verde)
+	_draw_world_rect(Rect2(-114.0, -114.0, 228.0, 228.0), Color(0.24, 0.36, 0.25, 0.72))
+	_draw_world_rect(Rect2(-96.0, -96.0, 192.0, 192.0), Color(0.29, 0.33, 0.37, 1.0))
+	_draw_world_rect(Rect2(-26.0, -24.0, 52.0, 48.0), Color(0.26, 0.52, 0.33, 1.0)) # Praça Central
+	_draw_world_rect(Rect2(-6.5, -6.5, 13.0, 13.0), Color(0.22, 0.62, 0.85, 0.9))   # Fonte Central
+
+	# 3. Grade de avenidas principais da Cidade V3
+	var road_w: float = maxf(4.0, 11.0 * _pixels_per_meter())
+	var line_w: float = maxf(1.0, 1.6 * _pixels_per_meter())
+	for road_x: float in [-96.0, -38.0, 38.0, 96.0]:
+		var a: Vector2 = _world_to_canvas(Vector2(road_x, -104.0))
+		var b: Vector2 = _world_to_canvas(Vector2(road_x, 104.0))
+		draw_line(a, b, Color(0.14, 0.17, 0.22, 1.0), road_w)
+		draw_line(a, b, Color(0.75, 0.72, 0.52, 0.35), line_w)
+	for road_z: float in [-96.0, -38.0, 40.0, 96.0]:
+		var a: Vector2 = _world_to_canvas(Vector2(-104.0, road_z))
+		var b: Vector2 = _world_to_canvas(Vector2(104.0, road_z))
+		draw_line(a, b, Color(0.14, 0.17, 0.22, 1.0), road_w)
+		draw_line(a, b, Color(0.75, 0.72, 0.52, 0.35), line_w)
+
+	# Rotas reais do manifesto
+	for poly: PackedVector2Array in _roads:
+		var screen_pts := PackedVector2Array()
+		for p: Vector2 in poly:
+			screen_pts.append(_world_to_canvas(p))
+		if screen_pts.size() >= 2:
+			draw_polyline(screen_pts, Color(0.18, 0.22, 0.28, 0.85), maxf(2.0, road_w * 0.45))
+
+	# 4. Edifícios e quarteirões
+	for r: Rect2 in _blocks:
+		_draw_world_rect(r, Color(0.45, 0.49, 0.55, 0.92), Color(0.08, 0.11, 0.17, 0.95))
+
+	# 5. POIs reais (Casa, 3 Lojas, Bar, Praça, 3 Rivais, Posto)
+	var font: Font = ThemeDB.fallback_font
+	for poi: Dictionary in _pois:
+		var p3: Vector3 = poi["pos"]
+		var sp: Vector2 = _world_to_canvas(Vector2(p3.x, p3.z))
+		if sp.x < -14.0 or sp.x > size.x + 14.0 or sp.y < -14.0 or sp.y > size.y + 14.0:
+			continue
+		var is_sel: bool = (str(poi["id"]) == selected_poi_id)
+		var col: Color = poi["color"]
+		var rad: float = (8.5 if is_sel else 6.0) if interactive_mode else 4.2
+		draw_circle(sp, rad + 2.0, Color(0.04, 0.06, 0.12, 1.0))
+		draw_circle(sp, rad, col)
+		if is_sel:
+			draw_arc(sp, rad + 5.0, 0.0, TAU, 24, RetroHudTheme.COL_GOLD, 2.5)
+		if interactive_mode and font != null:
+			var label_txt: String = str(poi["short"])
+			draw_string(font, sp + Vector2(rad + 5.0, 4.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.04, 0.06, 0.12, 0.95))
+			draw_string(font, sp + Vector2(rad + 4.0, 3.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RetroHudTheme.COL_WHITE)
+
+	# 6. Seta direcional amarela do jogador (orientada pelo yaw real em 1ª pessoa)
+	var p_screen: Vector2 = _world_to_canvas(Vector2(_player_world_pos.x, _player_world_pos.z))
+	# Forward do jogador no Godot: (-sin(yaw), -cos(yaw)) em XZ
+	var fwd := Vector2(-sin(_player_yaw), -cos(_player_yaw)).normalized()
+	var right_v := Vector2(-fwd.y, fwd.x)
+	var arrow_s: float = 10.5 if interactive_mode else 8.8
+	var tip: Vector2 = p_screen + fwd * arrow_s
+	var left_wing: Vector2 = p_screen - fwd * (arrow_s * 0.72) - right_v * (arrow_s * 0.68)
+	var right_wing: Vector2 = p_screen - fwd * (arrow_s * 0.72) + right_v * (arrow_s * 0.68)
+	var notch: Vector2 = p_screen - fwd * (arrow_s * 0.34)
+	var poly_arrow := PackedVector2Array([tip, right_wing, notch, left_wing])
+	draw_colored_polygon(poly_arrow, RetroHudTheme.COL_GOLD)
+	var outline_pts := PackedVector2Array([tip, right_wing, notch, left_wing, tip])
+	draw_polyline(outline_pts, Color(0.04, 0.06, 0.12, 1.0), 2.2)
+
+
+func _draw_world_rect(r: Rect2, fill: Color, border: Color = Color(0, 0, 0, 0)) -> void:
+	var tl: Vector2 = _world_to_canvas(r.position)
+	var br: Vector2 = _world_to_canvas(r.end)
+	var sr := Rect2(tl, br - tl)
+	if sr.end.x < 0.0 or sr.position.x > size.x or sr.end.y < 0.0 or sr.position.y > size.y:
+		return
+	draw_rect(sr, fill, true)
+	if border.a > 0.01:
+		draw_rect(sr, border, false, 1.4)
+
+
+func _classify_poi(poi_name: String) -> String:
+	var low: String = poi_name.to_lower()
+	if "casa" in low or "garagem-hub" in low:
+		return "home"
+	if "loja" in low or "minibox" in low or "turbo" in low or "boutique" in low:
+		return "shop"
+	if "campeonato" in low or "praça" in low:
+		return "championship"
+	if "bar" in low:
+		return "bar"
+	if "rival" in low:
+		return "rival"
+	return "landmark"
+
+
+func _poi_color(kind: String) -> Color:
+	match kind:
+		"home":
+			return Color(0.28, 0.92, 1.0, 1.0)
+		"shop":
+			return Color(1.0, 0.76, 0.22, 1.0)
+		"championship":
+			return Color(1.0, 0.88, 0.26, 1.0)
+		"bar":
+			return Color(1.0, 0.42, 0.56, 1.0)
+		"rival":
+			return Color(0.76, 0.44, 1.0, 1.0)
+		_:
+			return Color(0.55, 0.9, 0.65, 1.0)
+
+
+func _poi_short_tag(kind: String) -> String:
+	match kind:
+		"home":
+			return "Casa"
+		"shop":
+			return "Loja"
+		"championship":
+			return "Rivals Cup"
+		"bar":
+			return "Bar Rota 88"
+		"rival":
+			return "Rival"
+		_:
+			return "Posto"
