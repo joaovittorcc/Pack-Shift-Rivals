@@ -128,8 +128,13 @@ A base de operações do jogador é um sobrado completo e aconchegante:
 ### 3.2 As 3 Lojas Oficiais de Pacotes
 Cada loja possui fachada própria, iluminação personalizada e catálogo segmentado:
 1. **Loja 1 — MiniBox Clássica (`shop_minibox`):** Fachada amarela vibrante, vitrines acessíveis e atendente 3D com animações de interação (`npc_minibox.glb`). Especializada em pacotes introdutórios de miniaturas e cartas de custo acessível (Classe C).
-2. **Loja 2 — Garagem Turbo Pro (`shop_garagem`):** Estética técnica com tons de azul e cinza industrial, atendente técnica 3D e foco em pacotes de Classe B e cartas de nível avançado.
-3. **Loja 3 — Boutique Colecionador (`shop_boutique`):** Decoração luxuosa em roxo e dourado, vitrines aveludadas e venda do **Cofre Raro+ Garantido** para entusiastas da Classe A.
+2. **Loja 2 — Garagem Turbo Pro (`shop_garagem`):** Estética técnica com tons de azul e cinza industrial, atendente técnica 3D em **estilo Low-Poly Facetado (`flat shading`)** (`npc_garagem.glb`, gerado por `assets/blender/build_npc_garagem_lowpoly.py` com rig `TurboProRig` e animações `Idle_A` e `Interact`), e foco em pacotes de Classe B e cartas de nível avançado.
+3. **Loja 3 — Boutique Colecionador (`shop_boutique`):** Decoração luxuosa em roxo e dourado, vitrines aveludadas, Treinador Rivals 3D modular (`npc_boutique.glb`, gerado por `assets/blender/build_npc_boutique.py` com rig `TrainerRig` e animações `Idle_A` e `Interact`) e venda do **Cofre Raro+ Garantido** para entusiastas da Classe A.
+
+**Direção de Arte dos NPCs (Prototipagem Low-Poly Facetado — 29/11/2026):**
+- A vendedora da **Garagem Turbo Pro** (`assets/models/npcs/npc_garagem.glb`) foi reconstruída como protótipo-piloto da nova direção de arte **Low-Poly Facetado (`flat shading`)**: malha 100% facetada com paleta fosca, cabelos cacheados em fitas zig-zag 4 tons, óculos translúcidos, brincos de argola, polo vermelho/creme/grafite com gola dobrada, crachá quadriculado, braços contínuos sem fenda de articulação, calça cargo com bolsos laterais e tênis de entressola creme.
+- Após aprovação visual em jogo na Loja 2, a mesma linguagem **Low-Poly Facetado** será replicada ao Treinador Rivals (`npc_boutique.glb`), ao vendedor do Rivals Café (`npc_minibox.glb`) e aos demais NPCs da cidade.
+- O PDF `Pack_Shift_Rivals_NPCs.pdf` mantém o registro das pranchas ortográficas anteriores dos três lojistas.
 
 ### 3.3 Bar Rota 88
 Ponto de encontro noturno da comunidade de corredores:
