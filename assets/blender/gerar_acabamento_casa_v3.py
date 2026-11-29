@@ -414,7 +414,6 @@ def build_finish(palette):
     box("Prateleira acima TV", (4.84, 2.38, 1.92), (.26, 1.02, .050), "Carvalho", .012)
     box("Caixa decorativa TV", (4.84, 2.66, 2.04), (.22, .32, .19), "Tinta_marinho", .014)
     plant((4.84, 2.04, 1.95), .46)
-    plant((3.15, -1.55, .10), 1.05)
 
     existing = set(scene.objects)
     box("Moldura de corrida da oficina", (0,0,0), (1.25,.065,.77), "Metal_grafite", .023)
