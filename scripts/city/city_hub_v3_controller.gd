@@ -637,6 +637,7 @@ func _build_markers_and_npcs() -> void:
 			"prompt": "Comprar na Garagem Turbo Pro",
 			"interact_marker": "INTERACT_LOJA_TURBO_PRO",
 			"npc_marker": "NPC_BALCAO_TURBO_PRO",
+			"npc_offset": Vector3(0.0, 0.0, 0.95), # Ao lado do terminal do caixa.
 			"npc_yaw": PI * 0.5,
 			"color": Color(0.32, 0.84, 1.0, 1.0),
 			"shirt": Color(0.18, 0.58, 0.94, 1.0),
@@ -663,12 +664,11 @@ func _build_markers_and_npcs() -> void:
 		var npc_id: String = "npc_%s" % str(sd["shop_id"]).replace("shop_", "")
 		var keeper: Node3D = _spawn_animated_npc(npc_id, npos + npc_offset, float(sd["npc_yaw"]), sd["shirt"], Color(0.16, 0.2, 0.3, 1.0), sd["color"], sd["shirt"].darkened(0.2))
 		var vendor_animation: AnimationPlayer = null
-		if npc_id == "npc_minibox":
-			var player: AnimationPlayer = keeper.find_child("AnimationPlayer", true, false) as AnimationPlayer
-			if player != null and player.has_animation(&"Idle_A") and player.has_animation(&"Interact"):
-				player.get_animation(&"Idle_A").loop_mode = Animation.LOOP_LINEAR
-				player.set_blend_time(&"Interact", &"Idle_A", 0.15)
-				vendor_animation = player
+		var player: AnimationPlayer = keeper.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if player != null and player.has_animation(&"Idle_A") and player.has_animation(&"Interact"):
+			player.get_animation(&"Idle_A").loop_mode = Animation.LOOP_LINEAR
+			player.set_blend_time(&"Interact", &"Idle_A", 0.15)
+			vendor_animation = player
 		_add_floating_label(self, sd["title"], ipos + Vector3(0.0, 2.35, 0.0), sd["color"])
 		var ring: MeshInstance3D = _add_interact_ring(ipos, sd["color"], 1.1)
 		_interactables.append({
