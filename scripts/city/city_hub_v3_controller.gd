@@ -702,6 +702,7 @@ func _build_markers_and_npcs() -> void:
 			"prompt": "Comprar na Boutique Colecionador",
 			"interact_marker": "INTERACT_LOJA_BOUTIQUE_COLECIONADOR",
 			"npc_marker": "NPC_BALCAO_BOUTIQUE_COLECIONADOR",
+			"npc_offset": Vector3(0.0, 0.0, 0.9), # Ao lado do terminal do caixa.
 			"npc_yaw": -PI * 0.5,
 			"color": Color(0.82, 0.54, 1.0, 1.0),
 			"shirt": Color(0.56, 0.26, 0.78, 1.0),
