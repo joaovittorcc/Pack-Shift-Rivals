@@ -1,0 +1,327 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/city/rivals_cafe_wrapper.gd" id="1_wrapper"]
+[ext_resource type="PackedScene" path="res://assets/loja/Rivals_Cafe.glb" id="2_glb"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(12.3, 0.32, 15.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_side_wall"]
+size = Vector3(0.36, 4.0, 15.2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_back_wall"]
+size = Vector3(12.3, 4.0, 0.36)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_front_wing"]
+size = Vector3(5.23, 4.0, 0.55)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_front_lintel"]
+size = Vector3(2.0, 1.3, 0.55)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_roof"]
+size = Vector3(12.3, 0.24, 15.3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ext_bench"]
+size = Vector3(3.6, 1.1, 1.35)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_counter"]
+size = Vector3(5.88, 1.2, 1.18)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_right_shelves"]
+size = Vector3(0.74, 3.04, 9.95)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_left_showcases"]
+size = Vector3(0.74, 3.04, 4.65)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_back_shelves"]
+size = Vector3(9.6, 3.04, 0.72)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_booth"]
+size = Vector3(1.65, 1.4, 2.04)
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_table"]
+height = 1.0
+radius = 0.76
+
+[node name="RivalsCafe" type="Node3D"]
+script = ExtResource("1_wrapper")
+
+[node name="RivalsCafeModel" parent="." instance=ExtResource("2_glb")]
+
+[node name="Collisions" type="StaticBody3D" parent="."]
+
+[node name="FloorCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, 0)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="WallWestCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 2, 0)
+shape = SubResource("BoxShape3D_side_wall")
+
+[node name="WallEastCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6, 2, 0)
+shape = SubResource("BoxShape3D_side_wall")
+
+[node name="WallBackCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, -7.5)
+shape = SubResource("BoxShape3D_back_wall")
+
+[node name="FrontWallLeftCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.535, 2, 7.5)
+shape = SubResource("BoxShape3D_front_wing")
+
+[node name="FrontWallRightCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.535, 2, 7.5)
+shape = SubResource("BoxShape3D_front_wing")
+
+[node name="FrontLintelCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.7, 7.5)
+shape = SubResource("BoxShape3D_front_lintel")
+
+[node name="RoofCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.04, 0)
+shape = SubResource("BoxShape3D_roof")
+
+[node name="ExteriorBenchLeftCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.55, 0.55, 8.32)
+shape = SubResource("BoxShape3D_ext_bench")
+
+[node name="ExteriorBenchRightCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.55, 0.55, 8.32)
+shape = SubResource("BoxShape3D_ext_bench")
+
+[node name="VendorCounterCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, -5.42)
+shape = SubResource("BoxShape3D_counter")
+
+[node name="RightShelvesCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.52, 1.52, 0.38)
+shape = SubResource("BoxShape3D_right_shelves")
+
+[node name="LeftShowcasesCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.52, 1.52, -3.98)
+shape = SubResource("BoxShape3D_left_showcases")
+
+[node name="BackShelvesCollider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.52, -7.02)
+shape = SubResource("BoxShape3D_back_shelves")
+
+[node name="Booth0Collider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 0.7, 4.3)
+shape = SubResource("BoxShape3D_booth")
+
+[node name="Booth1Collider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.8, 0.7, 1.3)
+shape = SubResource("BoxShape3D_booth")
+
+[node name="Table0Collider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.1, 0.5, 2.85)
+shape = SubResource("CylinderShape3D_table")
+
+[node name="Table1Collider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, 2.85)
+shape = SubResource("CylinderShape3D_table")
+
+[node name="Table2Collider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.1, 0.5, -0.4)
+shape = SubResource("CylinderShape3D_table")
+
+[node name="Table3Collider" type="CollisionShape3D" parent="Collisions"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.5, -0.4)
+shape = SubResource("CylinderShape3D_table")
+
+[node name="Lights" type="Node3D" parent="."]
+
+[node name="PendantLight_0" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -2.1, 2.55, 2.85)
+light_color = Color(1, 0.81, 0.58, 1)
+light_energy = 2.20
+shadow_enabled = true
+light_size = 0.14
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 8.0
+spot_range = 4.9
+spot_angle = 52.0
+spot_attenuation = 1.0
+spot_angle_attenuation = 0.83
+
+[node name="PendantLight_1" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 2, 2.55, 2.85)
+light_color = Color(1, 0.81, 0.58, 1)
+light_energy = 2.20
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 8.0
+spot_range = 4.9
+spot_angle = 52.0
+spot_attenuation = 1.0
+spot_angle_attenuation = 0.83
+
+[node name="PendantLight_2" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -2.1, 2.55, -0.4)
+light_color = Color(1, 0.81, 0.58, 1)
+light_energy = 2.20
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 8.0
+spot_range = 4.9
+spot_angle = 52.0
+spot_attenuation = 1.0
+spot_angle_attenuation = 0.83
+
+[node name="PendantLight_3" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 2, 2.55, -0.4)
+light_color = Color(1, 0.81, 0.58, 1)
+light_energy = 2.20
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 8.0
+spot_range = 4.9
+spot_angle = 52.0
+spot_attenuation = 1.0
+spot_angle_attenuation = 0.83
+
+[node name="CounterPendantLight" type="SpotLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 2.55, -5)
+light_color = Color(1, 0.81, 0.58, 1)
+light_energy = 2.45
+shadow_enabled = true
+light_size = 0.14
+distance_fade_enabled = true
+distance_fade_begin = 28.0
+distance_fade_length = 8.0
+spot_range = 5.6
+spot_angle = 59.0
+spot_attenuation = 1.0
+spot_angle_attenuation = 0.83
+
+[node name="BoothFillLight" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 2.55, 2.8)
+light_color = Color(1, 0.87, 0.70, 1)
+light_energy = 0.68
+distance_fade_enabled = true
+distance_fade_begin = 26.0
+distance_fade_length = 8.0
+omni_range = 5.2
+
+[node name="ShelvesFillLight" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.3, 2.55, 0.8)
+light_color = Color(1, 0.91, 0.79, 1)
+light_energy = 0.71
+distance_fade_enabled = true
+distance_fade_begin = 26.0
+distance_fade_length = 8.0
+omni_range = 5.8
+
+[node name="ShowcaseAccentLight" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.7, 1.85, -4)
+light_color = Color(0.64, 0.84, 1, 1)
+light_energy = 0.49
+distance_fade_enabled = true
+distance_fade_begin = 22.0
+distance_fade_length = 6.0
+omni_range = 4.5
+
+[node name="FacadeLanternLeft" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 2.45, 8.15)
+light_color = Color(1, 0.76, 0.42, 1)
+light_energy = 0.79
+distance_fade_enabled = true
+distance_fade_begin = 34.0
+distance_fade_length = 10.0
+omni_range = 5.2
+
+[node name="FacadeLanternRight" type="OmniLight3D" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 2.45, 8.15)
+light_color = Color(1, 0.76, 0.42, 1)
+light_energy = 0.79
+distance_fade_enabled = true
+distance_fade_begin = 34.0
+distance_fade_length = 10.0
+omni_range = 5.2
+
+[node name="RoomBounceFront" type="OmniLight3D" parent="Lights"]
+position = Vector3(0.0, 3.1, 3.15)
+light_color = Color(1, 0.84, 0.66, 1)
+light_energy = 0.81
+light_specular = 0.28
+omni_range = 6.6
+omni_attenuation = 0.87
+distance_fade_enabled = true
+distance_fade_begin = 25.0
+distance_fade_length = 7.0
+
+[node name="RoomBounceBack" type="OmniLight3D" parent="Lights"]
+position = Vector3(0.0, 3.15, -3.0)
+light_color = Color(1, 0.87, 0.69, 1)
+light_energy = 0.88
+light_specular = 0.28
+omni_range = 6.6
+omni_attenuation = 0.87
+distance_fade_enabled = true
+distance_fade_begin = 25.0
+distance_fade_length = 7.0
+
+[node name="EntranceBounce" type="OmniLight3D" parent="Lights"]
+position = Vector3(0.0, 2.8, 5.85)
+light_color = Color(1, 0.91, 0.74, 1)
+light_energy = 0.52
+light_specular = 0.24
+omni_range = 4.6
+omni_attenuation = 1.1
+distance_fade_enabled = true
+distance_fade_begin = 27.0
+distance_fade_length = 7.0
+
+[node name="FacadeSignFill" type="OmniLight3D" parent="Lights"]
+position = Vector3(0.0, 4.74, 9.6)
+light_color = Color(1, 0.84, 0.64, 1)
+light_energy = 0.45
+light_specular = 0.22
+omni_range = 4.7
+distance_fade_enabled = true
+distance_fade_begin = 32.0
+distance_fade_length = 8.0
+
+[node name="CafeReflectionProbe" type="ReflectionProbe" parent="Lights"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+update_mode = 1
+intensity = 0.48
+interior = true
+size = Vector3(12.4, 4.2, 15.4)
+ambient_mode = 2
+ambient_color = Color(0.89, 0.82, 0.74, 1)
+ambient_color_energy = 0.29
+
+[node name="Markers" type="Node3D" parent="."]
+
+[node name="Spawn_Entrada" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 6.5)
+
+[node name="Door_Outside" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 10.5)
+
+[node name="NPC_Vendedor" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -6.1)
+
+[node name="Interact_Balcao" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -4.25)
+
+[node name="Compra_Pacotes" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0.02, 4.2)
+
+[node name="Compra_Poderes" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.4, 0.02, -0.9)
+
+[node name="Desafio_01" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.1, 0.02, 2.85)
+
+[node name="Desafio_02" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.02, 2.85)
+
+[node name="Desafio_03" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.1, 0.02, -0.4)
+
+[node name="Desafio_04" type="Marker3D" parent="Markers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0.02, -0.4)

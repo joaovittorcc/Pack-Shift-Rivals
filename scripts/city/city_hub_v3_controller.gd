@@ -9,6 +9,9 @@ extends Node3D
 const CITY_GLB_PATH: String = "res://assets/models/city/cidade_v3.glb"
 const HOUSE_FINISH: PackedScene = preload("res://assets/models/city/casa_v3_acabamento.glb")
 const HOUSE_TROPHY: PackedScene = preload("res://assets/models/city/casa_v3_trofeu.glb")
+const RIVALS_CAFE_SCENE: PackedScene = preload("res://scenes/city/rivals_cafe.tscn")
+const RIVALS_CAFE_WORLD_POS := Vector3(-16.0, 0.27, 65.0)
+const RIVALS_CAFE_WORLD_YAW: float = PI
 const CITY_MANIFEST_PATH: String = "res://data/city/cidade_v3_manifest.json"
 const KENNEY_TRUCKS: Array[String] = [
 	"res://assets/kenney_racing/models/vehicle-truck-green.glb",
@@ -37,6 +40,7 @@ var _manifest: Dictionary = {}
 var _markers: Dictionary = {}
 var _sky_controller: DayNightSkyController
 var _city_root: Node3D
+var _rivals_cafe: RivalsCafeWrapper
 var _garage_door: Node3D
 var _garage_door_open: bool = true
 var _garage_door_open_pitch: float = 0.0
@@ -321,7 +325,6 @@ func _build_city_v3_geometry() -> void:
 		"Sector_01_Vias",
 		"Sector_02_Calcadas",
 		"Sector_03_Praca",
-		"Sector_05_Minibox",
 		"Sector_06_TurboPro",
 		"Sector_07_Boutique",
 		"Sector_08_BarRota88",
@@ -330,6 +333,12 @@ func _build_city_v3_geometry() -> void:
 	]
 
 	_process_glb_node(_city_root, trimesh_sectors)
+	_rivals_cafe = RIVALS_CAFE_SCENE.instantiate() as RivalsCafeWrapper
+	_rivals_cafe.name = "Loja1_RivalsCafe"
+	_rivals_cafe.show_optional_sidewalk = false
+	_rivals_cafe.position = RIVALS_CAFE_WORLD_POS
+	_rivals_cafe.rotation.y = RIVALS_CAFE_WORLD_YAW
+	_city_root.add_child(_rivals_cafe)
 	var house: Node3D = HOUSE_FINISH.instantiate() as Node3D
 	_city_root.add_child(house)
 	_display_mounts = house.find_child("SuportesExposicao", true, false) as Node3D
@@ -386,7 +395,7 @@ func _add_house_stair_collision() -> void:
 func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
-		if mi.name == "Sector_04_Casa":
+		if mi.name == "Sector_04_Casa" or mi.name == "Sector_05_Minibox":
 			mi.hide()
 			return
 		if mi.mesh != null:
@@ -567,10 +576,7 @@ func _build_interior_lighting() -> void:
 	house_probe.intensity = 0.75
 	lights_root.add_child(house_probe)
 
-	# 09 — Loja MiniBox (clara, amigável, neutra levemente quente)
-	var mb_pos: Vector3 = _marker_vec("INTERACT_LOJA_MINIBOX", Vector3(-21.0, 0.32, 70.1))
-	_add_omni(lights_root, "MiniBoxLightA", mb_pos + Vector3(4.5, 2.7, -4.0), Color(1.0, 0.96, 0.88), 1.9, 15.0)
-	_add_omni(lights_root, "MiniBoxLightB", mb_pos + Vector3(0.0, 2.7, -1.5), Color(1.0, 0.95, 0.85), 1.6, 12.0)
+	# 09 — Loja 1 (RIVALS — Café & Coleções): iluminação quente, arandelas e ReflectionProbe próprios no RivalsCafeWrapper.
 
 	# 10 — Loja Garagem Turbo Pro (técnica, moderna, azulada)
 	var tp_pos: Vector3 = _marker_vec("INTERACT_LOJA_TURBO_PRO", Vector3(-65.6, 0.32, -17.0))
@@ -661,18 +667,20 @@ func _build_markers_and_npcs() -> void:
 	})
 
 	# As 3 Lojas oficiais com atendentes nos balcões
+	var loja1_interact: Vector3 = _rivals_cafe.get_marker_global_position("Interact_Balcao", Vector3(0.0, 0.02, -4.25)) if _rivals_cafe != null else _marker_vec("INTERACT_LOJA_MINIBOX")
+	var loja1_npc: Vector3 = _rivals_cafe.get_marker_global_position("NPC_Vendedor", Vector3(0.0, 0.02, -6.1)) if _rivals_cafe != null else _marker_vec("NPC_BALCAO_MINIBOX")
 	var shop_defs: Array[Dictionary] = [
 		{
 			"shop_id": "shop_minibox",
-			"title": "LOJA 1 — MINIBOX CLÁSSICA",
-			"prompt": "Comprar Pacotes na MiniBox",
-			"interact_marker": "INTERACT_LOJA_MINIBOX",
-			"npc_marker": "NPC_BALCAO_MINIBOX",
-			"npc_offset": Vector3(0.95, 0.0, 0.0), # Ao lado do caixa, visível da entrada do balcão.
-			"npc_yaw": PI + 0.45,
+			"title": "LOJA 1 — RIVALS CAFÉ (MINIBOX)",
+			"prompt": "Comprar Pacotes na Rivals Café",
+			"interact_pos": loja1_interact,
+			"npc_pos": loja1_npc,
+			"npc_offset": Vector3.ZERO,
+			"npc_yaw": PI,
 			"color": Color(1.0, 0.8, 0.28, 1.0),
 			"shirt": Color(0.92, 0.34, 0.24, 1.0),
-			"gps_name": "Loja MiniBox (Pacotes Iniciais)",
+			"gps_name": "Loja 1: Rivals Café (MiniBox)",
 			"door_marker": "PORTA_INTERACAO_MINIBOX",
 		},
 		{
@@ -701,9 +709,10 @@ func _build_markers_and_npcs() -> void:
 			"door_marker": "PORTA_INTERACAO_BOUTIQUE_COLECIONADOR",
 		},
 	]
+	var loja1_vendor_anim: AnimationPlayer = null
 	for sd: Dictionary in shop_defs:
-		var ipos: Vector3 = _marker_vec(sd["interact_marker"])
-		var npos: Vector3 = _marker_vec(sd["npc_marker"])
+		var ipos: Vector3 = sd["interact_pos"] if sd.has("interact_pos") else _marker_vec(sd["interact_marker"])
+		var npos: Vector3 = sd["npc_pos"] if sd.has("npc_pos") else _marker_vec(sd["npc_marker"])
 		var npc_offset: Vector3 = sd.get("npc_offset", Vector3.ZERO)
 		var npc_id: String = "npc_%s" % str(sd["shop_id"]).replace("shop_", "")
 		var keeper: Node3D = _spawn_animated_npc(npc_id, npos + npc_offset, float(sd["npc_yaw"]), sd["shirt"], Color(0.16, 0.2, 0.3, 1.0), sd["color"], sd["shirt"].darkened(0.2))
@@ -713,6 +722,8 @@ func _build_markers_and_npcs() -> void:
 			player.get_animation(&"Idle_A").loop_mode = Animation.LOOP_LINEAR
 			player.set_blend_time(&"Interact", &"Idle_A", 0.15)
 			vendor_animation = player
+		if sd["shop_id"] == "shop_minibox":
+			loja1_vendor_anim = vendor_animation
 		_add_floating_label(self, sd["title"], ipos + Vector3(0.0, 2.35, 0.0), sd["color"])
 		var ring: MeshInstance3D = _add_interact_ring(ipos, sd["color"], 1.1)
 		_interactables.append({
@@ -725,6 +736,70 @@ func _build_markers_and_npcs() -> void:
 			"ring": ring,
 			"vendor_animation": vendor_animation,
 		})
+
+	# Pontos adicionais da Loja 1 (RIVALS — Café & Coleções): estantes de compra e mesas de desafio
+	if _rivals_cafe != null:
+		var shelf_spots: Array[Dictionary] = [
+			{
+				"marker": "Compra_Pacotes",
+				"label": "Estante de Pacotes — Comprar Miniaturas",
+				"color": Color(1.0, 0.78, 0.24, 1.0),
+			},
+			{
+				"marker": "Compra_Poderes",
+				"label": "Estante de Cartas Táticas — Comprar Poderes",
+				"color": Color(0.38, 0.84, 1.0, 1.0),
+			},
+		]
+		for spot: Dictionary in shelf_spots:
+			var spos: Vector3 = _rivals_cafe.get_marker_global_position(spot["marker"])
+			var sring: MeshInstance3D = _add_interact_ring(spos, spot["color"], 0.85, 0.22)
+			_interactables.append({
+				"kind": "shop",
+				"shop_id": "shop_minibox",
+				"shop_title": "LOJA 1 — RIVALS CAFÉ (MINIBOX)",
+				"label": spot["label"],
+				"pos": spos,
+				"radius": 2.8,
+				"ring": sring,
+				"vendor_animation": loja1_vendor_anim,
+			})
+
+		var cafe_tables: Array[Dictionary] = [
+			{
+				"marker": "Desafio_01",
+				"npc_id": "npc_cafe_mesa_1",
+				"rival_id": "rival_corner_01",
+				"offset": Vector3(-0.78, 0.0, -1.08),
+				"yaw": 0.45,
+				"title": "MESA DO CAFÉ · DESAFIO\n(Oval · Classe B)",
+				"prompt": "Desafiar Colecionador na Mesa (Oval)",
+				"color": Color(0.96, 0.42, 0.28, 1.0),
+			},
+			{
+				"marker": "Desafio_04",
+				"npc_id": "npc_cafe_mesa_4",
+				"rival_id": "rival_tech_03",
+				"offset": Vector3(0.78, 0.0, -1.08),
+				"yaw": -0.45,
+				"title": "MESA DO CAFÉ · DESAFIO\n(Curvas · Classe B)",
+				"prompt": "Desafiar Colecionador na Mesa (Técnico)",
+				"color": Color(0.76, 0.44, 1.0, 1.0),
+			},
+		]
+		for ct: Dictionary in cafe_tables:
+			var tpos: Vector3 = _rivals_cafe.get_marker_global_position(ct["marker"]) + (ct["offset"] as Vector3)
+			_spawn_animated_npc(ct["npc_id"], tpos, float(ct["yaw"]), ct["color"], Color(0.16, 0.19, 0.26, 1.0), Color(1.0, 0.88, 0.34, 1.0), ct["color"].darkened(0.2))
+			_add_floating_label(self, ct["title"], tpos + Vector3(0.0, 2.25, 0.0), ct["color"])
+			var tring: MeshInstance3D = _add_interact_ring(tpos, ct["color"], 0.9, 0.24)
+			_interactables.append({
+				"kind": "rival",
+				"rival_id": ct["rival_id"],
+				"label": ct["prompt"],
+				"pos": tpos,
+				"radius": 3.0,
+				"ring": tring,
+			})
 
 	# Bar Rota 88 (os 3 rivais C / B / A lá dentro)
 	var bar_colors: Array[Color] = [
@@ -818,9 +893,10 @@ func _build_markers_and_npcs() -> void:
 	_spawn_animated_npc("npc_posto", _marker_vec("NPC_POSTO", Vector3(58.0, 0.31, -51.0)), 1.2, Color(0.96, 0.34, 0.14, 1.0), Color(0.16, 0.18, 0.24, 1.0), Color(1.0, 0.86, 0.2, 1.0), Color(0.84, 0.2, 0.12, 1.0))
 
 	# Destinos do GPS Rápido [G]
+	var loja1_gps_pos: Vector3 = _rivals_cafe.get_marker_global_position("Door_Outside", Vector3(-16.0, 0.32, 54.5)) if _rivals_cafe != null else _marker_vec("PORTA_INTERACAO_MINIBOX", Vector3(-16.0, 0.32, 56.6)) + Vector3(0.0, 0.0, -3.5)
 	_gps_destinations = [
 		{"name": "Minha Casa / Garagem-Hub", "pos": _marker_vec("SPAWN_JOGADOR", Vector3(-79.5, 0.36, 68.5)), "yaw": PI},
-		{"name": "Loja 1: MiniBox", "pos": _marker_vec("PORTA_INTERACAO_MINIBOX", Vector3(-16.0, 0.32, 56.6)) + Vector3(0.0, 0.0, -3.5), "yaw": PI},
+		{"name": "Loja 1: Rivals Café (MiniBox)", "pos": loja1_gps_pos, "yaw": PI},
 		{"name": "Loja 2: Garagem Turbo Pro", "pos": _marker_vec("PORTA_INTERACAO_TURBO_PRO", Vector3(-51.1, 0.32, -12.0)) + Vector3(3.5, 0.0, 0.0), "yaw": PI * 0.5},
 		{"name": "Loja 3: Boutique Colecionador", "pos": _marker_vec("PORTA_INTERACAO_BOUTIQUE_COLECIONADOR", Vector3(53.1, 0.32, -12.0)) + Vector3(-3.5, 0.0, 0.0), "yaw": -PI * 0.5},
 		{"name": "Bar Rota 88 (Rivais C/B/A)", "pos": _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5), "yaw": PI},
@@ -1316,18 +1392,8 @@ func _build_concept_art_polish() -> void:
 	# Pacotes e caixas apoiados sobre o tapete de corte da mesa de abertura (sem sobrepor cartazes/ferramentas do GLB).
 	_spawn_prop_glb(decor, PROP_PACK_STACK, Vector3(-77.22, 1.28, 65.72), 0.22, 0.82)
 
-	# B) LOJA 1 — MINIBOX (toldo amarelo vivo + ilhas de pacotes + 2 pedestais com carros girando)
-	_add_sloped_awning(decor, Vector3(-16.0, 3.65, 55.9), Vector3(11.6, 0.16, 1.5), 0.0, Color(1.0, 0.76, 0.12, 1.0))
-	_add_emissive_box(decor, "MiniBoxGlowSign", Vector3(-16.0, 4.35, 56.25), Vector3(7.2, 0.22, 0.16), Color(1.0, 0.82, 0.18, 1.0), 1.7)
-	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-13.2, 0.32, 55.3), PI + 0.25, 1.05)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-18.6, 0.32, 56.0), 0.4, 1.1)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-13.4, 0.32, 56.0), 1.8, 1.1)
-	_build_shop_display_island(decor, Vector3(-14.6, 0.32, 63.4), 0.0, Color(1.0, 0.78, 0.18, 1.0))
-	_build_shop_display_island(decor, Vector3(-14.6, 0.32, 67.2), 0.4, Color(0.24, 0.72, 1.0, 1.0))
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-10.8, 0.32, 70.6), 0.9, 1.05)
-	if cars_list.size() >= 2:
-		_spawn_car_on_pedestal(cars_list[0], Vector3(-18.6, 0.32, 63.2), 0.34)
-		_spawn_car_on_pedestal(cars_list[1], Vector3(-11.4, 0.32, 65.2), 0.34)
+	# B) LOJA 1 — RIVALS CAFÉ & COLEÇÕES (toldos, letreiro, floreiras, bancos e interiores já integrados no RivalsCafeWrapper)
+	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-14.25, 0.27, 56.15), PI + 0.18, 0.98)
 
 	# C) LOJA 2 — GARAGEM TURBO PRO (toldo azul esportivo + ilhas + carros classe B/A girando)
 	_add_sloped_awning(decor, Vector3(-50.4, 3.65, -12.0), Vector3(11.6, 0.16, 1.5), PI * 0.5, Color(0.12, 0.54, 0.98, 1.0))
