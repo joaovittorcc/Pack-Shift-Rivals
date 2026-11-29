@@ -275,27 +275,67 @@ def build_pack_box_stack():
 # =========================================================================
 def build_aframe_sign():
     reset_scene()
-    m_frame = make_mat("SignFrame", (0.16, 0.2, 0.28), rough=0.45)
-    m_board = make_mat("SignBoard", (0.1, 0.13, 0.2), rough=0.75)
-    m_yellow = make_mat("SignAccent", (1.0, 0.78, 0.14), rough=0.4, emission=0.35)
-    m_white = make_mat("SignWhite", (0.98, 0.98, 1.0), rough=0.4)
+    m_frame = make_mat("SignFrame", (0.24, 0.16, 0.11), rough=0.55)
+    m_board = make_mat("SignBoard", (0.09, 0.11, 0.15), rough=0.78)
+    m_yellow = make_mat("SignAccent", (1.0, 0.78, 0.16), rough=0.42, emission=0.25)
+    m_white = make_mat("SignWhite", (0.98, 0.98, 1.0), rough=0.45)
 
-    add_bevel_box("BoardFront", (0, -0.18, 0.56), (0.68, 0.05, 1.05), m_frame, bevel=0.02, rot=(0.24, 0, 0))
-    add_bevel_box("BoardBack", (0, 0.18, 0.56), (0.68, 0.05, 1.05), m_frame, bevel=0.02, rot=(-0.24, 0, 0))
-    add_bevel_box("FaceFront", (0, -0.21, 0.57), (0.58, 0.02, 0.88), m_board, bevel=0.01, rot=(0.24, 0, 0))
-    add_bevel_box("HeaderStripe", (0, -0.27, 0.86), (0.52, 0.025, 0.16), m_yellow, bevel=0.008, rot=(0.24, 0, 0))
-    # Stylized racing checker motif on board
-    for r in range(2):
-        for c in range(4):
-            if (r + c) % 2 == 0:
-                add_bevel_box(
-                    f"Check_{r}_{c}",
-                    (-0.18 + c * 0.12, -0.22 + r * 0.028, 0.42 + r * 0.12),
-                    (0.11, 0.02, 0.11),
-                    m_white,
-                    bevel=0.005,
-                    rot=(0.24, 0, 0),
-                )
+    tilt = 0.22
+    # Right-side-up A-frame: tops meet at hinge (y=0, z~1.02), wide feet rest flat on floor (z=0)
+    add_bevel_box("BoardFront", (0, -0.15, 0.52), (0.68, 0.05, 1.04), m_frame, bevel=0.015, rot=(-tilt, 0, 0))
+    add_bevel_box("BoardBack", (0, 0.15, 0.52), (0.68, 0.05, 1.04), m_frame, bevel=0.015, rot=(tilt, 0, 0))
+    add_bevel_box("TopHinge", (0, 0.0, 1.03), (0.70, 0.09, 0.06), m_frame, bevel=0.015)
+    add_bevel_box("CrossBraceL", (-0.30, 0.0, 0.24), (0.03, 0.42, 0.03), m_frame, bevel=0.005)
+    add_bevel_box("CrossBraceR", (0.30, 0.0, 0.24), (0.03, 0.42, 0.03), m_frame, bevel=0.005)
+
+    # Chalkboard panels + yellow header + stylized racing checker on front and back slopes
+    n_y = math.cos(tilt)
+    n_z = math.sin(tilt)
+    for side in (-1.0, 1.0):
+        rot_x = -tilt if side < 0 else tilt
+        by = side * 0.15
+        bz = 0.55
+        add_bevel_box(
+            f"Face_{'F' if side < 0 else 'B'}",
+            (0, by + side * 0.025 * n_y, bz + 0.025 * n_z),
+            (0.56, 0.018, 0.80),
+            m_board,
+            bevel=0.006,
+            rot=(rot_x, 0, 0),
+        )
+        # Yellow banner near top of board
+        hy = side * 0.09
+        hz = 0.83
+        add_bevel_box(
+            f"Header_{'F' if side < 0 else 'B'}",
+            (0, hy + side * 0.035 * n_y, hz + 0.035 * n_z),
+            (0.48, 0.016, 0.14),
+            m_yellow,
+            bevel=0.005,
+            rot=(rot_x, 0, 0),
+        )
+        # Checker motif centered nicely below header
+        for r in range(2):
+            for c in range(4):
+                if (r + c) % 2 == 0:
+                    up_off = -0.06 + r * 0.10
+                    cy = by + side * (0.036 * n_y - up_off * math.sin(tilt))
+                    cz = bz + (0.036 * n_z + up_off * math.cos(tilt))
+                    add_bevel_box(
+                        f"Check_{'F' if side < 0 else 'B'}_{r}_{c}",
+                        (-0.15 + c * 0.10, cy, cz),
+                        (0.085, 0.014, 0.085),
+                        m_white,
+                        bevel=0.003,
+                        rot=(rot_x, 0, 0),
+                    )
+
+    # Ground exact minZ to 0.0 so wide legs rest cleanly on the sidewalk
+    bpy.context.view_layer.update()
+    min_z = min((o.matrix_world @ Vector(co)).z for o in bpy.data.objects if o.type == "MESH" for co in o.bound_box)
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            o.location.z -= min_z
 
     export_all_glb(OUT_PROPS / "prop_aframe_sign.glb")
 
@@ -328,11 +368,16 @@ def build_cherry_blossom_tree():
 
 
 if __name__ == "__main__":
-    build_stylized_npc()
-    build_potted_plant()
-    build_cafe_table_set()
-    build_display_pedestal()
-    build_pack_box_stack()
-    build_aframe_sign()
-    build_cherry_blossom_tree()
-    print("ALL 7 STYLIZED CARTOON MODELS EXPORTED OK!")
+    import sys
+    if "--only-aframe" in sys.argv:
+        build_aframe_sign()
+        print("AFRAME SIGN EXPORTED OK!")
+    else:
+        build_stylized_npc()
+        build_potted_plant()
+        build_cafe_table_set()
+        build_display_pedestal()
+        build_pack_box_stack()
+        build_aframe_sign()
+        build_cherry_blossom_tree()
+        print("ALL 7 STYLIZED CARTOON MODELS EXPORTED OK!")
