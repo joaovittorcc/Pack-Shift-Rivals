@@ -616,8 +616,8 @@ def build_character(rig):
         ring_ellipse(0.0, 0.006, 1.388, 0.095, 0.086, 28),
     ]
     pb.add_mesh("Moletom_Tronco", bm_loft(torso_rings), m_cream, weight_fn=torso_weight)
-    # Gola redonda escura discreta da camiseta interna sob o capuz
-    pb.add_mesh("Camiseta_Gola_V", bm_sphere((0.0, -0.030, 1.372), (0.072, 0.076, 0.028), 20, 12), m_charcoal, bone="chest")
+    # Gola redonda escura discreta da camiseta interna encaixada dentro do capuz
+    pb.add_mesh("Camiseta_Gola_V", bm_sphere((0.0, -0.006, 1.368), (0.066, 0.068, 0.024), 20, 12), m_charcoal, bone="chest")
 
     # Capuz creme fofinho nos ombros/nuca + cordões creme com ponteira escura
     pb.add_mesh("Capuz_Gola", bm_sphere((0.0, 0.036, 1.396), (0.140, 0.124, 0.052), 24, 14, (math.radians(16), 0, 0)), m_cream, bone="chest")
@@ -691,9 +691,13 @@ def build_character(rig):
         pb.add_mesh(f"Colete_Ziper_{side_n}", bm_bevel_box((s * 0.110, -0.137, 1.030), (0.011, 0.010, 0.070), (0, 0, -s * math.radians(24)), 0.18), m_yellow, weight_fn=torso_weight)
         pb.add_mesh(f"Colete_Tira_Lat_{side_n}", bm_bevel_box((s * 0.184, 0.005, 1.028), (0.016, 0.088, 0.024), (0, 0, 0), 0.16), m_charcoal, weight_fn=torso_weight)
 
-    # Crachá com cordão escuro, borda vermelho-laranja e cartão creme com carrinho
+    # Crachá com cordão escuro contínuo por fora do moletom, borda vermelha e cartão com carrinho
     for side_n, s in (("L", 1.0), ("R", -1.0)):
-        pb.add_mesh(f"Cracha_Cordao_{side_n}", bm_capsule((s * 0.056, -0.095, 1.368), (0.0, -0.141, 1.158), 0.0050, 0.0050, 10, 5), m_charcoal, weight_fn=torso_weight)
+        p_top = (s * 0.056, -0.095, 1.372)
+        p_mid = (s * 0.034, -0.145, 1.265)
+        p_bot = (0.0, -0.144, 1.158)
+        pb.add_mesh(f"Cracha_Cordao_A_{side_n}", bm_capsule(p_top, p_mid, 0.0052, 0.0052, 10, 4), m_charcoal, weight_fn=torso_weight)
+        pb.add_mesh(f"Cracha_Cordao_B_{side_n}", bm_capsule(p_mid, p_bot, 0.0052, 0.0052, 10, 4), m_charcoal, weight_fn=torso_weight)
     pb.add_mesh("Cracha_Presilha", bm_bevel_box((0.0, -0.143, 1.156), (0.024, 0.014, 0.022), (0, 0, 0), 0.18), m_metal, bone="spine")
     pb.add_mesh("Cracha_Moldura", bm_bevel_box((0.0, -0.142, 1.088), (0.098, 0.012, 0.122), (0, 0, 0), 0.18), m_red, bone="spine")
     pb.add_mesh("Cracha_Cartao", bm_curved_decal([0.0, 1.0], [0.0, 1.0], lambda u, v: ((u - 0.5) * 0.082, -0.1495, 1.132 - v * 0.096)), m_badge_card, bone="spine")
@@ -782,11 +786,11 @@ def build_character(rig):
     pb.add_mesh("Bolsa_Cinto_L", bm_bevel_box((0.172, -0.016, 0.815), (0.040, 0.064, 0.084), (0, math.radians(8), 0), 0.20), m_pants_seam, bone="pelvis")
     pb.add_mesh("Bolsa_Cinto_Detalhe_L", bm_bevel_box((0.190, -0.016, 0.822), (0.010, 0.040, 0.046), (0, math.radians(8), 0), 0.16), m_yellow, bone="pelvis")
 
-    # Quadril arredondado orgânico (transição suave para as coxas, sem quina reta na virilha!)
+    # Quadril arredondado orgânico (transição limpa com as coxas sem degrau nem bolsa)
     pelvis_rings = [
-        ring_ellipse(0.0, 0.006, 0.648, 0.078, 0.082, 28),
-        ring_ellipse(0.0, 0.006, 0.695, 0.158, 0.120, 28),
-        ring_ellipse(0.0, 0.006, 0.765, 0.175, 0.128, 28),
+        ring_ellipse(0.0, 0.006, 0.680, 0.145, 0.110, 28),
+        ring_ellipse(0.0, 0.006, 0.730, 0.172, 0.125, 28),
+        ring_ellipse(0.0, 0.006, 0.785, 0.176, 0.128, 28),
         ring_ellipse(0.0, 0.004, 0.848, 0.168, 0.124, 28),
     ]
     pb.add_mesh("Calca_Quadril", bm_loft(pelvis_rings), m_pants, bone="pelvis")
@@ -814,8 +818,8 @@ def build_character(rig):
             ring_ellipse(s * 0.122, 0.000, 0.340, 0.104, 0.106, 24),
             ring_ellipse(s * 0.120, -0.006, 0.440, 0.098, 0.102, 24),
             ring_ellipse(s * 0.114, -0.006, 0.560, 0.098, 0.102, 24),
-            ring_ellipse(s * 0.102, 0.003, 0.695, 0.104, 0.108, 24),
-            ring_ellipse(s * 0.088, 0.006, 0.808, 0.102, 0.108, 24),
+            ring_ellipse(s * 0.100, 0.003, 0.695, 0.105, 0.110, 24),
+            ring_ellipse(s * 0.082, 0.006, 0.808, 0.106, 0.112, 24),
         ]
         pb.add_mesh(f"Calca_Perna_{side_n}", bm_loft(leg_rings), m_pants, weight_fn=leg_weight)
 
