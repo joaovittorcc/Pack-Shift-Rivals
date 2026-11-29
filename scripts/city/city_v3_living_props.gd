@@ -13,6 +13,7 @@ const P_MANHOLE: String = "res://assets/city_props/urban/prop_manhole_cover.glb"
 const P_BOLLARD: String = "res://assets/city_props/urban/prop_bollard.glb"
 const P_AC_UNIT: String = "res://assets/city_props/urban/prop_ac_unit.glb"
 const P_PLANTER: String = "res://assets/city_props/urban/prop_street_planter.glb"
+const P_PARK_BENCH: String = "res://assets/city_props/urban/prop_park_bench.glb"
 const P_DUMPSTER: String = "res://assets/city_props/urban/dumpster_quaternius.glb"
 const P_TRASH_BIN: String = "res://assets/city_props/urban/trash_bin.glb"
 const P_TRASH_BAG: String = "res://assets/city_props/urban/trash_bag_grey.glb"
@@ -196,26 +197,26 @@ static func _place_nyc_steam_grates_and_manholes(parent: Node3D) -> void:
 # --- 2. SEMÁFOROS, PLACAS, POSTES, BOLLARDS E OBRAS ---
 
 static func _place_street_furniture_and_traffic_signs(parent: Node3D) -> void:
-	# Semáforos nos 4 cruzamentos centrais da Avenida e Rua Norte (sobre o canto da calçada y = 0.24)
+	# Semáforos nos cruzamentos (luzes locais apontam em -X para yaw = 0)
 	var signals: Array[Array] = [
 		[Vector3(-33.5, 0.24, 50.2), 0.0],
-		[Vector3(33.5, 0.24, 50.2), PI],
-		[Vector3(-46.5, 0.24, 29.8), 0.0],
-		[Vector3(46.5, 0.24, 29.8), PI],
+		[Vector3(33.5, 0.24, 29.8), PI],
+		[Vector3(-46.5, 0.24, 29.8), PI * 0.5],
+		[Vector3(46.5, 0.24, 50.2), -PI * 0.5],
 		[Vector3(-33.5, 0.24, -33.5), 0.0],
 		[Vector3(33.5, 0.24, -33.5), PI],
 	]
 	for s: Array in signals:
 		_spawn(parent, K_TRAFFIC_LIGHT, s[0] as Vector3, float(s[1]), 1.0)
 
-	# Placas de trânsito (Stop / Atenção / Nome de Rua)
+	# Placas de trânsito (frente local = -X; orientadas contra o fluxo da via!)
 	var signs: Array[Array] = [
-		[K_SIGN_STOP, Vector3(-47.2, 0.24, 50.4), PI * 0.5],
-		[K_SIGN_STOP, Vector3(47.2, 0.24, 50.4), -PI * 0.5],
+		[K_SIGN_STOP, Vector3(-47.2, 0.24, 50.4), 0.0],
+		[K_SIGN_STOP, Vector3(47.2, 0.24, 29.8), PI],
 		[K_SIGN_STREET, Vector3(-33.5, 0.24, 29.5), 0.0],
 		[K_SIGN_STREET, Vector3(33.5, 0.24, 29.5), PI * 0.5],
-		[K_SIGN_WARN, Vector3(-97.5, 0.24, 50.5), PI * 0.25],
-		[K_SIGN_WARN, Vector3(97.5, 0.24, 29.5), -PI * 0.75],
+		[K_SIGN_WARN, Vector3(-97.5, 0.24, 50.5), -PI * 0.75],
+		[K_SIGN_WARN, Vector3(97.5, 0.24, 29.5), PI * 0.25],
 	]
 	for sg: Array in signs:
 		_spawn(parent, str(sg[0]), sg[1] as Vector3, float(sg[2]), 1.0)
@@ -236,8 +237,8 @@ static func _place_street_furniture_and_traffic_signs(parent: Node3D) -> void:
 		_spawn(parent, P_BOLLARD, Vector3(-46.2, 0.24, bz), 0.0, 1.05)
 		_spawn(parent, P_BOLLARD, Vector3(46.2, 0.24, bz), 0.0, 1.05)
 
-	# 2 Cantinhos de obra estilizados fora das faixas de tráfego (cones, barreiras e luz)
-	_spawn_roadwork_corner(parent, Vector3(-62.0, 0.24, 29.8), 0.15)
+	# 2 Cantinhos de obra estilizados fora das faixas de tráfego e longe de árvores/postes (cones, barreiras e luz)
+	_spawn_roadwork_corner(parent, Vector3(-58.5, 0.24, 29.8), 0.08)
 	_spawn_roadwork_corner(parent, Vector3(32.8, 0.24, -46.8), -0.4)
 
 
@@ -246,8 +247,8 @@ static func _spawn_roadwork_corner(parent: Node3D, base_pos: Vector3, yaw: float
 	g.position = base_pos
 	g.rotation.y = yaw
 	parent.add_child(g)
-	_spawn(g, K_BARRIER, Vector3(0.0, 0.0, 0.0), 0.0, 1.05)
-	_spawn(g, K_BARRIER, Vector3(1.8, 0.0, 0.2), -0.22, 1.05)
+	_spawn(g, K_BARRIER, Vector3(0.0, 0.0, 0.0), PI * 0.5, 1.05)
+	_spawn(g, K_BARRIER, Vector3(1.8, 0.0, 0.2), PI * 0.5 - 0.22, 1.05)
 	_spawn(g, K_CONE, Vector3(-1.1, 0.0, 0.35), 0.0, 1.15)
 	_spawn(g, K_CONE, Vector3(0.9, 0.0, 0.55), 0.0, 1.15)
 	_spawn(g, K_CONE, Vector3(2.8, 0.0, 0.35), 0.0, 1.15)
@@ -270,14 +271,14 @@ static func _place_urban_clutter_and_alleys(parent: Node3D) -> void:
 	]:
 		_spawn(parent, str(tpos[0]), tpos[1] as Vector3, float(tpos[2]), 1.0)
 
-	# Cantos de beco com Caçamba + Sacos de Lixo + Papéis espalhados (dá vida e escala urbana!)
+	# Cantos de beco com Caçamba (frente local = +Z -> voltada para o beco/rua aberto)
 	var alleys: Array[Array] = [
-		[Vector3(-73.8, 0.24, 71.0), PI * 0.5],    # Lateral direita da casa / beco
-		[Vector3(-5.8, 0.24, 67.5), -PI * 0.5],    # Beco lateral do Rivals Café
-		[Vector3(73.2, 0.24, 67.5), PI * 0.5],     # Lateral do Bar Rota 88
-		[Vector3(-68.5, 0.24, -27.5), 0.0],        # Traseira Turbo Pro
-		[Vector3(68.5, 0.24, -27.5), PI],          # Traseira Boutique
-		[Vector3(82.0, 0.24, -55.0), -PI * 0.5],   # Lateral Posto Octane
+		[Vector3(-73.8, 0.24, 71.0), PI * 0.5],    # Lateral direita da casa / beco (+X)
+		[Vector3(-5.8, 0.24, 67.5), -PI * 0.5],    # Beco lateral do Rivals Café (-X)
+		[Vector3(73.2, 0.24, 67.5), -PI * 0.5],    # Lateral do Bar Rota 88 (-X voltado ao pátio)
+		[Vector3(-68.5, 0.24, -27.5), PI],         # Traseira Turbo Pro (-Z voltado à rua norte)
+		[Vector3(68.5, 0.24, -27.5), PI],          # Traseira Boutique (-Z voltado à rua norte)
+		[Vector3(82.0, 0.24, -55.0), -PI * 0.5],   # Lateral Posto Octane (-X voltado ao posto)
 	]
 	for al: Array in alleys:
 		var p: Vector3 = al[0] as Vector3
@@ -296,17 +297,19 @@ static func _place_urban_clutter_and_alleys(parent: Node3D) -> void:
 	]:
 		_spawn(parent, P_DEBRIS_PAPERS, dp, dp.x * 0.3, 1.1)
 
-	# Bancos ao longo da calçada da Avenida e na Praça
+	# Bancos de praça estilizados (frente local = +Z: na calçada sul yaw=PI olha para -Z/avenida; na norte yaw=0 olha para +Z/avenida)
 	for b_def: Array in [
-		[Vector3(-31.0, 0.24, 51.8), 0.0],
-		[Vector3(8.0, 0.24, 51.8), 0.0],
-		[Vector3(49.5, 0.24, 51.8), 0.0],
-		[Vector3(-22.0, 0.27, 6.0), PI * 0.5],
-		[Vector3(22.0, 0.27, 6.0), -PI * 0.5],
-		[Vector3(-22.0, 0.27, -14.0), PI * 0.5],
-		[Vector3(22.0, 0.27, -14.0), -PI * 0.5],
+		[Vector3(-28.0, 0.24, 51.8), PI],
+		[Vector3(8.0, 0.24, 51.8), PI],
+		[Vector3(49.5, 0.24, 51.8), PI],
+		[Vector3(-21.5, 0.24, 28.2), 0.0],
+		[Vector3(18.5, 0.24, 28.2), 0.0],
+		[Vector3(-20.2, 0.27, 6.0), PI * 0.5],
+		[Vector3(20.2, 0.27, 6.0), -PI * 0.5],
+		[Vector3(-20.2, 0.27, -14.0), PI * 0.5],
+		[Vector3(20.2, 0.27, -14.0), -PI * 0.5],
 	]:
-		_spawn(parent, K_BENCH, b_def[0] as Vector3, float(b_def[1]), 1.05)
+		_spawn(parent, P_PARK_BENCH, b_def[0] as Vector3, float(b_def[1]), 1.0)
 
 
 # --- 4. NATUREZA VIBRANTE CARTUNESCA & PRAÇA VIVA ---
