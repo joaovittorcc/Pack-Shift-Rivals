@@ -274,7 +274,7 @@ static func _place_urban_clutter_and_alleys(parent: Node3D) -> void:
 	# Cantos de beco com Caçamba (frente local = +Z -> voltada para o beco/rua aberto)
 	var alleys: Array[Array] = [
 		[Vector3(-73.8, 0.24, 71.0), PI * 0.5],    # Lateral direita da casa / beco (+X)
-		[Vector3(-5.8, 0.24, 67.5), -PI * 0.5],    # Beco lateral do Rivals Café (-X)
+		[Vector3(-8.8, 0.24, 67.5), PI * 0.5],     # Rente à parede leste do Rivals Café (+X)
 		[Vector3(73.2, 0.24, 67.5), -PI * 0.5],    # Lateral do Bar Rota 88 (-X voltado ao pátio)
 		[Vector3(-68.5, 0.24, -27.5), PI],         # Traseira Turbo Pro (-Z voltado à rua norte)
 		[Vector3(68.5, 0.24, -27.5), PI],          # Traseira Boutique (-Z voltado à rua norte)

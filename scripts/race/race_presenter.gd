@@ -24,6 +24,27 @@ const KENNEY_TENTS_PATH: String = "res://assets/kenney_racing/models/decoration-
 const KENNEY_FOREST_PATH: String = "res://assets/kenney_racing/models/decoration-forest.glb"
 const KENNEY_SMOKE_TEX: String = "res://assets/kenney_racing/sprites/smoke.png"
 
+const RACE_PROP_PATHS: Dictionary = {
+	"maple_1": "res://assets/city_props/nature/maple_tree_1.glb",
+	"maple_3": "res://assets/city_props/nature/maple_tree_3.glb",
+	"birch_2": "res://assets/city_props/nature/birch_tree_2.glb",
+	"bush_fl": "res://assets/city_props/nature/bush_flowers.glb",
+	"bush_lg": "res://assets/city_props/nature/bush_large_flowers.glb",
+	"fl_1": "res://assets/city_props/nature/flower_clump_1.glb",
+	"fl_3": "res://assets/city_props/nature/flower_clump_3.glb",
+	"fl_5": "res://assets/city_props/nature/flower_clump_5.glb",
+	"palm": "res://assets/city_props/kenney/tree_palm.glb",
+	"oak": "res://assets/city_props/kenney/tree_oak.glb",
+	"fall": "res://assets/city_props/kenney/tree_detailed_fall.glb",
+	"bench": "res://assets/city_props/urban/prop_park_bench.glb",
+	"bollard": "res://assets/city_props/urban/prop_bollard.glb",
+	"planter": "res://assets/city_props/urban/prop_street_planter.glb",
+	"steam": "res://assets/city_props/urban/prop_steam_grate.glb",
+	"obelisk": "res://assets/city_props/kenney/statue_obelisk.glb",
+	"cone": "res://assets/city_props/kenney/construction-cone.glb",
+	"barrier": "res://assets/city_props/kenney/construction-barrier.glb",
+}
+
 enum CameraMode {
 	DYNAMIC_BROADCAST,
 	LOCK_ON_PLAYER,
@@ -127,6 +148,8 @@ func _ready() -> void:
 	_configure_from_game_state_or_defaults()
 	_build_environment()
 	_build_track()
+	var shape: TrackData.LayoutShape = track_data.layout_shape if track_data != null else TrackData.LayoutShape.OVAL
+	_build_themed_track_scenery(shape)
 	_build_camera()
 	_build_hud()
 	start_new_race()
@@ -473,48 +496,58 @@ func _build_environment() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "SunLight"
-	sun.rotation_degrees = Vector3(-48.0, 34.0, 0.0)
-	sun.light_energy = 1.35
+	sun.rotation_degrees = Vector3(-46.0, 36.0, 0.0)
+	sun.light_energy = 1.02
+	sun.light_color = Color(1.0, 0.92, 0.78, 1.0)
 	sun.shadow_enabled = true
+	sun.shadow_blur = 2.2
 	if shape == TrackData.LayoutShape.SPEEDWAY:
-		sun.light_color = Color(1.0, 0.9, 0.76, 1.0)
+		sun.light_color = Color(1.0, 0.84, 0.64, 1.0)
+		sun.light_energy = 0.98
 	elif shape == TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
-		sun.light_color = Color(0.88, 0.92, 1.0, 1.0)
-		sun.light_energy = 1.15
+		sun.light_color = Color(0.84, 0.90, 1.0, 1.0)
+		sun.light_energy = 0.82
 	add_child(sun)
 
 	var sky_mat := ProceduralSkyMaterial.new()
 	if shape == TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
-		sky_mat.sky_top_color = Color(0.06, 0.09, 0.18, 1.0)
-		sky_mat.sky_horizon_color = Color(0.18, 0.24, 0.38, 1.0)
-		sky_mat.ground_bottom_color = Color(0.08, 0.1, 0.15, 1.0)
+		sky_mat.sky_top_color = Color(0.015, 0.02, 0.055, 1.0)
+		sky_mat.sky_horizon_color = Color(0.07, 0.11, 0.22, 1.0)
+		sky_mat.ground_bottom_color = Color(0.04, 0.06, 0.10, 1.0)
 	elif shape == TrackData.LayoutShape.SPEEDWAY:
-		sky_mat.sky_top_color = Color(0.24, 0.45, 0.72, 1.0)
-		sky_mat.sky_horizon_color = Color(0.95, 0.72, 0.52, 1.0)
-		sky_mat.ground_bottom_color = Color(0.14, 0.22, 0.3, 1.0)
+		sky_mat.sky_top_color = Color(0.24, 0.34, 0.60, 1.0)
+		sky_mat.sky_horizon_color = Color(0.98, 0.68, 0.46, 1.0)
+		sky_mat.ground_bottom_color = Color(0.16, 0.28, 0.40, 1.0)
 	else:
-		sky_mat.sky_top_color = Color(0.32, 0.62, 0.92, 1.0)
-		sky_mat.sky_horizon_color = Color(0.76, 0.88, 0.98, 1.0)
-		sky_mat.ground_bottom_color = Color(0.2, 0.28, 0.22, 1.0)
+		sky_mat.sky_top_color = Color(0.28, 0.54, 0.85, 1.0)
+		sky_mat.sky_horizon_color = Color(0.76, 0.87, 0.96, 1.0)
+		sky_mat.ground_bottom_color = Color(0.24, 0.42, 0.24, 1.0)
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.72
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.76, 0.77, 0.85, 1.0) if shape != TrackData.LayoutShape.CHAMPIONSHIP_ARENA else Color(0.32, 0.38, 0.56, 1.0)
+	env.ambient_light_energy = 0.64 if shape != TrackData.LayoutShape.CHAMPIONSHIP_ARENA else 0.52
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.96
+	env.tonemap_exposure = 0.94
 	env.ssao_enabled = true
-	env.ssao_radius = 1.3
-	env.ssao_intensity = 1.8
-	env.ssil_enabled = true
-	env.ssil_radius = 3.0
-	env.ssil_intensity = 0.85
+	env.ssao_radius = 0.85
+	env.ssao_intensity = 0.98
+	env.ssil_enabled = false
 	env.glow_enabled = true
-	env.glow_intensity = 0.36
-	env.glow_bloom = 0.12
+	env.glow_intensity = 0.42
+	env.glow_bloom = 0.14
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 0.97
+	env.adjustment_saturation = 0.98
+	env.fog_enabled = true
+	env.fog_sky_affect = 0.0
+	env.fog_density = 0.00035
+	env.fog_light_color = sky_mat.sky_horizon_color
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -527,69 +560,186 @@ func _build_environment() -> void:
 	plane.size = Vector2(520.0, 460.0)
 	ground.mesh = plane
 	ground.position = Vector3(0.0, -0.05, 0.0)
-	var g_col: Color = track_data.ground_color if track_data != null else Color(0.24, 0.29, 0.26, 1.0)
-	ground.material_override = PBRMaterialFactory.get_grass(g_col)
+	if shape == TrackData.LayoutShape.SPEEDWAY:
+		ground.material_override = PBRMaterialFactory.get_concrete(Color(0.56, 0.57, 0.55, 1.0))
+	elif shape == TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
+		ground.material_override = PBRMaterialFactory.get_grass(Color(0.24, 0.46, 0.28, 1.0))
+	else:
+		ground.material_override = PBRMaterialFactory.get_grass(Color(0.32, 0.62, 0.30, 1.0))
 	add_child(ground)
 
-	_build_themed_track_scenery(shape)
+	_build_race_clouds(shape)
+
+
+func _build_race_clouds(shape: TrackData.LayoutShape) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var cloud_mat := StandardMaterial3D.new()
+	cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cloud_mat.albedo_color = Color(0.98, 0.97, 0.95, 1.0)
+	if shape == TrackData.LayoutShape.SPEEDWAY:
+		cloud_mat.albedo_color = Color(1.0, 0.85, 0.72, 1.0)
+	elif shape == TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
+		cloud_mat.albedo_color = Color(0.14, 0.19, 0.34, 1.0)
+
+	var puff_mesh := SphereMesh.new()
+	puff_mesh.radius = 1.0
+	puff_mesh.height = 1.5
+	puff_mesh.radial_segments = 12
+	puff_mesh.rings = 6
+
+	var cloud_holder := Node3D.new()
+	cloud_holder.name = "RaceHorizonClouds"
+	add_child(cloud_holder)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7711
+	for i: int in range(20):
+		var ang: float = (float(i) / 20.0) * TAU + rng.randf_range(-0.12, 0.12)
+		var dist: float = rng.randf_range(95.0, 148.0)
+		var cl := Node3D.new()
+		cl.position = Vector3(cos(ang) * dist, rng.randf_range(16.0, 28.0), sin(ang) * dist)
+		cl.rotation.y = ang + PI * 0.5
+		cloud_holder.add_child(cl)
+		for p_i: int in range(5):
+			var puff := MeshInstance3D.new()
+			puff.mesh = puff_mesh
+			puff.material_override = cloud_mat
+			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var r_s: float = rng.randf_range(4.2, 7.2) * (1.2 if p_i in [1, 2, 3] else 0.82)
+			puff.position = Vector3((float(p_i) - 2.0) * 5.2, 1.2 if p_i == 2 else 0.0, rng.randf_range(-1.5, 1.5))
+			puff.scale = Vector3(r_s * 1.2, r_s * 0.85, r_s)
+			cl.add_child(puff)
+
+
+func _is_clear_of_track(pos: Vector3, margin: float = 3.2) -> bool:
+	if _track_path == null or _track_path.curve == null:
+		return true
+	var closest: Vector3 = _track_path.curve.get_closest_point(Vector3(pos.x, 0.0, pos.z))
+	var half_w: float = (track_data.track_width * 0.5) if track_data != null else 3.5
+	var dx: float = pos.x - closest.x
+	var dz: float = pos.z - closest.z
+	return sqrt(dx * dx + dz * dz) >= (half_w + margin)
+
+
+func _spawn_safe_prop(prop_key: String, pos: Vector3, yaw: float = 0.0, prop_scale: float = 1.0, clearance: float = 3.4) -> bool:
+	if not _is_clear_of_track(pos, clearance):
+		return false
+	var path: String = str(RACE_PROP_PATHS.get(prop_key, ""))
+	if path.is_empty():
+		return false
+	return _add_kenney_prop(path, pos, yaw, prop_scale)
 
 
 func _build_themed_track_scenery(shape: TrackData.LayoutShape) -> void:
 	match shape:
 		TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
-			# Torres de estádio + arquibancadas + tendas de box CC0 ao redor da Arena
+			# Torres de estádio + arquibancadas + tendas + bancos e floreiras ao redor da Arena
 			for tower_pos: Vector3 in [
-				Vector3(-44.0, 0.0, -25.0),
-				Vector3(44.0, 0.0, -25.0),
-				Vector3(-44.0, 0.0, 25.0),
-				Vector3(44.0, 0.0, 25.0),
+				Vector3(-46.0, 0.0, -27.0),
+				Vector3(46.0, 0.0, -27.0),
+				Vector3(-46.0, 0.0, 27.0),
+				Vector3(46.0, 0.0, 27.0),
 			]:
 				_add_scenery_box(tower_pos + Vector3(0.0, 7.5, 0.0), Vector3(1.5, 15.0, 1.5), Color(0.24, 0.28, 0.36, 1.0))
 				_add_scenery_box(tower_pos + Vector3(0.0, 15.5, 0.0), Vector3(4.0, 1.2, 1.8), Color(1.0, 0.96, 0.82, 1.0), true)
-			# Arquibancadas norte e sul
 			for z_sign: float in [-1.0, 1.0]:
 				for tier: int in range(3):
-					var z_pos: float = z_sign * (30.0 + float(tier) * 2.4)
+					var z_pos: float = z_sign * (32.0 + float(tier) * 2.4)
 					var y_pos: float = 1.0 + float(tier) * 1.4
-					_add_scenery_box(Vector3(0.0, y_pos, z_pos), Vector3(52.0, 1.2, 2.0), Color(0.22 + float(tier) * 0.06, 0.28, 0.42, 1.0))
-			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(-16.0, 0.0, 4.0), 0.0, 1.35)
-			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(16.0, 0.0, 4.0), PI, 1.35)
+					_add_scenery_box(Vector3(0.0, y_pos, z_pos), Vector3(54.0, 1.2, 2.0), Color(0.24 + float(tier) * 0.06, 0.30, 0.46, 1.0))
+			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(-16.0, 0.0, 3.0), 0.0, 1.35)
+			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(16.0, 0.0, 3.0), PI, 1.35)
+			for bx: float in [-18.0, 0.0, 18.0]:
+				_spawn_safe_prop("bench", Vector3(bx, 0.0, -28.0), 0.0, 1.0, 2.5)
+				_spawn_safe_prop("bench", Vector3(bx, 0.0, 28.0), PI, 1.0, 2.5)
+			for cx: float in [-34.0, 34.0]:
+				_spawn_safe_prop("obelisk", Vector3(cx, 0.0, 0.0), 0.0, 0.85, 3.0)
+				_spawn_safe_prop("maple_1", Vector3(cx * 1.45, 0.0, -18.0), 0.5, 0.95, 4.0)
+				_spawn_safe_prop("birch_2", Vector3(cx * 1.45, 0.0, 18.0), 1.8, 0.95, 4.0)
 		TrackData.LayoutShape.SPEEDWAY:
-			# Água do porto ao fundo + contêineres coloridos + tendas de apoio
-			_add_scenery_box(Vector3(0.0, -0.02, -36.0), Vector3(180.0, 0.08, 36.0), Color(0.12, 0.38, 0.58, 1.0))
+			# Água do porto + bollards no cais + contêineres coloridos + palmeiras + tendas
+			_add_scenery_box(Vector3(0.0, -0.04, -40.0), Vector3(220.0, 0.08, 42.0), Color(0.14, 0.44, 0.66, 1.0))
+			for bx: float in range(-64, 68, 8):
+				_spawn_safe_prop("bollard", Vector3(float(bx), 0.0, -18.5), 0.0, 1.1, 2.2)
 			var container_colors: Array[Color] = [
-				Color(0.86, 0.26, 0.22, 1.0),
-				Color(0.18, 0.56, 0.86, 1.0),
-				Color(0.92, 0.68, 0.16, 1.0),
-				Color(0.22, 0.68, 0.44, 1.0),
+				Color(0.86, 0.28, 0.24, 1.0),
+				Color(0.20, 0.58, 0.88, 1.0),
+				Color(0.94, 0.70, 0.20, 1.0),
+				Color(0.24, 0.70, 0.46, 1.0),
 			]
 			for i: int in range(6):
 				var cx: float = -30.0 + float(i) * 12.0
-				_add_scenery_box(Vector3(cx, 1.6, 23.0), Vector3(7.2, 3.2, 3.0), container_colors[i % container_colors.size()])
+				_add_scenery_box(Vector3(cx, 1.6, 25.0), Vector3(7.2, 3.2, 3.0), container_colors[i % container_colors.size()])
 				if i % 2 == 0:
-					_add_scenery_box(Vector3(cx, 4.8, 23.0), Vector3(7.2, 3.2, 3.0), container_colors[(i + 1) % container_colors.size()])
+					_add_scenery_box(Vector3(cx, 4.8, 25.0), Vector3(7.2, 3.2, 3.0), container_colors[(i + 1) % container_colors.size()])
 			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(0.0, 0.0, 0.0), 0.0, 1.2)
+			for px: float in [-42.0, -18.0, 18.0, 42.0]:
+				_spawn_safe_prop("palm", Vector3(px, 0.0, 29.0), px * 0.2, 1.2, 3.2)
+			for cone_x: float in [-24.0, -12.0, 12.0, 24.0]:
+				_spawn_safe_prop("cone", Vector3(cone_x, 0.0, 5.5), 0.0, 1.2, 2.4)
+			_spawn_safe_prop("steam", Vector3(-8.0, 0.0, 4.5), 0.0, 1.2, 2.4)
+			_spawn_safe_prop("steam", Vector3(8.0, 0.0, -4.5), 0.0, 1.2, 2.4)
 		TrackData.LayoutShape.TECHNICAL:
-			# Parque urbano: pinheiros estilizados CC0 + pavilhão + tendas de box
-			for pos: Vector3 in [
-				Vector3(-38.0, 0.0, -18.0), Vector3(-12.0, 0.0, 0.0), Vector3(16.0, 0.0, 0.0),
-				Vector3(39.0, 0.0, 18.0), Vector3(0.0, 0.0, 26.0), Vector3(-28.0, 0.0, 24.0),
-				Vector3(26.0, 0.0, -24.0), Vector3(-14.0, 0.0, -26.0),
+			# Parque urbano vibrante da Praça: árvores Maple/Birch/Oak/Palms, flores, arbustos, bancos e tendas (0 colisão com a pista!)
+			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(2.0, 0.0, -1.0), PI * 0.5, 1.2)
+			var tech_trees: Array[Array] = [
+				["maple_1", Vector3(-44.0, 0.0, -24.0), 0.4, 1.0],
+				["birch_2", Vector3(-46.0, 0.0, 6.0), 1.3, 1.0],
+				["maple_3", Vector3(-42.0, 0.0, 28.0), 2.1, 0.95],
+				["palm", Vector3(-16.0, 0.0, 32.0), 0.7, 1.15],
+				["fall", Vector3(14.0, 0.0, 32.0), 1.9, 1.15],
+				["maple_1", Vector3(44.0, 0.0, 24.0), 0.9, 1.0],
+				["birch_2", Vector3(46.0, 0.0, -6.0), 2.4, 1.0],
+				["oak", Vector3(40.0, 0.0, -28.0), 0.2, 1.15],
+				["maple_3", Vector3(8.0, 0.0, -32.0), 1.5, 0.95],
+				["palm", Vector3(-18.0, 0.0, -30.0), 2.8, 1.15],
+				["oak", Vector3(-13.5, 0.0, 0.0), 0.5, 1.05],
+				["fall", Vector3(15.5, 0.0, 0.5), 1.2, 1.05],
+			]
+			for tt: Array in tech_trees:
+				_spawn_safe_prop(str(tt[0]), tt[1] as Vector3, float(tt[2]), float(tt[3]), 3.5)
+
+			var flora_spots: Array[Vector3] = [
+				Vector3(-8.0, 0.0, 4.0), Vector3(10.0, 0.0, 4.0),
+				Vector3(-34.0, 0.0, 22.0), Vector3(34.0, 0.0, -22.0),
+				Vector3(-36.0, 0.0, -12.0), Vector3(36.0, 0.0, 12.0),
+				Vector3(0.0, 0.0, 29.0), Vector3(-2.0, 0.0, -29.0),
+			]
+			var fl_keys: Array[String] = ["bush_fl", "bush_lg", "fl_1", "fl_3", "fl_5"]
+			for f_i: int in range(flora_spots.size()):
+				var fp: Vector3 = flora_spots[f_i]
+				_spawn_safe_prop(fl_keys[f_i % fl_keys.size()], fp, float(f_i) * 0.9, 1.25, 2.8)
+				_spawn_safe_prop(fl_keys[(f_i + 2) % fl_keys.size()], fp + Vector3(1.8, 0.0, 1.2), float(f_i), 1.35, 2.8)
+
+			for bp: Array in [
+				[Vector3(0.0, 0.0, 26.5), PI],
+				[Vector3(-34.0, 0.0, 0.0), PI * 0.5],
+				[Vector3(34.0, 0.0, 0.0), -PI * 0.5],
 			]:
-				_add_scenery_tree(pos)
-			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(2.0, 0.0, -1.0), PI * 0.5, 1.25)
+				_spawn_safe_prop("bench", bp[0] as Vector3, float(bp[1]), 1.05, 2.8)
 		_:
-			# Oval clássico: tendas de box CC0 + arquibancada + pinheiros no entorno
-			_add_scenery_box(Vector3(0.0, 1.5, -24.0), Vector3(28.0, 3.0, 4.2), Color(0.28, 0.34, 0.44, 1.0))
-			_add_scenery_box(Vector3(0.0, 3.2, -24.0), Vector3(29.0, 0.5, 4.8), Color(0.88, 0.32, 0.24, 1.0))
+			# Oval clássico acolhedor: arquibancada, tendas, bancos, árvores coloridas e flores
+			_add_scenery_box(Vector3(0.0, 1.5, -26.0), Vector3(28.0, 3.0, 4.2), Color(0.28, 0.34, 0.44, 1.0))
+			_add_scenery_box(Vector3(0.0, 3.2, -26.0), Vector3(29.0, 0.5, 4.8), Color(0.88, 0.32, 0.24, 1.0))
 			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(-10.0, 0.0, 0.0), 0.0, 1.3)
 			_add_kenney_prop(KENNEY_TENTS_PATH, Vector3(10.0, 0.0, 0.0), PI, 1.3)
-			for pos: Vector3 in [
-				Vector3(-38.0, 0.0, -25.0), Vector3(38.0, 0.0, -25.0),
-				Vector3(-38.0, 0.0, 25.0), Vector3(38.0, 0.0, 25.0),
-				Vector3(-48.0, 0.0, 0.0), Vector3(48.0, 0.0, 0.0),
+			for bp: Array in [
+				[Vector3(-12.0, 0.0, 23.0), PI],
+				[Vector3(0.0, 0.0, 23.0), PI],
+				[Vector3(12.0, 0.0, 23.0), PI],
 			]:
-				_add_scenery_tree(pos)
+				_spawn_safe_prop("bench", bp[0] as Vector3, float(bp[1]), 1.05, 2.8)
+			for oval_t: Array in [
+				["maple_1", Vector3(-40.0, 0.0, -25.0), 0.4, 1.0],
+				["birch_2", Vector3(40.0, 0.0, -25.0), 1.3, 1.0],
+				["fall", Vector3(-40.0, 0.0, 25.0), 2.1, 1.1],
+				["oak", Vector3(40.0, 0.0, 25.0), 0.8, 1.1],
+				["maple_3", Vector3(-50.0, 0.0, 0.0), 1.6, 1.0],
+				["palm", Vector3(50.0, 0.0, 0.0), 2.5, 1.15],
+				["bush_fl", Vector3(-24.0, 0.0, 24.5), 0.2, 1.15],
+				["bush_lg", Vector3(24.0, 0.0, 24.5), 1.4, 1.05],
+			]:
+				_spawn_safe_prop(str(oval_t[0]), oval_t[1] as Vector3, float(oval_t[2]), float(oval_t[3]), 3.5)
 
 
 func _add_kenney_prop(res_path: String, pos: Vector3, yaw: float = 0.0, prop_scale: float = 1.0) -> bool:
