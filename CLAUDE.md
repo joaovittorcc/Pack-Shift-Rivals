@@ -20,3 +20,4 @@ Siga integralmente todas as regras definidas em `AGENTS.md` (que têm prioridade
 - Não pular o gate de validação de diversão entre **M1** (corrida greybox + cartas) e **M2** (cidade, casa, scanner, loja, pacotes, save).
 - Não criar dezenas de pastas vazias, sistemas futuros ou dependências externas sem aprovação.
 - Registrar qualquer decisão fechada pelo criador em `docs/DECISOES.md` com data.
+- **Sempre atualizar `vault/vault.md` ao finalizar cada tarefa**, registrando as alterações, sistemas criados e estado do jogo.
