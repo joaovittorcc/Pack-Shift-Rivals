@@ -19,6 +19,19 @@ const COL_RED := Color(0.949, 0.231, 0.231, 1.0)
 const COL_GREEN := Color(0.24, 0.92, 0.52, 1.0)
 
 static var _tex_cache: Dictionary = {}
+static var _cursors_applied: bool = false
+
+
+static func apply_custom_cursors() -> void:
+	if _cursors_applied or DisplayServer.get_name() == "headless":
+		return
+	var arrow: Texture2D = get_tex("cursor_arrow.png")
+	if arrow != null:
+		Input.set_custom_mouse_cursor(arrow, Input.CURSOR_ARROW, Vector2(2.0, 2.0))
+	var pointer: Texture2D = get_tex("cursor_pointer.png")
+	if pointer != null:
+		Input.set_custom_mouse_cursor(pointer, Input.CURSOR_POINTING_HAND, Vector2(10.0, 2.0))
+	_cursors_applied = true
 
 
 static func get_tex(filename: String) -> Texture2D:

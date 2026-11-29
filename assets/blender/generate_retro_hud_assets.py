@@ -484,6 +484,51 @@ def generate_icons():
     ]
     save_png(OUT_DIR / "icon_back.png", draw_from_grid(back, {"o": C_BLK, "W": C_BLK}, 3))
 
+    # 13. Cursores pixel-art retrô modernos no estilo da HUD (ciano + dourado + contorno preto)
+    cursor_arrow = [
+        "oo..............",
+        "oLo.............",
+        "oCLo............",
+        "oCCLo...........",
+        "oCCCLo..........",
+        "oCCCCLo.........",
+        "oCCCCCLo........",
+        "oCCCCCCLo.......",
+        "oCCCCGGCLo......",
+        "oCCCGGGCCLo.....",
+        "oCCGGoooCCoo....",
+        "oCGo.oCDo.oo....",
+        "oGo..oCDo.......",
+        "oo....oCDo......",
+        "......oDDo......",
+        ".......oo.......",
+    ]
+    save_png(OUT_DIR / "cursor_arrow.png", draw_from_grid(cursor_arrow, {
+        "o": C_BLK, "C": C_CYAN, "L": C_CYAN_LT, "D": C_CYAN_DK, "G": C_GOLD
+    }, 2))
+
+    cursor_pointer = [
+        ".....ooo........",
+        "....oLLGo.......",
+        "....oCGGo.......",
+        "....oCGGo.......",
+        "....oCGGooo.....",
+        "....oCGGooGoo...",
+        "..oooCGGooGoGo..",
+        ".oLLCGGGGGGGoGo.",
+        ".oCCGGGGGGGGGGoo",
+        ".oCCGGGGGGGGGGGo",
+        "..oCCGGGGGGGGDGo",
+        "..oCCCGGGGGGGDGo",
+        "...oCCCGGGGGGDo.",
+        "...oCCCCGGGGDDo.",
+        "....oDDDDDDDDo..",
+        ".....oooooooo...",
+    ]
+    save_png(OUT_DIR / "cursor_pointer.png", draw_from_grid(cursor_pointer, {
+        "o": C_BLK, "C": C_CYAN, "L": C_CYAN_LT, "D": C_GOLD_DK, "G": C_GOLD
+    }, 2))
+
 
 def generate_phone_graphics():
     # 1. Skyline pixel art roxo para o cabeçalho do celular (160x48 -> 320x96)

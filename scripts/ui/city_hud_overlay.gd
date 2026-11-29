@@ -32,7 +32,24 @@ var _last_objective_signature: String = ""
 var _seen_objective_signature: String = ""
 var _objective_hint_unread: bool = false
 
+const VIGNETTE_SHADER_CODE: String = """
+shader_type canvas_item;
+
+uniform float intensity : hint_range(0.0, 1.0) = 0.28;
+uniform float softness : hint_range(0.1, 1.0) = 0.56;
+uniform vec4 tint_color : source_color = vec4(0.02, 0.04, 0.11, 1.0);
+
+void fragment() {
+	vec2 uv = UV - vec2(0.5);
+	float dist = length(uv * vec2(1.18, 1.0));
+	float vig = smoothstep(0.42, 0.42 + softness, dist);
+	COLOR = vec4(tint_color.rgb, vig * intensity);
+}
+"""
+
 # Nós da HUD de exploração
+var _vignette_rect: ColorRect
+var _vignette_mat: ShaderMaterial
 var _hud_layer: Control
 var _bottom_right_anchor: Control
 var _minimap: CityMinimapControl
@@ -48,6 +65,7 @@ var _phone_peek_base_y: float = 0.0
 var _phone_backdrop: ColorRect
 var _phone_container: Control
 var _phone_tween: Tween
+var _page_tween: Tween
 var _lbl_phone_status_clock: Label
 var _phone_screen_body: Control
 var _home_view: Control
@@ -63,12 +81,14 @@ var _lbl_msg_badge: Label
 
 # Overlay da Mochila [Tab]
 var _backpack_overlay: Control
+var _backpack_panel: PanelContainer
 var _backpack_content: VBoxContainer
 var _backpack_search_edit: LineEdit
 var _backpack_stats_lbl: Label
 
 # Overlay do Mapa Independente [M]
 var _map_overlay: Control
+var _map_panel: PanelContainer
 var _full_map: CityMinimapControl
 var _map_poi_list: VBoxContainer
 var _map_selected_lbl: Label
@@ -82,12 +102,39 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	theme = RetroHudTheme.create_retro_theme()
+	RetroHudTheme.apply_custom_cursors()
 
+	_build_vignette()
 	_build_exploration_hud()
 	_build_phone_overlay()
 	_build_backpack_overlay()
 	_build_map_overlay()
+	_wire_all_buttons_in(_backpack_overlay)
+	_wire_all_buttons_in(_map_overlay)
 	refresh_all()
+
+
+func set_sprint_vignette(sprint_01: float) -> void:
+	if _vignette_mat != null:
+		var base_val: float = 0.28
+		var target: float = lerpf(base_val, 0.46, clampf(sprint_01, 0.0, 1.0))
+		_vignette_mat.set_shader_parameter("intensity", target)
+
+
+func _build_vignette() -> void:
+	_vignette_rect = ColorRect.new()
+	_vignette_rect.name = "ScreenVignette"
+	_vignette_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_vignette_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette_rect.color = Color(0.0, 0.0, 0.0, 0.0)
+	if DisplayServer.get_name() != "headless":
+		var sh := Shader.new()
+		sh.code = VIGNETTE_SHADER_CODE
+		_vignette_mat = ShaderMaterial.new()
+		_vignette_mat.shader = sh
+		_vignette_mat.set_shader_parameter("intensity", 0.28)
+		_vignette_rect.material = _vignette_mat
+	add_child(_vignette_rect)
 
 
 func _input(event: InputEvent) -> void:
@@ -187,6 +234,7 @@ func toggle_backpack() -> void:
 		_bottom_right_anchor.visible = false
 	_backpack_overlay.visible = true
 	_rebuild_backpack_view()
+	_animate_panel_pop(_backpack_panel)
 	_play_click()
 	overlay_state_changed.emit(true)
 
@@ -201,6 +249,7 @@ func toggle_map(focus_poi_name: String = "") -> void:
 	if _bottom_right_anchor != null:
 		_bottom_right_anchor.visible = false
 	_map_overlay.visible = true
+	_animate_panel_pop(_map_panel)
 	if _full_map != null:
 		_full_map.reset_view()
 		if city_hub != null:
@@ -504,6 +553,7 @@ func _build_exploration_hud() -> void:
 	_backpack_shortcut_btn.add_theme_stylebox_override("normal", RetroHudTheme.make_ninepatch_style("frame_keycap.png", 10, 8, 8, Color(0.06, 0.09, 0.2, 0.94), RetroHudTheme.COL_GOLD))
 	_backpack_shortcut_btn.add_theme_stylebox_override("hover", RetroHudTheme.make_ninepatch_style("frame_pill_cyan.png", 14, 8, 8))
 	_backpack_shortcut_btn.pressed.connect(toggle_backpack)
+	_wire_button_juice(_backpack_shortcut_btn, 1.08, 0.92)
 	pack_holder.add_child(_backpack_shortcut_btn)
 
 	var bp_icon_center := CenterContainer.new()
@@ -569,15 +619,18 @@ func _build_exploration_hud() -> void:
 	_phone_peek_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_phone_peek_btn.flat = true
 	_phone_peek_btn.focus_mode = Control.FOCUS_NONE
+	_phone_peek_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_phone_peek_btn.tooltip_text = "Abrir Celular (P)"
 	_phone_peek_btn.pressed.connect(func() -> void: open_phone("home"))
 	_phone_peek_btn.mouse_entered.connect(func() -> void:
-		var tw := create_tween()
-		tw.tween_property(_phone_peek_wrap, "position:y", _phone_peek_base_y - 10.0, 0.14).set_trans(Tween.TRANS_CUBIC)
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(_phone_peek_wrap, "position:y", _phone_peek_base_y - 14.0, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(_phone_peek_wrap, "rotation", deg_to_rad(-4.0), 0.14).set_trans(Tween.TRANS_CUBIC)
 	)
 	_phone_peek_btn.mouse_exited.connect(func() -> void:
-		var tw := create_tween()
+		var tw := create_tween().set_parallel(true)
 		tw.tween_property(_phone_peek_wrap, "position:y", _phone_peek_base_y, 0.14).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(_phone_peek_wrap, "rotation", deg_to_rad(-8.5), 0.14).set_trans(Tween.TRANS_CUBIC)
 	)
 	_phone_peek_wrap.add_child(_phone_peek_btn)
 
@@ -787,7 +840,11 @@ func _build_phone_home_screen() -> void:
 	agenda_btn.add_theme_stylebox_override("normal", RetroHudTheme.make_ninepatch_style("frame_agenda_cyan.png", 18, 12, 10))
 	agenda_btn.add_theme_stylebox_override("hover", RetroHudTheme.make_ninepatch_style("frame_app_tile_hover.png", 16, 12, 10))
 	agenda_btn.add_theme_stylebox_override("focus", RetroHudTheme.make_ninepatch_style("frame_app_tile_hover.png", 16, 12, 10))
-	agenda_btn.pressed.connect(func() -> void: _navigate_phone("agenda"))
+	agenda_btn.pressed.connect(func() -> void:
+		_play_click()
+		_navigate_phone("agenda")
+	)
+	_wire_button_juice(agenda_btn, 1.03, 0.96)
 	_home_view.add_child(agenda_btn)
 
 	var ag_row := HBoxContainer.new()
@@ -890,7 +947,11 @@ func _build_phone_home_screen() -> void:
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		tile.custom_minimum_size = Vector2(96.0, 106.0)
-		tile.pressed.connect(func() -> void: _navigate_phone(app_id))
+		tile.pressed.connect(func() -> void:
+			_play_click()
+			_navigate_phone(app_id)
+		)
+		_wire_button_juice(tile, 1.06, 0.92)
 		grid.add_child(tile)
 
 		var vbox := VBoxContainer.new()
@@ -972,6 +1033,7 @@ func _build_phone_subpage_shell() -> void:
 		_play_click()
 		_navigate_phone("home")
 	)
+	_wire_button_juice(btn_back, 1.10, 0.90)
 	tb_row.add_child(btn_back)
 
 	_subpage_icon = RetroHudTheme.make_icon("icon_agenda.png", Vector2(26.0, 26.0))
@@ -996,6 +1058,7 @@ func _build_phone_subpage_shell() -> void:
 
 
 func _navigate_phone(page: String) -> void:
+	var prev_page: String = _phone_page
 	_phone_page = page
 	var is_home: bool = (page == "home")
 	_home_view.visible = is_home
@@ -1003,6 +1066,36 @@ func _navigate_phone(page: String) -> void:
 	if not is_home:
 		_render_phone_subpage(page)
 	_refresh_message_badge()
+	if prev_page != page:
+		_animate_phone_page_transition(is_home)
+
+
+func _animate_phone_page_transition(to_home: bool) -> void:
+	if _page_tween != null:
+		_page_tween.kill()
+	var target: Control = _home_view if to_home else _subpage_view
+	target.pivot_offset = target.size * 0.5
+	_page_tween = create_tween().set_parallel(true)
+	if to_home:
+		target.scale = Vector2(0.93, 0.93)
+		target.modulate.a = 0.0
+		_page_tween.tween_property(target, "scale", Vector2.ONE, 0.19).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_page_tween.tween_property(target, "modulate:a", 1.0, 0.16)
+	else:
+		target.scale = Vector2(0.88, 0.88)
+		target.modulate.a = 0.0
+		_page_tween.tween_property(target, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_page_tween.tween_property(target, "modulate:a", 1.0, 0.16)
+		# Cascata suave nos cards do aplicativo aberto
+		var idx: int = 0
+		for ch: Node in _subpage_content.get_children():
+			if ch is Control and idx < 7:
+				var c: Control = ch as Control
+				c.modulate.a = 0.0
+				var card_tw := create_tween()
+				card_tw.tween_interval(float(idx) * 0.03)
+				card_tw.tween_property(c, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				idx += 1
 
 
 func _render_phone_subpage(page: String) -> void:
@@ -1042,6 +1135,7 @@ func _render_phone_subpage(page: String) -> void:
 			_subpage_title.text = "Coleção de Miniaturas"
 			_subpage_icon.texture = RetroHudTheme.get_tex("icon_collection.png")
 			_populate_page_collection()
+	_wire_all_buttons_in(_subpage_content)
 
 
 func _populate_page_agenda() -> void:
@@ -1336,25 +1430,85 @@ func _add_phone_slider(label_text: String, val: float, min_v: float, max_v: floa
 func _animate_phone_enter() -> void:
 	if _phone_tween != null:
 		_phone_tween.kill()
-	_phone_container.offset_top = 120.0
-	_phone_container.offset_bottom = 120.0
-	_phone_container.modulate.a = 0.0
+	# Puxa o celular de baixo para cima como se estivesse tirando do bolso, desinclinando suavemente.
+	_phone_container.pivot_offset = Vector2(_phone_container.size.x * 0.5, _phone_container.size.y * 0.85)
+	_phone_container.offset_top = 640.0
+	_phone_container.offset_bottom = 640.0
+	_phone_container.rotation = deg_to_rad(-8.5)
+	_phone_container.modulate.a = 0.45
+	_phone_backdrop.modulate.a = 0.0
 	_phone_tween = create_tween().set_parallel(true)
-	_phone_tween.tween_property(_phone_container, "offset_top", 0.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_phone_tween.tween_property(_phone_container, "offset_bottom", 0.0, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_phone_tween.tween_property(_phone_container, "modulate:a", 1.0, 0.16)
+	_phone_tween.tween_property(_phone_container, "offset_top", 0.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_phone_tween.tween_property(_phone_container, "offset_bottom", 0.0, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_phone_tween.tween_property(_phone_container, "rotation", 0.0, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_phone_tween.tween_property(_phone_container, "modulate:a", 1.0, 0.18)
+	_phone_tween.tween_property(_phone_backdrop, "modulate:a", 1.0, 0.20)
 
 
 func _animate_phone_exit() -> void:
 	if _phone_tween != null:
 		_phone_tween.kill()
+	_phone_container.pivot_offset = Vector2(_phone_container.size.x * 0.5, _phone_container.size.y * 0.85)
 	_phone_tween = create_tween().set_parallel(true)
-	_phone_tween.tween_property(_phone_container, "offset_top", 120.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_phone_tween.tween_property(_phone_container, "offset_bottom", 120.0, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_phone_tween.tween_property(_phone_container, "modulate:a", 0.0, 0.14)
+	_phone_tween.tween_property(_phone_container, "offset_top", 660.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_phone_tween.tween_property(_phone_container, "offset_bottom", 660.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_phone_tween.tween_property(_phone_container, "rotation", deg_to_rad(-8.0), 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_phone_tween.tween_property(_phone_container, "modulate:a", 0.0, 0.18)
 	_phone_tween.chain().tween_callback(func() -> void:
 		if _state != OverlayState.PHONE:
 			_phone_container.visible = false
+			_phone_container.rotation = 0.0
+	)
+
+
+func _animate_panel_pop(panel: Control) -> void:
+	if panel == null:
+		return
+	panel.pivot_offset = panel.size * 0.5
+	panel.scale = Vector2(0.93, 0.93)
+	panel.modulate.a = 0.0
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
+
+
+func _wire_all_buttons_in(node: Node) -> void:
+	for ch: Node in node.get_children():
+		if ch is Button and not ch.has_meta("_juiced"):
+			ch.set_meta("_juiced", true)
+			_wire_button_juice(ch as Button, 1.03, 0.96)
+		_wire_all_buttons_in(ch)
+
+
+func _wire_button_juice(btn: Button, hover_scale: float = 1.04, press_scale: float = 0.95) -> void:
+	if btn == null:
+		return
+	btn.set_meta("_juiced", true)
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.mouse_entered.connect(func() -> void:
+		if btn.disabled:
+			return
+		btn.pivot_offset = btn.size * 0.5
+		var tw := create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE * hover_scale, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	btn.mouse_exited.connect(func() -> void:
+		btn.pivot_offset = btn.size * 0.5
+		var tw := create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	btn.button_down.connect(func() -> void:
+		if btn.disabled:
+			return
+		btn.pivot_offset = btn.size * 0.5
+		var tw := create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE * press_scale, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	btn.button_up.connect(func() -> void:
+		btn.pivot_offset = btn.size * 0.5
+		var tw := create_tween()
+		var target_s: float = hover_scale if btn.is_hovered() and not btn.disabled else 1.0
+		tw.tween_property(btn, "scale", Vector2.ONE * target_s, 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	)
 
 
@@ -1370,7 +1524,8 @@ func _build_backpack_overlay() -> void:
 	_backpack_overlay.visible = false
 	add_child(_backpack_overlay)
 
-	var panel := PanelContainer.new()
+	_backpack_panel = PanelContainer.new()
+	var panel: PanelContainer = _backpack_panel
 	panel.anchor_left = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5
@@ -1530,6 +1685,7 @@ func _rebuild_backpack_view() -> void:
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty_lbl.add_theme_color_override("font_color", RetroHudTheme.COL_MUTED)
 		_backpack_content.add_child(empty_lbl)
+	_wire_all_buttons_in(_backpack_content)
 
 
 # ==============================================================================
@@ -1544,7 +1700,8 @@ func _build_map_overlay() -> void:
 	_map_overlay.visible = false
 	add_child(_map_overlay)
 
-	var panel := PanelContainer.new()
+	_map_panel = PanelContainer.new()
+	var panel: PanelContainer = _map_panel
 	panel.anchor_left = 0.07
 	panel.anchor_right = 0.93
 	panel.anchor_top = 0.07
@@ -1680,6 +1837,7 @@ func _rebuild_map_poi_list() -> void:
 		var cap_poi: Dictionary = poi
 		btn.pressed.connect(func() -> void: _on_map_poi_selected(cap_poi))
 		_map_poi_list.add_child(btn)
+	_wire_all_buttons_in(_map_poi_list)
 
 
 func _on_map_poi_selected(poi: Dictionary) -> void:

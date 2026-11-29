@@ -70,6 +70,11 @@ var _anim_clock: float = 0.0
 var _yaw: float = 0.0
 var _pitch: float = -0.04
 var _walk_time: float = 0.0
+var _cam_bob_weight: float = 0.0
+var _cam_roll: float = 0.0
+var _cam_land_dip: float = 0.0
+var _was_in_air: bool = false
+var _sprint_intensity: float = 0.0
 var _previous_screen_space_aa: Viewport.ScreenSpaceAA
 
 
@@ -1056,13 +1061,38 @@ func _update_first_person_movement(delta: float) -> void:
 	if _player.global_position.y < -2.0:
 		_player.global_position = _marker_vec("SPAWN_JOGADOR", Vector3(-79.5, 0.5, 68.5))
 
-	# Head bob suave
+	# Animação natural de andar/correr (head-bob em figura-8, leve balanço lateral, roll e FOV de corrida)
+	var is_moving: bool = move_dir.length_squared() > 0.01 and _player.is_on_floor()
+	var is_sprinting: bool = is_moving and Input.is_key_pressed(KEY_SHIFT)
+
+	if _was_in_air and _player.is_on_floor():
+		_cam_land_dip = -0.11
+	_was_in_air = not _player.is_on_floor()
+	_cam_land_dip = lerpf(_cam_land_dip, 0.0, minf(delta * 11.0, 1.0))
+
+	_cam_bob_weight = lerpf(_cam_bob_weight, 1.0 if is_moving else 0.0, minf(delta * 9.0, 1.0))
+	_sprint_intensity = lerpf(_sprint_intensity, 1.0 if is_sprinting else 0.0, minf(delta * 7.5, 1.0))
+
 	if _camera != null:
-		if move_dir.length_squared() > 0.01 and _player.is_on_floor():
-			_walk_time += delta * (11.5 if Input.is_key_pressed(KEY_SHIFT) else 8.0)
-			_camera.position.y = EYE_HEIGHT + sin(_walk_time) * 0.04
-		else:
-			_camera.position.y = lerpf(_camera.position.y, EYE_HEIGHT, minf(delta * 10.0, 1.0))
+		if is_moving:
+			_walk_time += delta * lerpf(9.2, 13.8, _sprint_intensity)
+		var amp_y: float = lerpf(0.052, 0.078, _sprint_intensity)
+		var amp_x: float = lerpf(0.026, 0.042, _sprint_intensity)
+		var roll_step: float = lerpf(0.008, 0.016, _sprint_intensity)
+
+		var idle_breath: float = sin(_anim_clock * 1.9) * 0.006 * (1.0 - _cam_bob_weight)
+		var target_y: float = EYE_HEIGHT + sin(_walk_time) * amp_y * _cam_bob_weight + idle_breath + _cam_land_dip
+		var target_x: float = cos(_walk_time * 0.5) * amp_x * _cam_bob_weight
+		var target_roll: float = sin(_walk_time * 0.5) * roll_step * _cam_bob_weight - input_x * 0.018 * _cam_bob_weight
+
+		_camera.position.y = lerpf(_camera.position.y, target_y, minf(delta * 14.0, 1.0))
+		_camera.position.x = lerpf(_camera.position.x, target_x, minf(delta * 14.0, 1.0))
+		_cam_roll = lerpf(_cam_roll, target_roll, minf(delta * 12.0, 1.0))
+		_camera.rotation.z = _cam_roll
+		_camera.fov = lerpf(_camera.fov, lerpf(74.0, 79.5, _sprint_intensity), minf(delta * 8.0, 1.0))
+
+	if _ui != null and _ui.hud_overlay != null:
+		_ui.hud_overlay.set_sprint_vignette(_sprint_intensity)
 
 
 func _update_nearest_interactable() -> void:
