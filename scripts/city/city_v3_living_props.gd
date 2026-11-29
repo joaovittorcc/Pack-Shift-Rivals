@@ -54,6 +54,7 @@ const K_TRASHCAN: String = "res://assets/city_props/kenney/trashcan.glb"
 const K_OBELISK: String = "res://assets/city_props/kenney/statue_obelisk.glb"
 
 static var _scene_cache: Dictionary = {}
+static var _ground_space: PhysicsDirectSpaceState3D = null
 
 
 static func populate(city_root: Node3D, manifest: Dictionary) -> Dictionary:
@@ -62,17 +63,33 @@ static func populate(city_root: Node3D, manifest: Dictionary) -> Dictionary:
 	city_root.add_child(holder)
 
 	_scene_cache.clear()
+	_ground_space = city_root.get_world_3d().direct_space_state if city_root.is_inside_tree() else null
 	_place_nyc_steam_grates_and_manholes(holder)
 	_place_street_furniture_and_traffic_signs(holder)
 	_place_urban_clutter_and_alleys(holder)
 	_place_vibrant_nature_and_plaza(holder)
 	_place_building_ac_units(holder, manifest)
+	_ground_space = null
 	var air_particles: GPUParticles3D = _create_ambient_air_particles(city_root)
 
 	return {
 		"root": holder,
 		"air_particles": air_particles,
 	}
+
+
+static func _snap_ground_pos(pos: Vector3, max_ground_y: float = 0.68) -> Vector3:
+	if _ground_space == null:
+		return pos
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(pos.x, max_ground_y + 1.2, pos.z), Vector3(pos.x, -0.5, pos.z))
+	var hit: Dictionary = _ground_space.intersect_ray(ray)
+	if not hit.is_empty():
+		var col_node: Node = hit.get("collider") as Node
+		var cname: String = str(col_node.name) if col_node != null else ""
+		var gy: float = (hit["position"] as Vector3).y
+		if not cname.contains("Veiculos") and not cname.contains("Building") and gy <= max_ground_y:
+			return Vector3(pos.x, gy, pos.z)
+	return pos
 
 
 static func _spawn(parent: Node3D, path: String, pos: Vector3, yaw: float = 0.0, scale_f: float = 1.0) -> Node3D:
@@ -131,11 +148,11 @@ static func _place_nyc_steam_grates_and_manholes(parent: Node3D) -> void:
 	quad.size = Vector2(0.95, 0.95)
 	quad.material = steam_mat
 
-	# Grades na beira do asfalto (y = 0.072) com pluma contínua de vapor branco
+	# Grades na beira do asfalto (y = 0.072) livres de carros estacionados
 	var steam_spots: Array[Vector3] = [
 		Vector3(-68.0, 0.072, 48.0),   # Avenida perto da Casa
-		Vector3(-28.0, 0.072, 48.0),   # Frente MiniBox / Rivals Café
-		Vector3(14.0, 0.072, 48.0),    # Avenida lado sul
+		Vector3(-28.0, 0.072, 48.0),   # Frente Rivals Café
+		Vector3(24.0, 0.072, 48.0),    # Avenida lado sul (livre de carros)
 		Vector3(50.0, 0.072, 48.0),    # Caminho para Bar Rota 88
 		Vector3(-26.0, 0.072, 32.2),   # Avenida lado Praça Oeste
 		Vector3(24.0, 0.072, 32.2),    # Avenida lado Praça Leste
@@ -209,12 +226,12 @@ static func _place_street_furniture_and_traffic_signs(parent: Node3D) -> void:
 	for s: Array in signals:
 		_spawn(parent, K_TRAFFIC_LIGHT, s[0] as Vector3, float(s[1]), 1.0)
 
-	# Placas de trânsito (frente local = -X; orientadas contra o fluxo da via!)
+	# Placas de trânsito (frente local = -X; afastadas dos semáforos!)
 	var signs: Array[Array] = [
 		[K_SIGN_STOP, Vector3(-47.2, 0.24, 50.4), 0.0],
 		[K_SIGN_STOP, Vector3(47.2, 0.24, 29.8), PI],
-		[K_SIGN_STREET, Vector3(-33.5, 0.24, 29.5), 0.0],
-		[K_SIGN_STREET, Vector3(33.5, 0.24, 29.5), PI * 0.5],
+		[K_SIGN_STREET, Vector3(-30.5, 0.24, 29.5), 0.0],
+		[K_SIGN_STREET, Vector3(30.5, 0.24, 29.5), PI * 0.5],
 		[K_SIGN_WARN, Vector3(-97.5, 0.24, 50.5), -PI * 0.75],
 		[K_SIGN_WARN, Vector3(97.5, 0.24, 29.5), PI * 0.25],
 	]
@@ -258,18 +275,18 @@ static func _spawn_roadwork_corner(parent: Node3D, base_pos: Vector3, yaw: float
 # --- 3. CAÇAMBAS, LIXEIRAS, SACOS DE LIXO, PAPÉIS E BANCOS ---
 
 static func _place_urban_clutter_and_alleys(parent: Node3D) -> void:
-	# Lixeiras públicas nas esquinas e entradas
+	# Lixeiras públicas nas esquinas e entradas (sobre calçada plana y = 0.24)
 	for tpos: Array in [
 		[P_TRASH_BIN, Vector3(-73.5, 0.24, 51.2), 0.0],
 		[P_TRASH_BIN, Vector3(-25.0, 0.24, 51.2), PI * 0.5],
-		[P_TRASH_BIN, Vector3(51.5, 0.24, 51.2), -PI * 0.5],
-		[P_TRASH_BIN, Vector3(-16.0, 0.24, 26.8), 0.0],
-		[P_TRASH_BIN, Vector3(16.0, 0.24, 26.8), PI],
+		[P_TRASH_BIN, Vector3(53.0, 0.24, 51.2), -PI * 0.5],
+		[P_TRASH_BIN, Vector3(-18.0, 0.24, 29.2), 0.0],
+		[P_TRASH_BIN, Vector3(18.0, 0.24, 29.2), PI],
 		[K_TRASHCAN, Vector3(-47.4, 0.24, -19.5), PI * 0.5],
 		[K_TRASHCAN, Vector3(47.4, 0.24, -19.5), -PI * 0.5],
 		[K_TRASHCAN, Vector3(62.0, 0.24, -46.8), PI],
 	]:
-		_spawn(parent, str(tpos[0]), tpos[1] as Vector3, float(tpos[2]), 1.0)
+		_spawn(parent, str(tpos[0]), _snap_ground_pos(tpos[1] as Vector3), float(tpos[2]), 1.0)
 
 	# Cantos de beco com Caçamba (frente local = +Z -> voltada para o beco/rua aberto)
 	var alleys: Array[Array] = [
@@ -281,14 +298,14 @@ static func _place_urban_clutter_and_alleys(parent: Node3D) -> void:
 		[Vector3(82.0, 0.24, -55.0), -PI * 0.5],   # Lateral Posto Octane (-X voltado ao posto)
 	]
 	for al: Array in alleys:
-		var p: Vector3 = al[0] as Vector3
+		var p: Vector3 = _snap_ground_pos(al[0] as Vector3)
 		var yaw: float = float(al[1])
 		_spawn(parent, P_DUMPSTER, p, yaw, 0.95)
 		var right_dir := Vector3(cos(yaw), 0.0, -sin(yaw))
 		var fwd_dir := Vector3(sin(yaw), 0.0, cos(yaw))
-		_spawn(parent, P_TRASH_BAG, p + right_dir * 1.25 + fwd_dir * 0.25, 0.4, 1.15)
-		_spawn(parent, P_TRASH_BAG, p + right_dir * 1.55 - fwd_dir * 0.22, 1.8, 0.95)
-		_spawn(parent, P_DEBRIS_PAPERS, p + right_dir * 0.75 + fwd_dir * 0.95, yaw + 0.5, 1.15)
+		_spawn(parent, P_TRASH_BAG, _snap_ground_pos(p + right_dir * 1.25 + fwd_dir * 0.25), 0.4, 1.15)
+		_spawn(parent, P_TRASH_BAG, _snap_ground_pos(p + right_dir * 1.55 - fwd_dir * 0.22), 1.8, 0.95)
+		_spawn(parent, P_DEBRIS_PAPERS, _snap_ground_pos(p + right_dir * 0.75 + fwd_dir * 0.95) + Vector3(0.0, 0.01, 0.0), yaw + 0.5, 1.15)
 
 	# Papéis pontuais próximos de sarjetas e becos
 	for dp: Vector3 in [
@@ -297,95 +314,97 @@ static func _place_urban_clutter_and_alleys(parent: Node3D) -> void:
 	]:
 		_spawn(parent, P_DEBRIS_PAPERS, dp, dp.x * 0.3, 1.1)
 
-	# Bancos de praça estilizados (frente local = +Z: na calçada sul yaw=PI olha para -Z/avenida; na norte yaw=0 olha para +Z/avenida)
+	# Bancos de praça estilizados (afastados de árvores/placas e apoiados exatamente no piso real)
 	for b_def: Array in [
-		[Vector3(-28.0, 0.24, 51.8), PI],
+		[Vector3(-25.5, 0.24, 51.8), PI],
 		[Vector3(8.0, 0.24, 51.8), PI],
-		[Vector3(49.5, 0.24, 51.8), PI],
-		[Vector3(-21.5, 0.24, 28.2), 0.0],
+		[Vector3(44.5, 0.24, 51.8), PI],
+		[Vector3(-19.5, 0.24, 28.2), 0.0],
 		[Vector3(18.5, 0.24, 28.2), 0.0],
-		[Vector3(-20.2, 0.27, 6.0), PI * 0.5],
-		[Vector3(20.2, 0.27, 6.0), -PI * 0.5],
-		[Vector3(-20.2, 0.27, -14.0), PI * 0.5],
-		[Vector3(20.2, 0.27, -14.0), -PI * 0.5],
+		[Vector3(-19.5, 0.34, 6.0), PI * 0.5],
+		[Vector3(19.5, 0.34, 6.0), -PI * 0.5],
+		[Vector3(-19.5, 0.34, 15.5), PI * 0.5],
+		[Vector3(19.5, 0.34, 15.5), -PI * 0.5],
 	]:
-		_spawn(parent, P_PARK_BENCH, b_def[0] as Vector3, float(b_def[1]), 1.0)
+		_spawn(parent, P_PARK_BENCH, _snap_ground_pos(b_def[0] as Vector3), float(b_def[1]), 1.0)
 
 
 # --- 4. NATUREZA VIBRANTE CARTUNESCA & PRAÇA VIVA ---
 
 static func _place_vibrant_nature_and_plaza(parent: Node3D) -> void:
-	# Árvores coloridas (Maple laranja, Birch branca, Oak verde, Fall dourada, Palmeiras) ao longo das avenidas & quarteirões
+	# Árvores coloridas (livres de placas, prédios, floreiras e bancos)
 	var street_trees: Array[Array] = [
-		[N_MAPLE_1, Vector3(-94.0, 0.24, 51.0), 0.4, 0.95],
+		[N_MAPLE_1, Vector3(-90.0, 0.24, 51.4), 0.4, 0.92],
 		[N_BIRCH_2, Vector3(-66.0, 0.24, 51.2), 1.1, 0.95],
-		[N_MAPLE_3, Vector3(-50.0, 0.24, 51.0), 2.0, 0.92],
-		[N_MAPLE_3, Vector3(-31.5, 0.24, 53.5), 0.7, 0.9],
+		[N_MAPLE_3, Vector3(-53.5, 0.24, 52.0), 2.0, 0.88],
+		[N_BIRCH_2, Vector3(-31.0, 0.24, 54.0), 0.7, 0.92],
 		[K_TREE_PALM, Vector3(-4.0, 0.24, 51.2), 0.3, 1.05],
 		[N_MAPLE_1, Vector3(28.0, 0.24, 51.2), 1.8, 0.95],
-		[K_TREE_FALL, Vector3(49.0, 0.24, 53.5), 0.9, 1.1],
+		[K_TREE_FALL, Vector3(48.8, 0.24, 54.2), 0.9, 1.05],
 		[N_BIRCH_2, Vector3(76.0, 0.24, 51.2), 2.4, 0.95],
 
 		# Lado Norte da Avenida (beira da Praça e quarteirões centrais)
-		[K_TREE_PALM, Vector3(-28.0, 0.24, 28.2), 0.6, 1.05],
-		[K_TREE_PALM, Vector3(28.0, 0.24, 28.2), 2.2, 1.05],
-		[N_MAPLE_3, Vector3(-48.0, 0.24, 26.5), 1.2, 0.95],
-		[N_MAPLE_1, Vector3(48.0, 0.24, 26.5), 0.5, 0.95],
+		[K_TREE_PALM, Vector3(-24.5, 0.24, 28.2), 0.6, 1.05],
+		[K_TREE_PALM, Vector3(24.5, 0.24, 28.2), 2.2, 1.05],
+		[K_TREE_PALM, Vector3(-48.0, 0.24, 25.0), 1.2, 0.96],
+		[K_TREE_PALM, Vector3(48.0, 0.24, 25.0), 0.5, 0.96],
 
 		# Corredor das lojas e bairro norte
 		[N_BIRCH_2, Vector3(-48.0, 0.24, -27.5), 1.3, 0.95],
 		[N_MAPLE_1, Vector3(48.0, 0.24, -27.5), 0.8, 0.95],
-		[K_TREE_OAK, Vector3(-26.5, 0.27, -23.0), 1.9, 1.1],
-		[K_TREE_FALL, Vector3(26.5, 0.27, -23.0), 0.4, 1.1],
+		[K_TREE_OAK, Vector3(-26.5, 0.36, -10.0), 1.9, 1.1],
+		[K_TREE_FALL, Vector3(26.5, 0.36, -10.0), 0.4, 1.1],
 		[K_TREE_PALM, Vector3(48.0, 0.24, -48.5), 1.1, 1.05],
-		[N_MAPLE_3, Vector3(-94.0, 0.24, 8.0), 2.1, 0.95],
+		[N_BIRCH_2, Vector3(-97.5, 0.24, 2.0), 2.1, 0.95],
 		[N_BIRCH_2, Vector3(94.0, 0.24, -4.0), 0.2, 0.95],
 	]
 	for td: Array in street_trees:
-		_spawn(parent, str(td[0]), td[1] as Vector3, float(td[2]), float(td[3]))
+		_spawn(parent, str(td[0]), _snap_ground_pos(td[1] as Vector3), float(td[2]), float(td[3]))
 
-	# Floreiras urbanas cheias de flores ao longo da Avenida e frente das lojas
+	# Floreiras urbanas cheias de flores (separadas de todas as árvores!)
 	for pl_pos: Vector3 in [
-		Vector3(-72.0, 0.24, 50.8), Vector3(-56.0, 0.24, 50.8),
-		Vector3(-2.0, 0.24, 50.8), Vector3(16.0, 0.24, 50.8),
-		Vector3(76.0, 0.24, 50.8),
+		Vector3(-72.0, 0.24, 50.8), Vector3(-60.5, 0.24, 50.8),
+		Vector3(2.5, 0.24, 50.8), Vector3(16.0, 0.24, 50.8),
+		Vector3(70.5, 0.24, 50.8),
 	]:
-		_spawn(parent, P_PLANTER, pl_pos, 0.0, 0.85)
-		_spawn(parent, N_BUSH_FLOWERS, pl_pos + Vector3(0.0, 0.42, 0.0), pl_pos.x, 0.50)
-		_spawn(parent, N_FLOWER_3, pl_pos + Vector3(-0.36, 0.46, 0.12), 0.4, 1.5)
-		_spawn(parent, N_FLOWER_5, pl_pos + Vector3(0.36, 0.46, -0.10), 1.2, 1.5)
+		var gpl: Vector3 = _snap_ground_pos(pl_pos)
+		_spawn(parent, P_PLANTER, gpl, 0.0, 0.85)
+		_spawn(parent, N_BUSH_FLOWERS, gpl + Vector3(0.0, 0.42, 0.0), gpl.x, 0.50)
+		_spawn(parent, N_FLOWER_3, gpl + Vector3(-0.36, 0.46, 0.12), 0.4, 1.5)
+		_spawn(parent, N_FLOWER_5, gpl + Vector3(0.36, 0.46, -0.10), 1.2, 1.5)
 
-	# Canteiros floridos & arbustos na Praça Central e ao redor da fonte
+	# Canteiros floridos & arbustos bem apoiados no gramado ao redor da fonte (livres da passarela sul do palco!)
 	var plaza_flowers: Array[String] = [N_FLOWER_1, N_FLOWER_3, N_FLOWER_5, K_FLOWER_RED, K_FLOWER_YELLOW, K_FLOWER_PURPLE]
 	for ring_i: int in range(12):
 		var ang: float = float(ring_i) * (TAU / 12.0)
 		var r: float = 8.4
-		var fp := Vector3(cos(ang) * r, 0.27, sin(ang) * r)
+		var fp := _snap_ground_pos(Vector3(cos(ang) * r, 0.34, sin(ang) * r))
+		if absf(fp.x) < 3.0 and fp.z > 6.0:
+			continue
 		_spawn(parent, plaza_flowers[ring_i % plaza_flowers.size()], fp, ang, 1.35)
-		if ring_i % 3 == 0:
-			_spawn(parent, N_BUSH_FLOWERS, Vector3(cos(ang) * 11.2, 0.27, sin(ang) * 11.2), ang, 0.82)
+		if ring_i % 3 == 0 and sin(ang) < 0.5:
+			_spawn(parent, K_BUSH_KENNEY, _snap_ground_pos(Vector3(cos(ang) * 11.2, 0.34, sin(ang) * 11.2)), ang, 0.95)
 
-	# Cantos verdes e obeliscos na Praça Rivals Cup
+	# Cantos verdes e obeliscos na Praça Rivals Cup (sem bater nas colunas da pérgola!)
 	for corner: Vector3 in [
-		Vector3(-24.0, 0.27, -21.0), Vector3(24.0, 0.27, -21.0),
-		Vector3(-24.0, 0.27, 21.0), Vector3(24.0, 0.27, 21.0),
+		Vector3(-20.0, 0.36, -18.5), Vector3(20.0, 0.36, -18.5),
+		Vector3(-23.5, 0.36, 21.0), Vector3(23.5, 0.36, 21.0),
 	]:
-		_spawn(parent, N_BUSH_LARGE_FLOWERS, corner, corner.x * 0.2, 0.88)
-		_spawn(parent, K_FLOWER_RED, corner + Vector3(signf(-corner.x) * 1.9, 0.0, 0.4), 0.3, 1.3)
-		_spawn(parent, K_FLOWER_YELLOW, corner + Vector3(0.5, 0.0, signf(-corner.z) * 1.9), 1.1, 1.3)
-		_spawn(parent, N_GRASS, corner + Vector3(signf(-corner.x) * 1.1, 0.0, signf(-corner.z) * 1.2), 0.8, 1.2)
-		_spawn(parent, K_ROCK_SMALL, corner + Vector3(signf(-corner.x) * 1.6, 0.0, signf(-corner.z) * 1.6), 0.6, 1.0)
+		var gc: Vector3 = _snap_ground_pos(corner)
+		_spawn(parent, K_BUSH_KENNEY, gc, corner.x * 0.2, 1.15)
+		_spawn(parent, K_FLOWER_RED, _snap_ground_pos(gc + Vector3(signf(-corner.x) * 1.8, 0.0, 0.3)), 0.3, 1.3)
+		_spawn(parent, K_FLOWER_YELLOW, _snap_ground_pos(gc + Vector3(0.3, 0.0, signf(-corner.z) * 1.8)), 1.1, 1.3)
+		_spawn(parent, N_GRASS, _snap_ground_pos(gc + Vector3(signf(-corner.x) * 1.4, 0.0, signf(-corner.z) * 1.4)), 0.8, 1.2)
 
 	# Obeliscos decorativos na entrada sul da Praça
-	_spawn(parent, K_OBELISK, Vector3(-7.5, 0.27, 24.5), 0.0, 0.72)
-	_spawn(parent, K_OBELISK, Vector3(7.5, 0.27, 24.5), 0.0, 0.72)
+	_spawn(parent, K_OBELISK, _snap_ground_pos(Vector3(-7.5, 0.37, 24.5)), 0.0, 0.72)
+	_spawn(parent, K_OBELISK, _snap_ground_pos(Vector3(7.5, 0.37, 24.5)), 0.0, 0.72)
 
-	# Arbustos extras ao redor da Casa e das quadras
+	# Arbustos extras ao redor da Casa (sem deixar moitas isoladas no meio de pátio vazio!)
 	for bpos: Vector3 in [
 		Vector3(-73.5, 0.27, 57.0), Vector3(-92.0, 0.27, 57.0),
-		Vector3(-60.0, 0.27, 74.0), Vector3(2.0, 0.27, 72.0),
 	]:
-		_spawn(parent, K_BUSH_KENNEY, bpos, bpos.x, 1.05)
+		_spawn(parent, K_BUSH_KENNEY, _snap_ground_pos(bpos), bpos.x, 1.05)
 
 
 # --- 5. UNIDADES DE AR CONDICIONADO NAS FACHADAS DOS PRÉDIOS ---

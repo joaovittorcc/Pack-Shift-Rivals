@@ -1393,12 +1393,12 @@ func _build_concept_art_polish() -> void:
 	_spawn_prop_glb(decor, PROP_PACK_STACK, Vector3(-77.22, 1.28, 65.72), 0.22, 0.82)
 
 	# B) LOJA 1 — RIVALS CAFÉ & COLEÇÕES (toldos, letreiro, floreiras, bancos e interiores já integrados no RivalsCafeWrapper)
-	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-14.25, 0.27, 56.15), PI + 0.18, 0.98)
+	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-10.8, 0.27, 55.3), PI + 0.22, 0.98)
 
 	# C) LOJA 2 — GARAGEM TURBO PRO (toldo azul esportivo + ilhas + carros classe B/A girando)
 	_add_sloped_awning(decor, Vector3(-50.4, 3.65, -12.0), Vector3(11.6, 0.16, 1.5), PI * 0.5, Color(0.12, 0.54, 0.98, 1.0))
 	_add_emissive_box(decor, "TurboProGlowSign", Vector3(-50.75, 4.35, -12.0), Vector3(0.16, 0.22, 7.6), Color(0.24, 0.82, 1.0, 1.0), 1.8)
-	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-49.8, 0.32, -9.2), -PI * 0.5 + 0.2, 1.05)
+	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-48.6, 0.27, -8.5), -PI * 0.5 + 0.2, 1.05)
 	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-50.5, 0.32, -14.6), 0.6, 1.1)
 	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-50.5, 0.32, -9.4), 2.2, 1.1)
 	_build_shop_display_island(decor, Vector3(-57.6, 0.32, -10.8), PI * 0.5, Color(0.18, 0.64, 1.0, 1.0))
@@ -1410,7 +1410,7 @@ func _build_concept_art_polish() -> void:
 	# D) LOJA 3 — BOUTIQUE COLECIONADOR (toldo roxo + detalhes dourados + vitrines premium)
 	_add_sloped_awning(decor, Vector3(52.4, 3.65, -12.0), Vector3(11.6, 0.16, 1.5), -PI * 0.5, Color(0.58, 0.24, 0.88, 1.0))
 	_add_emissive_box(decor, "BoutiqueGlowSign", Vector3(52.75, 4.35, -12.0), Vector3(0.16, 0.22, 7.6), Color(1.0, 0.8, 0.24, 1.0), 1.8)
-	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(51.8, 0.32, -9.2), PI * 0.5 - 0.2, 1.05)
+	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(50.6, 0.27, -8.5), PI * 0.5 - 0.2, 1.05)
 	_spawn_prop_glb(decor, PROP_PLANT, Vector3(52.5, 0.32, -14.6), 1.1, 1.1)
 	_spawn_prop_glb(decor, PROP_PLANT, Vector3(52.5, 0.32, -9.4), 2.5, 1.1)
 	_build_shop_display_island(decor, Vector3(58.4, 0.32, -9.0), PI * 0.5, Color(0.76, 0.42, 1.0, 1.0))
@@ -1424,7 +1424,7 @@ func _build_concept_art_polish() -> void:
 	_add_emissive_box(decor, "BarNeonStrip", Vector3(60.0, 4.2, 57.2), Vector3(9.0, 0.22, 0.16), Color(1.0, 0.48, 0.16, 1.0), 2.4)
 	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(55.4, 0.32, 54.4), 0.3, 1.0)
 	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(64.6, 0.32, 54.4), -0.35, 1.0)
-	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(62.4, 0.32, 56.2), PI - 0.2, 1.05)
+	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(62.2, 0.27, 54.6), PI - 0.2, 1.05)
 	_spawn_prop_glb(decor, PROP_PLANT, Vector3(57.7, 0.32, 57.0), 0.5, 1.1)
 	_spawn_prop_glb(decor, PROP_PLANT, Vector3(62.3, 0.32, 57.0), 2.0, 1.1)
 
@@ -1442,13 +1442,13 @@ func _build_concept_art_polish() -> void:
 	if not cars_list.is_empty():
 		_spawn_car_on_pedestal(cars_list[cars_list.size() - 1], Vector3(4.2, 0.32, 15.6), 0.38)
 
-	# 2 Árvores cerejeiras rosa vibrantes (marca registrada do concept 03_praca_rivals_cup.png!)
-	_spawn_prop_glb(decor, PROP_CHERRY_TREE, Vector3(-15.5, 0.32, 10.5), 0.6, 1.15)
-	_spawn_prop_glb(decor, PROP_CHERRY_TREE, Vector3(15.5, 0.32, 10.5), 2.4, 1.15)
+	# 2 Árvores cerejeiras rosa vibrantes fora dos canteiros existentes (gramado sul da Praça)
+	_spawn_prop_glb(decor, PROP_CHERRY_TREE, Vector3(-11.5, 0.34, 10.5), 0.6, 1.15)
+	_spawn_prop_glb(decor, PROP_CHERRY_TREE, Vector3(11.5, 0.34, 10.5), 2.4, 1.15)
 
 	# Mesas de convivência com guarda-sol perto da pérgola + vasos em volta da fonte
-	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(-12.5, 0.32, -16.0), 0.4, 1.0)
-	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(12.5, 0.32, -16.0), -0.5, 1.0)
+	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(-12.5, 0.36, -16.0), 0.4, 1.0)
+	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(12.5, 0.43, -16.0), -0.5, 1.0)
 	for fpos: Vector3 in [
 		Vector3(-6.2, 0.32, -6.2), Vector3(6.2, 0.32, -6.2),
 		Vector3(-6.2, 0.32, 6.2), Vector3(6.2, 0.32, 6.2),
