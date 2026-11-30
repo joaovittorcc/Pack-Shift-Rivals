@@ -17,4 +17,5 @@ card_ids = Array[String](["card_shield", "card_recovery", "card_freeze"])
 card_stocks = Array[int]([1, 1, 1])
 ; [PROPOSTA] Prêmio inicial da rotação da praça.
 win_reward = 385
+participation_reward = 90
 accent_color = Color(0.68, 0.42, 0.88, 1)
