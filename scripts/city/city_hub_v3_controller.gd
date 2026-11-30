@@ -11,6 +11,10 @@ const CITY_GLB_PATH: String = "res://assets/models/city/cidade_v3.glb"
 const PLAZA_V4_GLB_PATH: String = "res://assets/models/city/praca_v4.glb"
 ## Retângulo do lote da praça em coordenadas Godot (x mín, x máx, z mín, z máx).
 const PLAZA_LOT_RECT := Rect2(-31.5, -31.5, 63.0, 59.4)
+## Bar Rota 88 V2 (assets/blender/gerar_bar_rota88_v2.py): interior 26 x 22 m. Se existir, substitui o bar antigo.
+const BAR_V2_GLB_PATH: String = "res://assets/models/city/bar_rota88_v2.glb"
+## Área do Bar V2 em coordenadas Godot (x, z): prédio + faixa da calçada da frente sem props avulsos.
+const BAR_V2_RECT := Rect2(47.0, 52.6, 27.6, 24.0)
 const HOUSE_FINISH: PackedScene = preload("res://assets/models/city/casa_v3_acabamento.glb")
 const HOUSE_TROPHY: PackedScene = preload("res://assets/models/city/casa_v3_trofeu.glb")
 const RIVALS_CAFE_SCENE: PackedScene = preload("res://scenes/city/rivals_cafe.tscn")
@@ -46,6 +50,7 @@ var _sky_controller: DayNightSkyController
 var _city_root: Node3D
 var _plaza_v4: Node3D
 var _plaza_v4_mats: Dictionary = {}
+var _bar_v2: Node3D
 var _rivals_cafe: RivalsCafeWrapper
 var _garage_door: Node3D
 var _garage_door_open: bool = true
@@ -342,9 +347,14 @@ func _build_city_v3_geometry() -> void:
 	var use_plaza_v4: bool = ResourceLoader.exists(PLAZA_V4_GLB_PATH)
 	if use_plaza_v4:
 		trimesh_sectors.erase("Sector_03_Praca")
+	var use_bar_v2: bool = ResourceLoader.exists(BAR_V2_GLB_PATH)
+	if use_bar_v2:
+		trimesh_sectors.erase("Sector_08_BarRota88")
 	_process_glb_node(_city_root, trimesh_sectors)
 	if use_plaza_v4:
 		_build_plaza_v4()
+	if use_bar_v2:
+		_build_bar_v2()
 	_rivals_cafe = RIVALS_CAFE_SCENE.instantiate() as RivalsCafeWrapper
 	_rivals_cafe.name = "Loja1_RivalsCafe"
 	_rivals_cafe.show_optional_sidewalk = false
@@ -422,6 +432,77 @@ func _build_plaza_v4() -> void:
 	_plaza_v4.name = "PracaV4"
 	_city_root.add_child(_plaza_v4)
 	_prepare_plaza_v4_node(_plaza_v4)
+	_build_plaza_v4_light_cones()
+
+
+## Cones de luz quentes: refletores do palco (acesos o dia todo, fortes à noite) e postes da praça
+## (acendem ao anoitecer). A neblina volumétrica do céu deixa os feixes visíveis.
+func _build_plaza_v4_light_cones() -> void:
+	var holder := Node3D.new()
+	holder.name = "PracaV4Luzes"
+	_plaza_v4.add_child(holder)
+	var stage_target: Vector3 = _plaza_v4_marker("ALVO_LUZ_PALCO", Vector3(0.0, 1.6, -25.0))
+	# Neblina local do palco: segura o feixe dos refletores (leve de dia, densa à noite)
+	var stage_fog_mat := FogMaterial.new()
+	stage_fog_mat.albedo = Color(1.0, 0.92, 0.82)
+	stage_fog_mat.edge_fade = 0.35
+	var stage_fog := FogVolume.new()
+	stage_fog.name = "NeblinaPalco"
+	stage_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	stage_fog.size = Vector3(17.0, 9.0, 9.0)
+	stage_fog.material = stage_fog_mat
+	holder.add_child(stage_fog)
+	stage_fog.global_position = stage_target + Vector3(0.0, 3.4, 1.5)
+	if _sky_controller != null:
+		_sky_controller.register_mood_fog(stage_fog_mat, 0.012, 0.05)
+	var lamp_fog_mat := FogMaterial.new()
+	lamp_fog_mat.albedo = Color(1.0, 0.9, 0.78)
+	lamp_fog_mat.edge_fade = 0.5
+	if _sky_controller != null:
+		_sky_controller.register_mood_fog(lamp_fog_mat, 0.0, 0.035)
+	var warm_tints: Array[Color] = [Color(1.0, 0.82, 0.55), Color(1.0, 0.7, 0.5), Color(1.0, 0.7, 0.5), Color(1.0, 0.82, 0.55)]
+	for i: int in range(4):
+		var p: Vector3 = _plaza_v4_marker("LUZ_PALCO_%d" % (i + 1), Vector3.INF)
+		if p == Vector3.INF:
+			continue
+		var spot := SpotLight3D.new()
+		spot.name = "RefletorPalco_%d" % (i + 1)
+		holder.add_child(spot)
+		spot.global_position = p
+		# Cruza os feixes: refletores da esquerda miram à direita do centro e vice-versa
+		spot.look_at(stage_target + Vector3(-signf(p.x) * 1.6, 0.0, 0.0), Vector3.UP)
+		spot.light_color = warm_tints[i]
+		spot.spot_range = 16.0
+		spot.spot_angle = 17.0
+		spot.spot_attenuation = 0.6
+		spot.light_volumetric_fog_energy = 9.0
+		spot.shadow_enabled = false
+		if _sky_controller != null:
+			_sky_controller.register_mood_light(spot, 2.2, 7.5)
+	for i: int in range(1, 32):
+		var lp: Vector3 = _plaza_v4_marker("LUZ_POSTE_%02d" % i, Vector3.INF)
+		if lp == Vector3.INF:
+			break
+		var lamp := SpotLight3D.new()
+		lamp.name = "PostePraca_%02d" % i
+		holder.add_child(lamp)
+		lamp.global_position = lp
+		lamp.rotation = Vector3(-PI * 0.5, 0.0, 0.0)  # aponta para o chão
+		lamp.light_color = Color(1.0, 0.78, 0.5)
+		lamp.spot_range = 7.0
+		lamp.spot_angle = 42.0
+		lamp.spot_attenuation = 0.8
+		lamp.light_volumetric_fog_energy = 4.0
+		lamp.shadow_enabled = false
+		if _sky_controller != null:
+			_sky_controller.register_mood_light(lamp, 0.0, 3.2)
+		var lamp_fog := FogVolume.new()
+		lamp_fog.name = "NeblinaPoste_%02d" % i
+		lamp_fog.shape = RenderingServer.FOG_VOLUME_SHAPE_CYLINDER
+		lamp_fog.size = Vector3(4.6, 4.0, 4.6)
+		lamp_fog.material = lamp_fog_mat
+		holder.add_child(lamp_fog)
+		lamp_fog.global_position = lp + Vector3(0.0, -1.9, 0.0)
 
 
 func _prepare_plaza_v4_node(node: Node) -> void:
@@ -445,7 +526,8 @@ func _polish_plaza_v4_material(src: Material) -> Material:
 	var mat: StandardMaterial3D = (src as StandardMaterial3D).duplicate() as StandardMaterial3D
 	var lname: String = key.to_lower()
 	# Só pisos e gramado ganham variação, fina e de baixo contraste (sem manchas); pedra, madeira e copas ficam lisas.
-	var textured: bool = "grama" in lname or "piso" in lname or "terra" in lname
+	# O Bar V2 (materiais "BAR2 | ...") fica liso: o ruído fazia anéis no piso de tábuas.
+	var textured: bool = not key.begins_with("BAR2") and ("grama" in lname or "piso" in lname or "terra" in lname)
 	if textured:
 		mat.roughness = maxf(mat.roughness, 0.85)
 		mat.uv1_triplanar = true
@@ -457,6 +539,87 @@ func _polish_plaza_v4_material(src: Material) -> Material:
 		_sky_controller.register_night_emissive_material(mat)
 	_plaza_v4_mats[key] = mat
 	return mat
+
+
+# --- BAR ROTA 88 V2 (fachada de tijolo com toldos e neon, salão 26 x 22 m com pista central) ---
+
+func _build_bar_v2() -> void:
+	var old_bar: Node3D = _city_root.find_child("Sector_08_BarRota88", true, false) as Node3D
+	if old_bar != null:
+		old_bar.hide()
+	# Árvore da calçada que ficaria colada na porta nova (está na malha única do mobiliário)
+	var furniture: MeshInstance3D = _city_root.find_child("Sector_11_Mobiliario", true, false) as MeshInstance3D
+	if furniture != null:
+		_strip_mesh_triangles_in_box(furniture, AABB(Vector3(59.8, -0.5, 48.8), Vector3(3.4, 8.0, 2.6)))
+	var packed: PackedScene = load(BAR_V2_GLB_PATH) as PackedScene
+	if packed == null:
+		return
+	_bar_v2 = packed.instantiate() as Node3D
+	_bar_v2.name = "BarRota88V2"
+	_city_root.add_child(_bar_v2)
+	_prepare_plaza_v4_node(_bar_v2)  # mesmo acabamento leve + colisão trimesh da praça
+	_build_bar_v2_lights()
+
+
+func _bar_v2_marker(marker_name: String, fallback: Vector3) -> Vector3:
+	if _bar_v2 == null:
+		return fallback
+	var n: Node3D = _bar_v2.find_child(marker_name, true, false) as Node3D
+	return n.global_position if n != null else fallback
+
+
+func _bar_v2_markers(prefix: String) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if _bar_v2 == null:
+		return out
+	for child: Node in _bar_v2.get_children():
+		if child is Node3D and String(child.name).begins_with(prefix):
+			out.append(child as Node3D)
+	return out
+
+
+## Salão sempre aceso (quente, sem sombra), pendentes e lâmpadas da pista como cones para baixo,
+## neon vermelho e lanternas da fachada que acendem ao anoitecer.
+func _build_bar_v2_lights() -> void:
+	var holder := Node3D.new()
+	holder.name = "BarV2Luzes"
+	_bar_v2.add_child(holder)
+	for mk: Node3D in _bar_v2_markers("LUZ_BAR_SALAO"):
+		var o := OmniLight3D.new()
+		holder.add_child(o)
+		o.global_position = mk.global_position
+		o.light_color = Color(1.0, 0.74, 0.46)
+		o.light_energy = 1.25
+		o.omni_range = 10.0
+		o.shadow_enabled = false
+	for prefix: String in ["LUZ_BAR_PENDENTE", "LUZ_BAR_PISTA"]:
+		for mk: Node3D in _bar_v2_markers(prefix):
+			var sp := SpotLight3D.new()
+			holder.add_child(sp)
+			sp.global_position = mk.global_position
+			sp.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+			sp.light_color = Color(1.0, 0.76, 0.48)
+			sp.light_energy = 3.2 if prefix == "LUZ_BAR_PISTA" else 2.4
+			sp.spot_range = 5.0
+			sp.spot_angle = 48.0 if prefix == "LUZ_BAR_PISTA" else 40.0
+			sp.shadow_enabled = false
+	var neon: Vector3 = _bar_v2_marker("LUZ_BAR_NEON", Vector3.INF)
+	if neon != Vector3.INF:
+		var n := OmniLight3D.new()
+		holder.add_child(n)
+		n.global_position = neon
+		n.light_color = Color(1.0, 0.32, 0.36)
+		n.light_energy = 1.4
+		n.omni_range = 6.5
+	for mk: Node3D in _bar_v2_markers("LUZ_BAR_LANTERNA"):
+		var l := OmniLight3D.new()
+		holder.add_child(l)
+		l.global_position = mk.global_position
+		l.light_color = Color(1.0, 0.76, 0.46)
+		l.omni_range = 5.5
+		l.shadow_enabled = false
+		if _sky_controller != null:
+			_sky_controller.register_mood_light(l, 0.0, 2.2)
 
 
 func _plaza_v4_marker(marker_name: String, fallback: Vector3) -> Vector3:
@@ -696,9 +859,10 @@ func _build_interior_lighting() -> void:
 
 	# 08 — Bar Rota 88 (madeira escura, luz âmbar quente + toque discreto de neon)
 	var bar_pos: Vector3 = _marker_vec("RIVAL_BAR_2", Vector3(60.0, 0.32, 62.45))
-	_add_omni(lights_root, "BarWarmA", bar_pos + Vector3(-3.2, 2.6, 2.0), Color(1.0, 0.72, 0.42), 2.1, 14.0)
-	_add_omni(lights_root, "BarWarmB", bar_pos + Vector3(3.2, 2.6, 2.0), Color(1.0, 0.7, 0.4), 2.1, 14.0)
-	_add_omni(lights_root, "BarNeonAccent", bar_pos + Vector3(0.0, 2.3, -2.5), Color(1.0, 0.34, 0.48), 1.35, 9.5)
+	if _bar_v2 == null:  # o Bar V2 tem luzes próprias (_build_bar_v2_lights)
+		_add_omni(lights_root, "BarWarmA", bar_pos + Vector3(-3.2, 2.6, 2.0), Color(1.0, 0.72, 0.42), 2.1, 14.0)
+		_add_omni(lights_root, "BarWarmB", bar_pos + Vector3(3.2, 2.6, 2.0), Color(1.0, 0.7, 0.4), 2.1, 14.0)
+		_add_omni(lights_root, "BarNeonAccent", bar_pos + Vector3(0.0, 2.3, -2.5), Color(1.0, 0.34, 0.48), 1.35, 9.5)
 
 
 func _add_omni(parent: Node3D, node_name: String, pos: Vector3, col: Color, energy: float, light_range: float) -> void:
@@ -917,8 +1081,27 @@ func _build_markers_and_npcs() -> void:
 	for b_i: int in range(3):
 		var m_name: String = "RIVAL_BAR_%d" % (b_i + 1)
 		var bpos: Vector3 = _marker_vec(m_name)
-		_spawn_animated_npc("npc_bar_%d" % (b_i + 1), bpos, PI, bar_colors[b_i], Color(0.14, 0.17, 0.24, 1.0), Color(1.0, 0.88, 0.32, 1.0), bar_colors[b_i].darkened(0.3))
-		if b_i == 1:
+		var byaw: float = PI
+		# Bar V2: C e B nas mesas com pistinha (parede oeste), A na mesa da Lenda; o balcão recebe o [E]
+		var v2_node: Node3D = null
+		if _bar_v2 != null:
+			v2_node = _bar_v2.find_child("RIVAL_BAR_V2_%d" % (b_i + 1), true, false) as Node3D
+		if v2_node != null:
+			bpos = v2_node.global_position
+			byaw = v2_node.global_rotation.y
+		_spawn_animated_npc("npc_bar_%d" % (b_i + 1), bpos, byaw, bar_colors[b_i], Color(0.14, 0.17, 0.24, 1.0), Color(1.0, 0.88, 0.32, 1.0), bar_colors[b_i].darkened(0.3))
+		if v2_node != null and b_i == 1:
+			var counter: Vector3 = _bar_v2_marker("INTERACT_BAR_V2", bpos)
+			_add_floating_label(self, "BAR ROTA 88\n[E] Desafiantes Classes C, B & A", counter + Vector3(0.0, 2.55, 0.0), Color(1.0, 0.56, 0.48, 1.0))
+			var cring: MeshInstance3D = _add_interact_ring(counter, Color(1.0, 0.44, 0.54, 1.0), 1.35)
+			_interactables.append({
+				"kind": "bar",
+				"label": "Conversar no Bar Rota 88 (Desafiantes C / B / A)",
+				"pos": counter,
+				"radius": 5.2,
+				"ring": cring,
+			})
+		elif b_i == 1:
 			_add_floating_label(self, "BAR ROTA 88\n[E] Desafiantes Classes C, B & A", bpos + Vector3(0.0, 2.55, 0.0), Color(1.0, 0.56, 0.48, 1.0))
 			var bring: MeshInstance3D = _add_interact_ring(bpos + Vector3(0.0, 0.0, -1.5), Color(1.0, 0.44, 0.54, 1.0), 1.35)
 			_interactables.append({
@@ -1022,7 +1205,7 @@ func _build_markers_and_npcs() -> void:
 		{"name": "Loja 1: Rivals Café (MiniBox)", "pos": loja1_gps_pos, "yaw": PI},
 		{"name": "Loja 2: Garagem Turbo Pro", "pos": _marker_vec("PORTA_INTERACAO_TURBO_PRO", Vector3(-51.1, 0.32, -12.0)) + Vector3(3.5, 0.0, 0.0), "yaw": PI * 0.5},
 		{"name": "Loja 3: Boutique Colecionador", "pos": _marker_vec("PORTA_INTERACAO_BOUTIQUE_COLECIONADOR", Vector3(53.1, 0.32, -12.0)) + Vector3(-3.5, 0.0, 0.0), "yaw": -PI * 0.5},
-		{"name": "Bar Rota 88 (Rivais C/B/A)", "pos": _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5), "yaw": PI},
+		{"name": "Bar Rota 88 (Rivais C/B/A)", "pos": _bar_v2_marker("PORTA_BAR_V2", _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5)), "yaw": PI},
 		# Praça V4: palco fica ao norte (-Z), então o jogador chega pelo sul olhando para ele.
 		{"name": "Praça Central / Rivals Cup", "pos": champ_pos + (Vector3(0.0, 0.0, 5.5) if _plaza_v4 != null else Vector3(0.0, 0.0, -5.5)), "yaw": 0.0 if _plaza_v4 != null else PI},
 		{"name": "Rival de Rua: Lucas (Oval)", "pos": _marker_vec("RIVAL_RUA_LUCAS") + Vector3(0.0, 0.0, 4.0), "yaw": 0.0},
@@ -1551,14 +1734,15 @@ func _build_concept_art_polish() -> void:
 		_spawn_car_on_pedestal(cars_list[10], Vector3(63.2, 0.32, -14.6), 0.35)
 		_spawn_car_on_pedestal(cars_list[11], Vector3(63.2, 0.32, -9.4), 0.35)
 
-	# E) BAR ROTA 88 (terraço com mesas de bistrô + toldo vermelho quente + neon + plantas)
-	_add_sloped_awning(decor, Vector3(60.0, 3.55, 56.9), Vector3(11.8, 0.16, 1.55), 0.0, Color(0.9, 0.22, 0.18, 1.0))
-	_add_emissive_box(decor, "BarNeonStrip", Vector3(60.0, 4.2, 57.2), Vector3(9.0, 0.22, 0.16), Color(1.0, 0.48, 0.16, 1.0), 2.4)
-	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(55.4, 0.32, 54.4), 0.3, 1.0)
-	_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(64.6, 0.32, 54.4), -0.35, 1.0)
-	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(62.2, 0.27, 54.6), PI - 0.2, 1.05)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(57.7, 0.32, 57.0), 0.5, 1.1)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(62.3, 0.32, 57.0), 2.0, 1.1)
+	# E) BAR ROTA 88 (terraço com mesas de bistrô + toldo vermelho quente + neon + plantas) — só no bar antigo
+	if _bar_v2 == null:
+		_add_sloped_awning(decor, Vector3(60.0, 3.55, 56.9), Vector3(11.8, 0.16, 1.55), 0.0, Color(0.9, 0.22, 0.18, 1.0))
+		_add_emissive_box(decor, "BarNeonStrip", Vector3(60.0, 4.2, 57.2), Vector3(9.0, 0.22, 0.16), Color(1.0, 0.48, 0.16, 1.0), 2.4)
+		_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(55.4, 0.32, 54.4), 0.3, 1.0)
+		_spawn_prop_glb(decor, PROP_CAFE_SET, Vector3(64.6, 0.32, 54.4), -0.35, 1.0)
+		_spawn_prop_glb(decor, PROP_AFRAME, Vector3(62.2, 0.27, 54.6), PI - 0.2, 1.05)
+		_spawn_prop_glb(decor, PROP_PLANT, Vector3(57.7, 0.32, 57.0), 0.5, 1.1)
+		_spawn_prop_glb(decor, PROP_PLANT, Vector3(62.3, 0.32, 57.0), 2.0, 1.1)
 
 	# F) PRAÇA CENTRAL / PALCO RIVALS CUP (arco metálico de festival, bandeiras, cerejeiras rosa e mesas!)
 	# A Praça V4 já traz palco, árvores e mobiliário no próprio modelo: esta decoração é só da praça antiga.
@@ -1568,6 +1752,9 @@ func _build_concept_art_polish() -> void:
 	# G) PROPS VIVOS DE CIDADE, VAPOR ESTILO NY, NATUREZA E PARTÍCULAS ATMOSFÉRICAS
 	var living_root: Node3D = _city_root if _city_root != null else self
 	CityV3LivingProps.skip_plaza_lot = _plaza_v4 != null
+	CityV3LivingProps.skip_rects.clear()
+	if _bar_v2 != null:
+		CityV3LivingProps.skip_rects.append(BAR_V2_RECT)
 	var living_res: Dictionary = CityV3LivingProps.populate(living_root, _manifest)
 	_ambient_air_particles = living_res.get("air_particles") as GPUParticles3D
 

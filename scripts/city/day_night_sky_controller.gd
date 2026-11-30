@@ -48,10 +48,12 @@ void sky() {
 		// Sol suave e halo aconchegante (alinhado com LIGHT0_DIRECTION)
 		if (LIGHT0_ENABLED) {
 			float sun_dot = max(dot(dir, LIGHT0_DIRECTION), 0.0);
-			float sun_disc = smoothstep(0.9980, 0.9993, sun_dot);
-			float sun_halo = pow(sun_dot, 12.0) * (0.24 + sunset_factor * 0.45);
+			// Disco maior (~5°) com borda macia, coroa quente e halo largo
+			float sun_disc = smoothstep(0.9955, 0.9972, sun_dot);
+			float sun_corona = pow(sun_dot, 160.0) * 0.9;
+			float sun_halo = pow(sun_dot, 9.0) * (0.32 + sunset_factor * 0.5);
 			vec3 sun_col = mix(vec3(1.0, 0.95, 0.82), vec3(1.0, 0.62, 0.30), sunset_factor);
-			col += sun_col * (sun_halo + sun_disc * 1.9) * (1.0 - night_factor * 0.96);
+			col += sun_col * (sun_halo + sun_corona + sun_disc * 3.2) * (1.0 - night_factor * 0.96);
 		}
 
 		// Lua serena e céu bem preto repleto de estrelas cintilantes à noite
@@ -113,6 +115,64 @@ void fragment() {
 }
 """
 
+## Raios de sol em tela (crepusculares): pós-processo de quadro inteiro que lê a profundidade,
+## espalha a luz do céu na direção do sol e acende um brilho quente quando o jogador olha para ele.
+## O céu fica com profundidade 0 (Z invertido do Forward+); prédios, árvores e nuvens bloqueiam os raios.
+const SUN_SHAFTS_SHADER_CODE: String = """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+uniform vec2 sun_uv = vec2(0.5, 0.5);
+uniform float strength = 0.0;
+uniform vec3 sun_color : source_color = vec3(1.0, 0.80, 0.55);
+uniform float aspect = 1.7777;
+
+const int SAMPLES = 40;
+
+void vertex() {
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+}
+
+float sky_at(vec2 uv) {
+	if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+		return 0.0;
+	}
+	return step(texture(depth_tex, uv).r, 0.0000001);
+}
+
+void fragment() {
+	if (strength <= 0.001) {
+		discard;
+	}
+	vec2 uv = SCREEN_UV;
+	vec2 step_uv = (sun_uv - uv) / float(SAMPLES) * 0.92;
+	vec2 p = uv;
+	float acc = 0.0;
+	float w = 1.0;
+	for (int i = 0; i < SAMPLES; i++) {
+		p += step_uv;
+		acc += sky_at(p) * w;
+		w *= 0.955;
+	}
+	acc /= 18.7;
+
+	// Quanto do disco do sol está visível (some atrás de prédios e copas)
+	float vis = 0.0;
+	for (int k = 0; k < 8; k++) {
+		float a = float(k) * 0.7854;
+		vis += sky_at(sun_uv + vec2(cos(a) / aspect, sin(a)) * 0.02);
+	}
+	vis /= 8.0;
+
+	vec2 d = (uv - sun_uv) * vec2(aspect, 1.0);
+	float dist = length(d);
+	float rays = acc * exp(-dist * 1.35);
+	float glare = (exp(-dist * 2.6) * 0.55 + exp(-dist * 8.0) * 0.8) * vis;
+	ALBEDO = sun_color * (rays * 0.32 + glare * 0.38) * strength;
+}
+"""
+
 ## Hora do dia em horas decimais (0.0 a 24.0). Começa às 10h30 (céu bem azul e vivo!).
 var time_of_day: float = 10.5
 var day_index: int = 0
@@ -127,11 +187,18 @@ var _night_lamp_mats: Array[StandardMaterial3D] = []
 var _cloud_clusters: Array[Dictionary] = []
 var _cloud_3d_mat: ShaderMaterial
 var _cloud_clock: float = 0.0
+var _sun_shafts_mat: ShaderMaterial
+## Luzes de clima (cones do palco, postes): {"light", "day", "night"}; a energia acompanha o anoitecer.
+var _mood_lights: Array[Dictionary] = []
+## Neblinas locais (FogVolume) que deixam os cones de luz visíveis: {"mat", "day", "night"}.
+var _mood_fogs: Array[Dictionary] = []
+var _day_f: float = 1.0
 
 
 func _ready() -> void:
 	_build_sky_and_sun()
 	_build_3d_cartoon_clouds()
+	_build_sun_shafts()
 	_apply_time_of_day()
 
 
@@ -149,6 +216,7 @@ func _process(delta: float) -> void:
 			day_index += int(floor(next_time / 24.0))
 		time_of_day = fposmod(next_time, 24.0)
 	_apply_time_of_day()
+	_update_sun_shafts()
 
 
 func set_time_of_day(hour_decimal: float) -> void:
@@ -223,6 +291,20 @@ func register_night_street_lights(positions: Array[Vector3]) -> void:
 	_apply_time_of_day()
 
 
+func register_mood_light(light: Light3D, day_energy: float, night_energy: float) -> void:
+	if light == null:
+		return
+	_mood_lights.append({"light": light, "day": day_energy, "night": night_energy})
+	_apply_time_of_day()
+
+
+func register_mood_fog(mat: FogMaterial, day_density: float, night_density: float) -> void:
+	if mat == null:
+		return
+	_mood_fogs.append({"mat": mat, "day": day_density, "night": night_density})
+	_apply_time_of_day()
+
+
 func register_night_emissive_material(mat: StandardMaterial3D) -> void:
 	if mat != null and not _night_lamp_mats.has(mat):
 		_night_lamp_mats.append(mat)
@@ -273,6 +355,24 @@ func _build_sky_and_sun() -> void:
 	_env.fog_enabled = true
 	_env.fog_sky_affect = 0.0
 	_env.fog_density = 0.0013
+	# Filtro de cor quente (LUT 1D): meios-tons e altas luzes puxados para âmbar/creme, sombras sem azul.
+	var grade := Gradient.new()
+	grade.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	grade.colors = PackedColorArray([Color(0.035, 0.022, 0.028), Color(0.545, 0.49, 0.425), Color(1.0, 0.955, 0.86)])
+	var lut := GradientTexture1D.new()
+	lut.gradient = grade
+	lut.width = 256
+	_env.adjustment_color_correction = lut
+	# Neblina volumétrica leve: mostra os feixes do sol entre prédios/árvores e o cone dos refletores.
+	_env.volumetric_fog_enabled = true
+	_env.volumetric_fog_density = 0.0045
+	_env.volumetric_fog_albedo = Color(1.0, 0.9, 0.78, 1.0)
+	_env.volumetric_fog_anisotropy = 0.5
+	_env.volumetric_fog_length = 72.0
+	_env.volumetric_fog_detail_spread = 1.6
+	_env.volumetric_fog_ambient_inject = 0.0
+	_env.volumetric_fog_sky_affect = 0.0
+	_sun.light_volumetric_fog_energy = 1.0
 
 	_world_env = WorldEnvironment.new()
 	_world_env.name = "DynamicWorldEnvironment"
@@ -354,7 +454,7 @@ func _apply_time_of_day() -> void:
 		var day_col := Color(1.0, 0.86, 0.68, 1.0)
 		var sunset_col := Color(1.0, 0.66, 0.38, 1.0)
 		_sun.light_color = day_col.lerp(sunset_col, sunset_f * 0.85)
-		_sun.light_energy = lerpf(0.26, 1.02, day_f) * (1.0 - sunset_f * 0.14)
+		_sun.light_energy = lerpf(0.26, 1.1, day_f) * (1.0 - sunset_f * 0.14)
 	else:
 		# Luar suave sem lavar o preto do céu noturno
 		_sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
@@ -373,6 +473,12 @@ func _apply_time_of_day() -> void:
 	var fog_sunset := Color(0.96, 0.62, 0.42, 1.0)
 	var fog_night := Color(0.008, 0.012, 0.026, 1.0)
 	_env.fog_light_color = fog_night.lerp(fog_day, day_f).lerp(fog_sunset, sunset_f * 0.78)
+	# Feixes mais marcados de manhã/fim de tarde; à noite a neblina segura o halo dos postes.
+	_env.volumetric_fog_density = lerpf(0.0035, 0.0022, day_f) + sunset_f * 0.004
+	# Luar não deve virar um halo gigante na neblina
+	_sun.light_volumetric_fog_energy = lerpf(0.2, 1.0, day_f)
+	_env.volumetric_fog_albedo = Color(1.0, 0.9, 0.78, 1.0).lerp(Color(1.0, 0.74, 0.55, 1.0), sunset_f)
+	_day_f = day_f
 
 	# Atualiza uniforms do shader do céu + nuvens em movimento
 	if _sky_mat != null:
@@ -387,6 +493,17 @@ func _apply_time_of_day() -> void:
 		if is_instance_valid(l):
 			l.light_energy = street_strength * 2.6
 			l.visible = street_strength > 0.02
+
+	for ml: Dictionary in _mood_lights:
+		var lt: Light3D = ml["light"] as Light3D
+		if is_instance_valid(lt):
+			lt.light_energy = lerpf(float(ml["day"]), float(ml["night"]), street_strength)
+			lt.visible = lt.light_energy > 0.02
+
+	for mf: Dictionary in _mood_fogs:
+		var fm: FogMaterial = mf["mat"] as FogMaterial
+		if fm != null:
+			fm.density = lerpf(float(mf["day"]), float(mf["night"]), street_strength)
 
 	for m: StandardMaterial3D in _night_lamp_mats:
 		if is_instance_valid(m):
@@ -403,3 +520,46 @@ func _apply_time_of_day() -> void:
 		var bot_col3d: Color = bot_night.lerp(bot_day, day_f).lerp(bot_sunset, sunset_f * 0.9)
 		_cloud_3d_mat.set_shader_parameter("top_color", top_col3d)
 		_cloud_3d_mat.set_shader_parameter("bottom_color", bot_col3d)
+
+
+func _build_sun_shafts() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var shader := Shader.new()
+	shader.code = SUN_SHAFTS_SHADER_CODE
+	_sun_shafts_mat = ShaderMaterial.new()
+	_sun_shafts_mat.shader = shader
+	_sun_shafts_mat.render_priority = 100
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	var mi := MeshInstance3D.new()
+	mi.name = "SunShaftsPost"
+	mi.mesh = quad
+	mi.material_override = _sun_shafts_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 16384.0
+	mi.custom_aabb = AABB(Vector3(-100000.0, -100000.0, -100000.0), Vector3(200000.0, 200000.0, 200000.0))
+	add_child(mi)
+
+
+func _update_sun_shafts() -> void:
+	if _sun_shafts_mat == null or _sun == null:
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		_sun_shafts_mat.set_shader_parameter("strength", 0.0)
+		return
+	var to_sun: Vector3 = _sun.global_transform.basis.z.normalized()
+	var sun_point: Vector3 = cam.global_position + to_sun * 500.0
+	if to_sun.y < 0.0 or cam.is_position_behind(sun_point):
+		_sun_shafts_mat.set_shader_parameter("strength", 0.0)
+		return
+	var vp_size: Vector2 = get_viewport().get_visible_rect().size
+	var suv: Vector2 = cam.unproject_position(sun_point) / vp_size
+	var facing: float = (-cam.global_transform.basis.z).dot(to_sun)
+	var strength: float = smoothstep(0.25, 0.85, facing) * smoothstep(0.0, 0.08, to_sun.y) * clampf(_day_f, 0.0, 1.0)
+	_sun_shafts_mat.set_shader_parameter("sun_uv", suv)
+	_sun_shafts_mat.set_shader_parameter("strength", strength)
+	_sun_shafts_mat.set_shader_parameter("aspect", vp_size.x / maxf(vp_size.y, 1.0))
+	_sun_shafts_mat.set_shader_parameter("sun_color", _sun.light_color)
+

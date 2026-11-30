@@ -65,3 +65,8 @@ Registro oficial das decisões **confirmadas** pelo criador. Em caso de conflito
 - **Layout aprovado pelo criador** a partir da imagem de referência escolhida e da maquete no Blender: portal sul aberto pela avenida; arena central com pista de miniaturas em mesa (altura da cintura) e arquibancada em ferradura aberta para o sul; palco **Rivals Cup** ao norte (telão, pódio, troféu); pista em oito elevada no sudoeste; **3 bases de rivais** (vagas da futura rotação); fonte a leste; pergolado a nordeste; terraço de miniaturas a noroeste. **Skate removido.**
 - **Direção visual pedida pelo criador:** jogo **relaxante e aconchegante** — cores quentes, verdes mais escuros, luz de fim de tarde, sem texturas "sujas" ou manchadas. Polimento, props e postes ficam para etapas seguintes.
 - **Em aberto (`[ABERTO]`):** regras da rotação de rivais (frequência, elenco, dificuldade, prêmios).
+
+## 2026-11-30 — Bar Rota 88 V2 (tamanho e visual)
+
+- **Criador aprovou ampliar o bar** para ficar igual à prancha de referência: interior **26 × 22 m** (o antigo tinha 18 × 15). Para caber, o prédio encosta no Hotel Rota e avança 1,2 m sobre a calçada oeste; a frente ficou 4 m mais perto da avenida.
+- **Visual:** fachada de tijolo com toldos listrados e neon "BAR ROTA 88"; salão com pista central com looping, mesas estofadas vermelhas com pistinhas (Classes C e B) e mesa da Lenda (Classe A).

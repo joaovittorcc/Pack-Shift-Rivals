@@ -348,6 +348,12 @@ def lamp(x, y, h=3.6):
     cyl('Poste haste', (x, y, G + h / 2), .06, h, M['iron'], c, 8)
     cyl('Poste lanterna', (x, y, G + h + .2), .2, .4, M['lamp'], c, 8, .14)
     cyl('Poste chapéu', (x, y, G + h + .45), .26, .1, M['iron'], c, 8, .05)
+    # Ponto de luz para a Godot (cone quente apontando para o chão)
+    LAMP_COUNT[0] += 1
+    marker('LUZ_POSTE_%02d' % LAMP_COUNT[0], (x, y, G + h + .1))
+
+
+LAMP_COUNT = [0]
 
 def fence_line(name, a, b, col, h=1.0, gap=.18):
     a, b = Vector(a), Vector(b)
@@ -514,6 +520,12 @@ for s in (-1, 1):
 # Caixas de som
 for x in (-8.3, 8.3):
     box('Caixa de som', (SX + x, SY - 2.6, G + 1.0), (1.0, 1.0, 2.0), M['check_dark'], c, bevel=.05)
+# Refletores na viga frontal da treliça (a Godot cria os cones de luz nestes pontos)
+for k, x in enumerate((-6.0, -2.2, 2.2, 6.0)):
+    box(f'Refletor {k + 1}', (SX + x, SY - 3.0, G + 8.55), (.45, .45, .5), M['check_dark'], c, bevel=.06)
+    cyl(f'Refletor lente {k + 1}', (SX + x, SY - 3.0, G + 8.28), .18, .06, M['lamp'], c, 12)
+    marker('LUZ_PALCO_%d' % (k + 1), (SX + x, SY - 3.0, G + 8.2))
+marker('ALVO_LUZ_PALCO', (SX, SY - .5, G + 1.3))
 
 # =================================================================== PISTA EM OITO ELEVADA (sudoeste)
 c = COLS['04_PISTA_OITO']

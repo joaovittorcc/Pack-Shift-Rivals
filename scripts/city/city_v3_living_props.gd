@@ -55,6 +55,8 @@ const K_OBELISK: String = "res://assets/city_props/kenney/statue_obelisk.glb"
 
 ## Ligado pelo hub quando a Praça V4 está ativa: não espalha props avulsos dentro do lote da praça.
 static var skip_plaza_lot: bool = false
+## Outras áreas sem props avulsos (x, z em coordenadas Godot), por exemplo o Bar Rota 88 V2.
+static var skip_rects: Array[Rect2] = []
 static var _scene_cache: Dictionary = {}
 static var _ground_space: PhysicsDirectSpaceState3D = null
 
@@ -96,10 +98,13 @@ static func _snap_ground_pos(pos: Vector3, max_ground_y: float = 0.68) -> Vector
 
 static func _spawn(parent: Node3D, path: String, pos: Vector3, yaw: float = 0.0, scale_f: float = 1.0) -> Node3D:
 	# A Praça V4 traz vegetação e mobiliário próprios: nada de props avulsos dentro do lote dela.
-	if skip_plaza_lot:
+	if skip_plaza_lot or not skip_rects.is_empty():
 		var world_pos: Vector3 = parent.global_transform * pos if parent.is_inside_tree() else pos
-		if CityHubV3Controller.is_inside_plaza_lot(world_pos):
+		if skip_plaza_lot and CityHubV3Controller.is_inside_plaza_lot(world_pos):
 			return null
+		for r: Rect2 in skip_rects:
+			if r.has_point(Vector2(world_pos.x, world_pos.z)):
+				return null
 	var packed: PackedScene = _scene_cache.get(path) as PackedScene
 	if packed == null:
 		if not ResourceLoader.exists(path):
