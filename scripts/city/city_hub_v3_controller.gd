@@ -7,6 +7,10 @@ extends Node3D
 ## prateleira dinâmica de 24 slots com carros .glb reais, tráfego vivo e GPS rápido [G].
 
 const CITY_GLB_PATH: String = "res://assets/models/city/cidade_v3.glb"
+## Praça Central V4 (gerada por assets/blender/gerar_praca_v4_maquete.py). Se existir, substitui a praça antiga.
+const PLAZA_V4_GLB_PATH: String = "res://assets/models/city/praca_v4.glb"
+## Retângulo do lote da praça em coordenadas Godot (x mín, x máx, z mín, z máx).
+const PLAZA_LOT_RECT := Rect2(-31.5, -31.5, 63.0, 59.4)
 const HOUSE_FINISH: PackedScene = preload("res://assets/models/city/casa_v3_acabamento.glb")
 const HOUSE_TROPHY: PackedScene = preload("res://assets/models/city/casa_v3_trofeu.glb")
 const RIVALS_CAFE_SCENE: PackedScene = preload("res://scenes/city/rivals_cafe.tscn")
@@ -40,6 +44,8 @@ var _manifest: Dictionary = {}
 var _markers: Dictionary = {}
 var _sky_controller: DayNightSkyController
 var _city_root: Node3D
+var _plaza_v4: Node3D
+var _plaza_v4_mats: Dictionary = {}
 var _rivals_cafe: RivalsCafeWrapper
 var _garage_door: Node3D
 var _garage_door_open: bool = true
@@ -284,10 +290,11 @@ func _build_environment() -> void:
 		Vector3(30.0, 5.4, 48.0),   # Avenida Leste
 		Vector3(60.0, 5.4, 52.0),   # Frente Bar Rota 88
 		Vector3(-25.0, 5.4, 30.0),  # Avenida lado Praça Oeste
-		Vector3(0.0, 5.4, 30.0),    # Entrada Praça Central
+		Vector3(0.0, 4.4, 25.0),    # Portal sul da Praça
 		Vector3(25.0, 5.4, 30.0),   # Avenida lado Praça Leste
-		Vector3(0.0, 6.0, 12.0),    # Palco Rivals Cup
-		Vector3(0.0, 6.0, -4.0),    # Fonte Central
+		Vector3(0.0, 7.0, -21.0),   # Palco Rivals Cup (Praça V4, norte)
+		Vector3(0.0, 6.0, -4.0),    # Arena central
+		Vector3(21.0, 4.5, 3.0),    # Fonte (Praça V4, leste)
 		Vector3(-48.0, 5.4, -12.0), # Frente Garagem Turbo Pro
 		Vector3(48.0, 5.4, -12.0),  # Frente Boutique Colecionador
 		Vector3(70.0, 5.8, -55.0),  # Posto Octane
@@ -332,7 +339,12 @@ func _build_city_v3_geometry() -> void:
 		"Sector_12_Veiculos",
 	]
 
+	var use_plaza_v4: bool = ResourceLoader.exists(PLAZA_V4_GLB_PATH)
+	if use_plaza_v4:
+		trimesh_sectors.erase("Sector_03_Praca")
 	_process_glb_node(_city_root, trimesh_sectors)
+	if use_plaza_v4:
+		_build_plaza_v4()
 	_rivals_cafe = RIVALS_CAFE_SCENE.instantiate() as RivalsCafeWrapper
 	_rivals_cafe.name = "Loja1_RivalsCafe"
 	_rivals_cafe.show_optional_sidewalk = false
@@ -390,6 +402,100 @@ func _add_house_stair_collision() -> void:
 	body.name = "HouseStairRamp"
 	body.add_child(collision)
 	_city_root.add_child(body)
+
+
+# --- PRAÇA CENTRAL V4 (arena, palco ao norte, pista em oito, 3 bases de rivais) ---
+
+func _build_plaza_v4() -> void:
+	var old_plaza: Node3D = _city_root.find_child("Sector_03_Praca", true, false) as Node3D
+	if old_plaza != null:
+		old_plaza.hide()
+	# O poste da calçada no eixo da entrada sul fica dentro da malha única do mobiliário: recorta só ele.
+	var furniture: MeshInstance3D = _city_root.find_child("Sector_11_Mobiliario", true, false) as MeshInstance3D
+	if furniture != null:
+		_strip_mesh_triangles_in_box(furniture, AABB(Vector3(-0.9, -0.5, 28.9), Vector3(1.8, 8.0, 2.8)))
+
+	var packed: PackedScene = load(PLAZA_V4_GLB_PATH) as PackedScene
+	if packed == null:
+		return
+	_plaza_v4 = packed.instantiate() as Node3D
+	_plaza_v4.name = "PracaV4"
+	_city_root.add_child(_plaza_v4)
+	_prepare_plaza_v4_node(_plaza_v4)
+
+
+func _prepare_plaza_v4_node(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		for surf_idx: int in range(mi.mesh.get_surface_count()):
+			mi.set_surface_override_material(surf_idx, _polish_plaza_v4_material(mi.get_active_material(surf_idx)))
+		mi.create_trimesh_collision()
+	for child: Node in node.get_children():
+		_prepare_plaza_v4_node(child)
+
+
+## Mantém as cores autorais da praça (paleta quente do Blender) e só dá acabamento:
+## leve variação de tom nos pisos e gramados, rugosidade macia e brilho noturno nas lâmpadas.
+func _polish_plaza_v4_material(src: Material) -> Material:
+	if not (src is StandardMaterial3D):
+		return src
+	var key: String = src.resource_name
+	if _plaza_v4_mats.has(key):
+		return _plaza_v4_mats[key] as Material
+	var mat: StandardMaterial3D = (src as StandardMaterial3D).duplicate() as StandardMaterial3D
+	var lname: String = key.to_lower()
+	# Só pisos e gramado ganham variação, fina e de baixo contraste (sem manchas); pedra, madeira e copas ficam lisas.
+	var textured: bool = "grama" in lname or "piso" in lname or "terra" in lname
+	if textured:
+		mat.roughness = maxf(mat.roughness, 0.85)
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3(0.6, 0.6, 0.6)
+		if DisplayServer.get_name() != "headless":
+			var seed_val: int = absi(hash(key)) % 997
+			mat.albedo_texture = PBRMaterialFactory._make_noise_tex(128, 0.12, Color(0.94, 0.94, 0.93), Color(1.02, 1.02, 1.0), seed_val)
+	if "lamp" in lname and _sky_controller != null:
+		_sky_controller.register_night_emissive_material(mat)
+	_plaza_v4_mats[key] = mat
+	return mat
+
+
+func _plaza_v4_marker(marker_name: String, fallback: Vector3) -> Vector3:
+	if _plaza_v4 == null:
+		return fallback
+	var n: Node3D = _plaza_v4.find_child(marker_name, true, false) as Node3D
+	return n.global_position if n != null else fallback
+
+
+static func is_inside_plaza_lot(pos: Vector3) -> bool:
+	return PLAZA_LOT_RECT.has_point(Vector2(pos.x, pos.z))
+
+
+func _strip_mesh_triangles_in_box(mi: MeshInstance3D, box: AABB) -> void:
+	var src: ArrayMesh = mi.mesh as ArrayMesh
+	if src == null:
+		return
+	var xf: Transform3D = mi.global_transform
+	var out := ArrayMesh.new()
+	var overrides: Array[Material] = []
+	for s: int in range(src.get_surface_count()):
+		overrides.append(mi.get_surface_override_material(s))
+		var arrays: Array = src.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if not idx.is_empty() and src.surface_get_primitive_type(s) == Mesh.PRIMITIVE_TRIANGLES:
+			var kept := PackedInt32Array()
+			for t: int in range(0, idx.size(), 3):
+				var centroid: Vector3 = xf * ((verts[idx[t]] + verts[idx[t + 1]] + verts[idx[t + 2]]) / 3.0)
+				if not box.has_point(centroid):
+					kept.append(idx[t])
+					kept.append(idx[t + 1])
+					kept.append(idx[t + 2])
+			arrays[Mesh.ARRAY_INDEX] = kept
+		out.add_surface_from_arrays(src.surface_get_primitive_type(s), arrays)
+		out.surface_set_material(s, src.surface_get_material(s))
+	mi.mesh = out
+	for s: int in range(overrides.size()):
+		mi.set_surface_override_material(s, overrides[s])
 
 
 func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
@@ -824,7 +930,7 @@ func _build_markers_and_npcs() -> void:
 			})
 
 	# Praça Central — Palco RIVALS CUP (Campeonatos de 8 carros)
-	var champ_pos: Vector3 = _marker_vec("PONTO_CAMPEONATO", Vector3(0.0, 0.32, 15.0))
+	var champ_pos: Vector3 = _plaza_v4_marker("PONTO_CAMPEONATO_V4", _marker_vec("PONTO_CAMPEONATO", Vector3(0.0, 0.32, 15.0)))
 	var champ_ring: MeshInstance3D = _add_interact_ring(champ_pos, Color(1.0, 0.86, 0.24, 1.0), 1.55)
 	_add_floating_label(self, "RIVALS CUP — CAMPEONATOS\n[E] Corridas com 8 Carrinhos · Troféus!", champ_pos + Vector3(0.0, 2.75, 0.0), Color(1.0, 0.9, 0.3, 1.0))
 	_interactables.append({
@@ -865,8 +971,21 @@ func _build_markers_and_npcs() -> void:
 			"color": Color(0.68, 0.34, 1.0, 1.0),
 		},
 	]
+	# Praça V4: os 3 rivais ocupam as 3 bases da praça (vagas da futura rotação).
+	if _plaza_v4 != null:
+		for slot_i: int in range(street_rivals.size()):
+			var slot_marker: String = "RIVAL_PRACA_%d" % (slot_i + 1)
+			var slot_pos: Vector3 = _plaza_v4_marker(slot_marker, Vector3.INF)
+			if slot_pos == Vector3.INF:
+				continue
+			var pedestal_pos: Vector3 = _plaza_v4_marker("PEDESTAL_RIVAL_PRACA_%d" % (slot_i + 1), slot_pos)
+			var to_pedestal: Vector3 = pedestal_pos - slot_pos
+			street_rivals[slot_i]["pos_override"] = slot_pos
+			street_rivals[slot_i]["pedestal_override"] = pedestal_pos
+			# NPC de frente para quem chega, de costas para o pedestal
+			street_rivals[slot_i]["yaw"] = atan2(-to_pedestal.x, -to_pedestal.z)
 	for sr: Dictionary in street_rivals:
-		var rpos: Vector3 = _marker_vec(sr["marker"])
+		var rpos: Vector3 = sr.get("pos_override", _marker_vec(sr["marker"]))
 		_spawn_animated_npc(sr["npc_id"], rpos, float(sr["yaw"]), sr["color"], Color(0.15, 0.18, 0.26, 1.0), Color(1.0, 0.88, 0.24, 1.0), sr["color"].darkened(0.15))
 		_add_floating_label(self, sr["label"], rpos + Vector3(0.0, 2.55, 0.0), sr["color"])
 
@@ -876,8 +995,11 @@ func _build_markers_and_npcs() -> void:
 			if rdata != null:
 				var rcar: CarData = GameState.catalog.get_car(rdata.car_id)
 				if rcar != null:
-					var stand_pos: Vector3 = rpos + Vector3(1.35, 0.0, 0.0)
-					_spawn_car_on_pedestal(rcar, stand_pos, 0.34)
+					if sr.has("pedestal_override"):
+						_spawn_spinning_car(rcar, sr["pedestal_override"], 0.5)
+					else:
+						var stand_pos: Vector3 = rpos + Vector3(1.35, 0.0, 0.0)
+						_spawn_car_on_pedestal(rcar, stand_pos, 0.34)
 
 		var rring: MeshInstance3D = _add_interact_ring(rpos, sr["color"], 1.3)
 		_interactables.append({
@@ -890,7 +1012,7 @@ func _build_markers_and_npcs() -> void:
 		})
 
 	# NPCs de ambiente (Praça e Posto Octane)
-	_spawn_animated_npc("npc_praca", _marker_vec("NPC_PRACA", Vector3(-8.0, 0.31, 15.0)), 0.5, Color(0.24, 0.78, 0.42, 1.0), Color(0.2, 0.24, 0.32, 1.0), Color(1.0, 0.84, 0.22, 1.0), Color(0.18, 0.56, 0.3, 1.0))
+	_spawn_animated_npc("npc_praca", _plaza_v4_marker("NPC_PRACA_V4", _marker_vec("NPC_PRACA", Vector3(-8.0, 0.31, 15.0))), 0.5, Color(0.24, 0.78, 0.42, 1.0), Color(0.2, 0.24, 0.32, 1.0), Color(1.0, 0.84, 0.22, 1.0), Color(0.18, 0.56, 0.3, 1.0))
 	_spawn_animated_npc("npc_posto", _marker_vec("NPC_POSTO", Vector3(58.0, 0.31, -51.0)), 1.2, Color(0.96, 0.34, 0.14, 1.0), Color(0.16, 0.18, 0.24, 1.0), Color(1.0, 0.86, 0.2, 1.0), Color(0.84, 0.2, 0.12, 1.0))
 
 	# Destinos do GPS Rápido [G]
@@ -901,12 +1023,21 @@ func _build_markers_and_npcs() -> void:
 		{"name": "Loja 2: Garagem Turbo Pro", "pos": _marker_vec("PORTA_INTERACAO_TURBO_PRO", Vector3(-51.1, 0.32, -12.0)) + Vector3(3.5, 0.0, 0.0), "yaw": PI * 0.5},
 		{"name": "Loja 3: Boutique Colecionador", "pos": _marker_vec("PORTA_INTERACAO_BOUTIQUE_COLECIONADOR", Vector3(53.1, 0.32, -12.0)) + Vector3(-3.5, 0.0, 0.0), "yaw": -PI * 0.5},
 		{"name": "Bar Rota 88 (Rivais C/B/A)", "pos": _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5), "yaw": PI},
-		{"name": "Praça Central / Rivals Cup", "pos": champ_pos + Vector3(0.0, 0.0, -5.5), "yaw": PI},
+		# Praça V4: palco fica ao norte (-Z), então o jogador chega pelo sul olhando para ele.
+		{"name": "Praça Central / Rivals Cup", "pos": champ_pos + (Vector3(0.0, 0.0, 5.5) if _plaza_v4 != null else Vector3(0.0, 0.0, -5.5)), "yaw": 0.0 if _plaza_v4 != null else PI},
 		{"name": "Rival de Rua: Lucas (Oval)", "pos": _marker_vec("RIVAL_RUA_LUCAS") + Vector3(0.0, 0.0, 4.0), "yaw": 0.0},
 		{"name": "Rival de Rua: Marina (Porto)", "pos": _marker_vec("RIVAL_RUA_MARINA") + Vector3(-4.0, 0.0, 0.0), "yaw": -PI * 0.5},
 		{"name": "Rival de Rua: Kaio (Técnico)", "pos": _marker_vec("RIVAL_RUA_KAIO") + Vector3(4.0, 0.0, 0.0), "yaw": PI * 0.5},
 		{"name": "Posto Octane", "pos": _marker_vec("PONTO_POSTO", Vector3(72.0, 0.32, -51.0)) + Vector3(0.0, 0.0, 6.0), "yaw": 0.0},
 	]
+	# Rivais nas bases da Praça V4: o jogador para a 4 m do NPC, olhando para ele.
+	for gi: int in range(street_rivals.size()):
+		var gsr: Dictionary = street_rivals[gi]
+		if not gsr.has("pos_override"):
+			continue
+		var away := Vector3(sin(float(gsr["yaw"])), 0.0, cos(float(gsr["yaw"])))
+		_gps_destinations[6 + gi]["pos"] = (gsr["pos_override"] as Vector3) + away * 4.0
+		_gps_destinations[6 + gi]["yaw"] = atan2(away.x, away.z)
 
 
 func refresh_home_shelf() -> void:
@@ -1430,6 +1561,18 @@ func _build_concept_art_polish() -> void:
 	_spawn_prop_glb(decor, PROP_PLANT, Vector3(62.3, 0.32, 57.0), 2.0, 1.1)
 
 	# F) PRAÇA CENTRAL / PALCO RIVALS CUP (arco metálico de festival, bandeiras, cerejeiras rosa e mesas!)
+	# A Praça V4 já traz palco, árvores e mobiliário no próprio modelo: esta decoração é só da praça antiga.
+	if _plaza_v4 == null:
+		_build_legacy_plaza_decor(decor, cars_list)
+
+	# G) PROPS VIVOS DE CIDADE, VAPOR ESTILO NY, NATUREZA E PARTÍCULAS ATMOSFÉRICAS
+	var living_root: Node3D = _city_root if _city_root != null else self
+	CityV3LivingProps.skip_plaza_lot = _plaza_v4 != null
+	var living_res: Dictionary = CityV3LivingProps.populate(living_root, _manifest)
+	_ambient_air_particles = living_res.get("air_particles") as GPUParticles3D
+
+
+func _build_legacy_plaza_decor(decor: Node3D, cars_list: Array[CarData]) -> void:
 	var stage_center := Vector3(0.0, 0.32, 18.0)
 	# Torres laterais + viga superior do palco Rivals Cup
 	for side: float in [-5.8, 5.8]:
@@ -1455,11 +1598,6 @@ func _build_concept_art_polish() -> void:
 		Vector3(-6.2, 0.32, 6.2), Vector3(6.2, 0.32, 6.2),
 	]:
 		_spawn_prop_glb(decor, PROP_PLANT, fpos, fpos.x * 0.3, 1.15)
-
-	# G) PROPS VIVOS DE CIDADE, VAPOR ESTILO NY, NATUREZA E PARTÍCULAS ATMOSFÉRICAS
-	var living_root: Node3D = _city_root if _city_root != null else self
-	var living_res: Dictionary = CityV3LivingProps.populate(living_root, _manifest)
-	_ambient_air_particles = living_res.get("air_particles") as GPUParticles3D
 
 
 func _spawn_animated_npc(
@@ -1502,6 +1640,17 @@ func _spawn_car_on_pedestal(car: CarData, pos: Vector3, car_scale: float = 0.34)
 	_spawn_prop_glb(self, PROP_PEDESTAL, pos, 0.0, 1.0)
 	var holder := Node3D.new()
 	holder.position = pos + Vector3(0.0, 0.96, 0.0)
+	add_child(holder)
+	var cvis: Node3D = CarMeshFactory.build_car_visual(car, false, false)["root"]
+	cvis.scale = Vector3.ONE * car_scale
+	holder.add_child(cvis)
+	_spinning_showcases.append(holder)
+
+
+## Carro girando sobre um pedestal que já existe no cenário (bases de rivais da Praça V4).
+func _spawn_spinning_car(car: CarData, top_pos: Vector3, car_scale: float) -> void:
+	var holder := Node3D.new()
+	holder.position = top_pos
 	add_child(holder)
 	var cvis: Node3D = CarMeshFactory.build_car_visual(car, false, false)["root"]
 	cvis.scale = Vector3.ONE * car_scale

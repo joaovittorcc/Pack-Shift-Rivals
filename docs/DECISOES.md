@@ -59,3 +59,9 @@ Registro oficial das decisões **confirmadas** pelo criador. Em caso de conflito
 
 - **Direção artística da cidade, casa, lojas e NPCs:** visual **3D estilizado semi-realista na pegada de jogos simuladores da Steam** (ex.: *Supermarket Simulator*, *TCG Card Shop Simulator*), com um pouco mais de detalhe em materiais, iluminação e acabamento — mantendo leveza e boa performance no PC.
 - **Pipeline de arte:** combinar assets base gratuitos com licença comercial verificada (`CC0` / `CC-BY` / Mixamo) editados no **Blender 5.3** + materiais PBR (`Poly Haven` / `AmbientCG`) e modelos próprios para as miniaturas de carrinhos (sempre 100% originais, sem IP automotiva real). Registrar todas as origens/licenças em `docs/ASSET_LICENSES.md`.
+
+## 2026-11-29 — Praça Central V4 aprovada (layout) e direção "cozy"
+
+- **Layout aprovado pelo criador** a partir da imagem de referência escolhida e da maquete no Blender: portal sul aberto pela avenida; arena central com pista de miniaturas em mesa (altura da cintura) e arquibancada em ferradura aberta para o sul; palco **Rivals Cup** ao norte (telão, pódio, troféu); pista em oito elevada no sudoeste; **3 bases de rivais** (vagas da futura rotação); fonte a leste; pergolado a nordeste; terraço de miniaturas a noroeste. **Skate removido.**
+- **Direção visual pedida pelo criador:** jogo **relaxante e aconchegante** — cores quentes, verdes mais escuros, luz de fim de tarde, sem texturas "sujas" ou manchadas. Polimento, props e postes ficam para etapas seguintes.
+- **Em aberto (`[ABERTO]`):** regras da rotação de rivais (frequência, elenco, dificuldade, prêmios).

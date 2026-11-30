@@ -127,9 +127,9 @@ A base de operações do jogador é um sobrado completo e aconchegante:
 
 ### 3.2 As 3 Lojas Oficiais de Pacotes
 Cada loja possui fachada própria, iluminação personalizada e catálogo segmentado:
-1. **Loja 1 — MiniBox Clássica (`shop_minibox`):** Fachada amarela vibrante, vitrines acessíveis e atendente 3D com animações de interação (`npc_minibox.glb`). Especializada em pacotes introdutórios de miniaturas e cartas de custo acessível (Classe C).
-2. **Loja 2 — Garagem Turbo Pro (`shop_garagem`):** Estética técnica com tons de azul e cinza industrial, atendente técnica 3D em **estilo Low-Poly Facetado (`flat shading`)** (`npc_garagem.glb`, gerado por `assets/blender/build_npc_garagem_lowpoly.py` com rig `TurboProRig` e animações `Idle_A` e `Interact`), e foco em pacotes de Classe B e cartas de nível avançado.
-3. **Loja 3 — Boutique Colecionador (`shop_boutique`):** Decoração luxuosa em roxo e dourado, vitrines aveludadas, Treinador Rivals 3D modular (`npc_boutique.glb`, gerado por `assets/blender/build_npc_boutique.py` com rig `TrainerRig` e animações `Idle_A` e `Interact`) e venda do **Cofre Raro+ Garantido** para entusiastas da Classe A.
+1. **Loja 1 — MiniBox Clássica (`shop_minibox`):** Fachada amarela vibrante, vitrines acessíveis e atendente 3D com animações de interação (`npc_minibox.glb`). Especializada em pacotes introdutórios de miniaturas (Classes C e B) e cartas de custo acessível.
+2. **Loja 2 — Garagem Turbo Pro (`shop_garagem`):** Estética técnica com tons de azul e cinza industrial, **Atendente Turbo Pro 3D PBR 2K** (`assets/models/npcs/npc_garagem.glb`, `4,90 MB`, malha esculpida otimizada para 46,7k triângulos, texturas 2K Albedo/ORM/Normal em glTF 2.0 WebP, rig `TurboPro_Rig` com skinning topológico por flood-fill e animações `Idle_A` + `Interact` integradas no balcão), e foco em pacotes de miniaturas das Classes B e A e cartas de nível avançado.
+3. **Loja 3 — Boutique Colecionador (`shop_boutique`):** Decoração luxuosa em roxo e dourado, vitrines aveludadas, **Treinador Rivals 3D PBR 2K** (`assets/models/npcs/npc_boutique.glb`, malha esculpida otimizada para 41,5k triângulos, texturas 2K Albedo/ORM/Normal em glTF 2.0 WebP, rig `Treinador_Rig` com skinning topológico por flood-fill e animações `Idle_A` + `Interact` integradas no balcão) e venda do **Cofre Raro+ Garantido** (miniaturas de qualquer classe).
 
 **Direção de Arte dos NPCs (Prototipagem Low-Poly Facetado Hero — 29/11/2026):**
 - A vendedora da **Garagem Turbo Pro** (`assets/models/npcs/npc_garagem.glb`) foi evoluída como protótipo-piloto hero da nova direção de arte **Low-Poly Facetado (`flat shading`)**:
@@ -137,7 +137,13 @@ Cada loja possui fachada própria, iluminação personalizada e catálogo segmen
   - **Rosto & Cabelo Hero:** cabeça feminina esculpida de 12 faces, olhos amendoados com pálpebra, delineado contínuo gatinho, íris âmbar em dois tons e brilho duplo, sobrancelhas arqueadas contínuas, sorriso confiante com arco de cupido, óculos cat-eye/hexagonal translúcidos, argolas douradas e cabelo cacheado em 3 camadas de mechas largas em 5 tons (expresso, castanho, cobre-caramelo, mel e dourado).
   - **Uniforme & Acessórios:** textura 1024×1024 da polo Turbo Pro (emblema quadriculado no peito, costuras sutis, faixa creme, painéis vermelhos laterais), gola polo dobrada sem clipping, crachá detalhado com chevron e xadrez, relógio esportivo no pulso esquerdo, braços contínuos, calça cargo com botões metálicos nos bolsos e tênis esportivo em camadas.
 - Após aprovação visual em jogo na Loja 2, a mesma linguagem **Low-Poly Facetado Hero** (incluindo o pós-importador `npc_vcol_post_import.gd`) será replicada ao Treinador Rivals (`npc_boutique.glb`), ao vendedor do Rivals Café (`npc_minibox.glb`) e aos demais NPCs da cidade.
+- **Treinador Rivals Integrado no Jogo (29/11/2026):** a malha 3D esculpida e texturizada em PBR 2K (`Albedo`, `ORM` nativo glTF 2.0 e `Normal` high-to-low) foi escalada para `1,78 m`, rigada (`Treinador_Rig`) com animações `Idle_A` (loop de 8s) e `Interact` (aceno frontal de boas-vindas) e integrada oficialmente como `assets/models/npcs/npc_boutique.glb` (`3,94 MB`) atrás do balcão da **Loja 3 — Boutique Colecionador**, validada em renderização real Vulkan (Godot `4.7.2` Forward+) e com 32/32 testes de regressão da cidade/HUD aprovados.
+- **Atendente Garagem Turbo Pro Integrada no Jogo (29/11/2026):** a malha 3D esculpida (`female racer 3d model.glb`) foi otimizada para `46,7k` triângulos com UV 2K limpa, texturizada em PBR estilizado 2K (cachos em 3 tons cobre-caramelo-mel, óculos champanhe translúcidos com olhos e delineado nítidos, argolas metálicas douradas, polo vermelha/creme/carvão com painéis laterais e crachá com carrinho branco + xadrez, pulseiras, fivela prateada, calça cargo e tênis), escalada para `1,77 m`, rigada (`TurboPro_Rig` com flood-fill simétrico nos braços `L=1277/R=1270` e isolamento dos cachos) com animações `Idle_A` e `Interact` e integrada oficialmente como `assets/models/npcs/npc_garagem.glb` (`4,90 MB`) atrás do balcão da **Loja 2 — Garagem Turbo Pro**, validada ao vivo em Vulkan (Godot `4.7.2` Forward+).
+- **Prévia em avaliação (29/11/2026), não usada no jogo:** `assets/blender/build_npc_garagem_ref.py` refaz a vendedora da Turbo Pro a partir da prancha de referência do criador (pose em A, cachos em zigue-zague, rig `TurboProRig` com `Idle_A` e `Interact` reajustadas). Saída em `exports/previews/vendedora_ref/` (pasta ignorada pelo Git e pela importação da Godot). Verificada apenas em renders do Blender 5.3; ainda não testada na Godot. `npc_garagem.glb` permanece inalterado.
+- **Vendedora a partir de malha Tripo (29/11/2026, em avaliação):** `assets/blender/vendedora_tripo_head.py` aproveita a malha base enviada pelo criador (gerada no Tripo, sem textura nem UV; licença/plano ainda não confirmados) e corrige só a cabeça: rosto novo em alta densidade, óculos e argolas separados e mechas frontais. Saída de teste em `exports/previews/vendedora_ref/cabeca_teste.glb`, com cores provisórias por vértice. Pendentes após aprovação: redução de polígonos, UV, texturas PBR, rig, animações e teste na Godot. Não usada no jogo.
 - O PDF `Pack_Shift_Rivals_NPCs.pdf` mantém o registro das pranchas ortográficas anteriores dos três lojistas.
+- A prancha `Treinador_Rivals_Novo_Modelo.png` registra o GLB PBR atualmente em uso na Loja 3, com vistas de frente, três quartos, perfil e costas, detalhe do rosto e captura do balcão na Godot 4.7.2 Forward+.
+- A prancha `Vendedor_MiniBox_Loja_1.png` registra o modelo `npc_minibox.glb` em quatro ângulos, com detalhe do rosto e captura no balcão da Rivals Café na Godot 4.7.2 Forward+.
 
 ### 3.3 Bar Rota 88
 Ponto de encontro noturno da comunidade de corredores:
@@ -149,6 +155,8 @@ O coração cívico e esportivo da cidade:
 - Fonte decorativa circular cercada por cerejeiras floridas.
 - Pedestal central giratório exibindo o modelo dourado do atual carro campeão.
 - Ponto de inscrição para os **2 Campeonatos Oficiais de 8 Competidores** com arquibancadas decorativas e público em festa.
+
+> **Praça V4 — no jogo (29/11/2026, layout aprovado; ver `DECISOES.md`):** gerada por `assets/blender/gerar_praca_v4_maquete.py` (roda sobre `PackShiftRivals_Cidade_V3.blend`, salva `PackShiftRivals_Praca_V4_maquete.blend` e exporta `assets/models/city/praca_v4.glb`, 11 malhas por área, ~63 mil triângulos, marcadores `PONTO_CAMPEONATO_V4`, `NPC_PRACA_V4`, `RIVAL_PRACA_1..3`, `PEDESTAL_RIVAL_PRACA_1..3`). `city_hub_v3_controller.gd` carrega o GLB quando ele existe: oculta `Sector_03_Praca`, recorta o poste da calçada no eixo da entrada sul, aplica colisão trimesh e acabamento leve (ruído fino só em pisos e gramado), move o ponto do campeonato para a frente do palco (norte), coloca Lucas, Marina e Kaio nas 3 bases com o carro de cada um girando no pedestal e ajusta o GPS. A decoração antiga da praça criada por código foi isolada em `_build_legacy_plaza_decor()` (só roda sem a V4) e `CityV3LivingProps.skip_plaza_lot` evita props avulsos dentro do lote. Paleta da praça quente (verdes escuros, creme, terracota). **Luz da cidade mais quente** em `day_night_sky_controller.gd` (ambiente creme em vez de lilás, sol mais dourado, névoa de fim de tarde, contraste 1.0). Pendente: props e postes definitivos, telão com conteúdo, carrinhos animados nas pistas, regras da rotação de rivais.
 
 ### 3.5 Rivais de Rua & Posto Octane
 - Três pilotos espalhados pelos bairros da cidade: **Lucas da Esquina**, **Marina do Porto** e **Kaio da Praça**. Cada um possui um pedestal rotativo com seu próprio carro ao lado.
@@ -172,16 +180,18 @@ O coração cívico e esportivo da cidade:
 A aquisição de novos veículos e cartas segue o ritual emocionante dos card games e caixas colecionáveis:
 - **Animação 3D:** Ao comprar um pacote, o invólucro surge no centro da tela, sofre uma animação de corte/abertura e os itens contidos realizam um giro 3D com iluminação por raridade antes de serem adicionados ao inventário.
 - **Transparência de Probabilidades:** As chances de obtenção por raridade são visíveis antes da compra.
-- **Proteção contra Frustração (Cashback de Duplicatas):** Caso o jogador tire um modelo de carrinho que já possui fisicamente, o sistema converte automaticamente a duplicata em um bônus imediato de moedas, reinvestíveis na economia do jogo.
+- **Proteção contra Frustração (Bônus de Duplicatas):** Caso o jogador tire um modelo de carrinho que já possui fisicamente, a duplicata é acumulada na coleção (`×2`, `×3`...) e concede um bônus imediato de `+25` moedas (`DUPLICATE_CAR_BONUS_COINS` em `pack_service.gd`).
 
 ### 4.2 Catálogo dos 5 Booster Packs Oficiais
-| ID do Pacote | Nome na Loja | Localização | Custo | Conteúdo Típico |
-|---|---|---|---|---|
-| `pack_cars_basic` | Pacote Básico de Miniaturas | MiniBox Clássica | 80 M | 1 Carrinho (Classe C ou B com chance rara) |
-| `pack_cards_basic` | Pacote Básico de Cartas | MiniBox Clássica | 40 M | 3 Cartas Táticas (Foco em Turbo, Escudo e Recuperação) |
-| `pack_cars_turbo` | Pacote Turbo de Miniaturas | Garagem Turbo Pro | 180 M | 1 Carrinho (Foco em Classe B com chance de Classe A) |
-| `pack_cards_pro` | Pacote Tático Pro | Garagem Turbo Pro | 90 M | 3 Cartas Táticas (Inclui Míssil e Gelo) |
-| `pack_collector_special` | Cofre do Colecionador | Boutique Colecionador | 350 M | 1 Carrinho Garantido Raro, Épico ou Lendário (Classe B ou A) |
+Valores conferidos em `data/packs/*.tres` (em caso de divergência, os arquivos de dados são a referência).
+
+| ID do Pacote | Nome na Loja | Localização | Custo | Conteúdo | Pesos por Raridade (Comum / Incomum / Raro / Épico / Lendário) |
+|---|---|---|---|---|---|
+| `pack_cars_basic` | Pacote de Miniaturas Série 1 | MiniBox Clássica | 90 M | 1 Carrinho (Classes C e B) | 50 / 27 / 15 / 8 / — |
+| `pack_cards_basic` | Pacote de Cartas Táticas | MiniBox Clássica | 60 M | 3 Cartas Táticas | 52 / 28 / 14 / 6 / — |
+| `pack_cars_turbo` | Pacote Garagem Pro (Classes B & A) | Garagem Turbo Pro | 180 M | 1 Carrinho (Classes B e A) | 20 / 30 / 26 / 18 / 6 |
+| `pack_cards_pro` | Caixa Tática Avançada (4 Cartas) | Garagem Turbo Pro | 110 M | 4 Cartas Táticas | 25 / 30 / 25 / 20 / — |
+| `pack_collector_special` | Cofre do Colecionador (Raro+ Garantido) | Boutique Colecionador | 280 M | 1 Carrinho Raro, Épico ou Lendário (qualquer classe) | — / — / 52 / 32 / 16 |
 
 ---
 
@@ -190,20 +200,24 @@ A aquisição de novos veículos e cartas segue o ritual emocionante dos card ga
 ### 5.1 Os 12 Carrinhos Originais (`data/cars/*.tres`)
 O jogo apresenta 12 modelos totalmente autorais, sem qualquer cópia de marcas protegidas, projetados em 5 silhuetas estéticas distintas (*Compact, Rally Hatch, Sport Coupe, Supercar, Hypercar*) divididos em 3 classes de desempenho:
 
-| ID do Carro | Nome de Exibição | Classe | Silhueta Base | Raridade Visual | Foco de Desempenho |
+Valores conferidos em `data/cars/*.tres`. Atributos na ordem: velocidade máxima / aceleração / handling.
+
+| ID do Carro | Nome de Exibição | Classe | Silhueta Base | Raridade Visual | Vel. / Acel. / Handling |
 |---|---|---|---|---|---|
-| `car_breeze_c1` | Breeze C1 | C | Compact | Comum | Carro inicial equilibrado, ágil em curvas |
-| `car_kitsune_kei` | Kitsune Kei | C | Compact | Incomum | Ultraleve, aceleração rápida em trechos curtos |
-| `car_pebble_rally` | Pebble Rally | C | Rally Hatch | Incomum | Alta estabilidade e excelente aderência em terra/asfalto |
-| `car_kuro_s2` | Kuro S2 | C | Sport Coupe | Raro | Maior velocidade final da Classe C |
-| `car_vento_gt` | Vento GT | B | Sport Coupe | Incomum | Carro inicial balanceado para competições intermediárias |
-| `car_sirocco_gt` | Sirocco GT | B | Sport Coupe | Raro | Potência em retas com boa tração |
-| `car_solaris_v8` | Solaris V8 | B | Supercar | Raro | Motor forte, favorece circuitos de velocidade média-alta |
-| `car_tempesta_strada` | Tempesta Strada | B | Rally Hatch | Épico | Equilíbrio perfeito entre handling cirúrgico e retomada |
-| `car_apex_rs` | Apex RS | A | Supercar | Raro | Carro de entrada na categoria de elite |
-| `car_valkyrie_aero` | Valkyrie Aero | A | Supercar | Épico | Aerodinâmica ativa e altíssima estabilidade |
-| `car_nova_specter` | Nova Specter | A | Hypercar | Épico | Aceleração brutal de saída de curva |
-| `car_aether_hyper` | Aether Hyper | A | Hypercar | Lendário | O ápice do colecionismo: acabamento dourado e máxima performance |
+| `car_breeze_c1` | Breeze C1 | C | Compact | Comum | 64 / 66 / 68 |
+| `car_kitsune_kei` | Kitsune Kei Edição Especial | C | Compact | Raro | 63 / 71 / 84 |
+| `car_pebble_rally` | Pebble Rally | C | Rally Hatch | Incomum | 61 / 76 / 74 |
+| `car_vento_gt` | Vento GT | B | Sport Coupe | Comum | 78 / 64 / 66 |
+| `car_kuro_s2` | Kuro Street S2 | B | Sport Coupe | Incomum | 74 / 78 / 74 |
+| `car_apex_rs` | Apex RS | B | Rally Hatch | Comum | 70 / 76 / 84 |
+| `car_sirocco_gt` | Sirocco GT | B | Supercar | Raro | 73 / 71 / 88 |
+| `car_solaris_v8` | Solaris V8 Edição Ouro | B | Supercar | Épico | 81 / 68 / 76 |
+| `car_tempesta_strada` | Tempesta Strada | A | Supercar | Incomum | 88 / 78 / 76 |
+| `car_valkyrie_aero` | Valkyrie Aero | A | Hypercar | Raro | 84 / 83 / 93 |
+| `car_aether_hyper` | Aether Hyper | A | Hypercar | Épico | 91 / 88 / 82 |
+| `car_nova_specter` | Nova Specter 01 | A | Hypercar | Lendário | 90 / 86 / 90 |
+
+Um perfil novo começa com `car_vento_gt` e `car_breeze_c1`, ambos aguardando scan (`player_profile.gd`).
 
 *Regra de Equilíbrio:* A raridade do carrinho enriquece o acabamento estético (efeitos de reflexo, pinturas especiais e prestígio), mas nunca quebra o teto rígido de desempenho da sua classe respectiva.
 
@@ -241,11 +255,13 @@ Os corredores controlados pela máquina operam sob quatro arquétipos estratégi
 4. **Arena dos Campeonatos (`track_championship_arena`):** Pista larga com múltiplas linhas de ultrapassagem, projetada especificamente para acomodar o grid de 8 carrinhos disputando as Copas Oficiais.
 
 ### 6.4 Os 8 Desafios Oficiais V1
-- **3 Duelos de Rua (1v1):** Lucas da Esquina (Classe C), Marina do Porto (Classe B) e Kaio da Praça (Classe A).
-- **3 Mestres do Bar Rota 88 (1v1):** Veterano da C (`rival_bar_class_c`), Campeão da B (`rival_bar_class_b`) e Lenda da A (`rival_bar_class_a`).
-- **2 Campeonatos Oficiais (8 carros, 3 voltas eliminatórias):**
-  - **Copa da Praça (Classe B):** Concede prêmio elevado em moedas e o Troféu Dourado da Praça para a estante.
-  - **Copa dos Campeões (Classe A):** A competição máxima da cidade, coroando o melhor colecionador e estrategista com o Troféu Supremo de Campeão.
+- **3 Duelos de Rua (1v1), todos com teto Classe B:** Lucas da Esquina (`rival_corner_01`, 120 M), Marina do Porto (`rival_port_02`, 140 M) e Kaio da Praça (`rival_tech_03`, 155 M).
+- **3 Rivais do Bar Rota 88 (1v1):** Duda do Bar (`rival_bar_class_c`, Classe C, 95 M), Renan Noturno (`rival_bar_class_b`, Classe B, 165 M) e Valentina Aero (`rival_bar_class_a`, Classe A, 230 M).
+- **2 Campeonatos Oficiais (8 carros, 3 voltas):**
+  - **Campeonato da Praça** (`championship_plaza_b`, Classe B): prêmio de 320 M e troféu permanente para a estante.
+  - **Copa dos Campeões** (`championship_plaza_a`, Classe A): a competição máxima da cidade, com prêmio de 480 M e troféu permanente.
+
+Os valores entre parênteses são o prêmio por vitória (`win_reward` em `data/challenges/*.tres`).
 
 ---
 
@@ -407,6 +423,7 @@ Todas as suítes rodam diretamente pela CLI da Godot (`godot --headless --path .
 - `tests/unit/test_race_simulation.gd`: 13 testes cobrindo determinismo matemático em 30, 60 e 144 FPS, aplicação de cartas, limites de pista e física de colisão.
 - `tests/unit/test_m2_systems.gd`: 6 testes validando catálogo, obrigatoriedade de scanner, regras de duplicata em pacotes e consistência do save.
 - `tests/unit/test_m4_m5_championship_and_polish.gd`: 6 testes cobrindo chaveamento de 8 competidores, mecânica do Impulso Final, pausa segura e catálogos das lojas.
+- `tests/unit/test_rivals_cafe.gd`: Suíte do Rivals Café (contagem de verificações ainda não documentada).
 - `tests/unit/test_casa_principal.gd`: Validação física de materiais, detecção de colisões na escada, estante de 24 slots e iluminação.
 - `tests/unit/test_hud_and_phone.gd`: 32 testes unitários garantindo comportamento de teclas de atalho, persistência de dados no celular e isolamento de controles.
 - `tests/unit/test_main_menu.gd`: Mais de 18.000 verificações de estado garantindo o ciclo de vida completo do menu principal (estados de botão, vídeo em loop, miniatura 3D, áudio e transições).
@@ -443,6 +460,8 @@ As seguintes características estão explicitamente **vetadas** da V1 para mante
 > 2. Qualquer novo sistema implementado, nova cena criada, novo teste aprovado ou nova decisão validada pelo criador DEVE ser incorporada nas seções pertinentes deste documento.
 > 3. O cabeçalho, status e data de atualização devem ser refletidos com precisão.
 > 4. Nunca deixe `vault/vault.md` defasado em relação ao código real da engine.
+
+> **Cópia no Obsidian (29/11/2026):** documentos e imagens de referência copiados para o vault `godot` (`Documents/Obsidian/godot/Pack Shift Rivals`). É uma cópia: não sincroniza sozinha. A fonte continua sendo este repositório.
 
 ---
 *Fim do documento mestre. Pack Shift Rivals — Mantido e versionado com carinho pela equipe e agentes.*

@@ -253,8 +253,8 @@ func _build_sky_and_sun() -> void:
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.78, 0.77, 0.84, 1.0)
-	_env.ambient_light_energy = 0.62
+	_env.ambient_light_color = Color(0.86, 0.78, 0.68, 1.0)
+	_env.ambient_light_energy = 0.52
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 0.92
 	_env.ssao_enabled = true
@@ -268,7 +268,7 @@ func _build_sky_and_sun() -> void:
 	_env.glow_hdr_threshold = 0.88
 	_env.adjustment_enabled = true
 	_env.adjustment_brightness = 1.03
-	_env.adjustment_contrast = 0.95
+	_env.adjustment_contrast = 1.0
 	_env.adjustment_saturation = 0.94
 	_env.fog_enabled = true
 	_env.fog_sky_affect = 0.0
@@ -351,10 +351,10 @@ func _apply_time_of_day() -> void:
 		var pitch_deg: float = -clampf(rad_to_deg(asin(clampf(sun_height, 0.04, 1.0))) * 0.72, 6.0, 60.0)
 		var yaw_deg: float = lerpf(158.0, 304.0, clampf((time_of_day - 6.0) / 12.0, 0.0, 1.0))
 		_sun.rotation_degrees = Vector3(pitch_deg, yaw_deg, 0.0)
-		var day_col := Color(1.0, 0.91, 0.76, 1.0)
+		var day_col := Color(1.0, 0.86, 0.68, 1.0)
 		var sunset_col := Color(1.0, 0.66, 0.38, 1.0)
 		_sun.light_color = day_col.lerp(sunset_col, sunset_f * 0.85)
-		_sun.light_energy = lerpf(0.26, 0.94, day_f) * (1.0 - sunset_f * 0.14)
+		_sun.light_energy = lerpf(0.26, 1.02, day_f) * (1.0 - sunset_f * 0.14)
 	else:
 		# Luar suave sem lavar o preto do céu noturno
 		_sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
@@ -362,14 +362,14 @@ func _apply_time_of_day() -> void:
 		_sun.light_energy = 0.22
 
 	# Ambiente + Neblina aconchegantes (sombras macias de dia, breu estrelado limpo à noite)
-	var amb_day := Color(0.78, 0.77, 0.84, 1.0)
+	var amb_day := Color(0.86, 0.78, 0.68, 1.0)  # luz ambiente quente (cozy), sem o lilás lavado
 	var amb_sunset := Color(0.84, 0.56, 0.44, 1.0)
 	var amb_night := Color(0.11, 0.14, 0.24, 1.0)
 	_env.ambient_light_color = amb_night.lerp(amb_day, day_f).lerp(amb_sunset, sunset_f * 0.8)
-	_env.ambient_light_energy = lerpf(0.36, 0.64, day_f)
+	_env.ambient_light_energy = lerpf(0.36, 0.54, day_f)
 	_env.tonemap_exposure = lerpf(0.88, 0.92, day_f)
 	_env.fog_density = lerpf(0.00055, 0.0013, day_f) + sunset_f * 0.0004
-	var fog_day := Color(0.78, 0.86, 0.95, 1.0)
+	var fog_day := Color(0.92, 0.86, 0.78, 1.0)  # névoa de fim de tarde
 	var fog_sunset := Color(0.96, 0.62, 0.42, 1.0)
 	var fog_night := Color(0.008, 0.012, 0.026, 1.0)
 	_env.fog_light_color = fog_night.lerp(fog_day, day_f).lerp(fog_sunset, sunset_f * 0.78)
