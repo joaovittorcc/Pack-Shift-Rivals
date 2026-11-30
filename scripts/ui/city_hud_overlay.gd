@@ -1341,7 +1341,7 @@ func _populate_page_collection() -> void:
 	flt_row.add_theme_constant_override("h_separation", 4)
 	flt_row.add_theme_constant_override("v_separation", 4)
 	_subpage_content.add_child(flt_row)
-	for flt: String in ["TODOS", "DESCOBERTOS", "C", "B", "A", "RARO+"]:
+	for flt: String in ["TODOS", "DESCOBERTOS", "C", "B", "A", "S", "RARO+"]:
 		var fb := Button.new()
 		fb.text = flt
 		fb.add_theme_font_size_override("font_size", 12)
@@ -1358,7 +1358,7 @@ func _populate_page_collection() -> void:
 		var owned: int = prof.get_car_count(car.id)
 		if _collection_filter == "DESCOBERTOS" and owned <= 0:
 			continue
-		if _collection_filter in ["C", "B", "A"] and car.car_class != _collection_filter:
+		if _collection_filter in ["C", "B", "A", "S"] and car.car_class != _collection_filter:
 			continue
 		if _collection_filter == "RARO+" and not (car.rarity in ["raro", "epico", "lendario"]):
 			continue

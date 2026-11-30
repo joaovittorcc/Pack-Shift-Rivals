@@ -17,6 +17,8 @@ enum BodyStyle {
 @export var lore_tagline: String = ""
 @export var car_class: String = "B"
 @export var rarity: String = "comum"
+## Variante "+": raridade com pintura especial. Mesmos atributos e mesmas provas da classe base.
+@export var is_plus: bool = false
 @export var body_style: BodyStyle = BodyStyle.SPORT_COUPE
 
 @export_range(1.0, 100.0, 1.0) var max_speed: float = 70.0
@@ -27,3 +29,7 @@ enum BodyStyle {
 @export var trim_color: Color = Color(0.95, 0.95, 0.98, 1.0)
 ## Opcional: caminho para um modelo .glb ou .tscn customizado (vazio usa o .glb padrão do BodyStyle).
 @export var custom_model_path: String = ""
+
+
+func get_class_label() -> String:
+	return car_class + ("+" if is_plus else "")

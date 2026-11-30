@@ -11,8 +11,13 @@ var profile: PlayerProfile
 var settings: SettingsService
 var pending_race: Dictionary = {}
 var last_race_report: Dictionary = {}
-var session_transactions: Array[Dictionary] = []
-var inbox_messages: Array[Dictionary] = []
+## Extrato e mensagens ficam no perfil (persistidos no save); estes nomes são atalhos.
+var session_transactions: Array[Dictionary]:
+	get:
+		return profile.transactions if profile != null else ([] as Array[Dictionary])
+var inbox_messages: Array[Dictionary]:
+	get:
+		return profile.inbox if profile != null else ([] as Array[Dictionary])
 
 var saved_city_player_pos: Vector3 = Vector3(-79.5, 0.36, 68.5)
 var has_saved_city_pos: bool = false
@@ -54,8 +59,6 @@ func prepare_new_game_state() -> void:
 	profile = PlayerProfile.create_new()
 	pending_race.clear()
 	last_race_report.clear()
-	session_transactions.clear()
-	inbox_messages.clear()
 	has_saved_city_pos = false
 	save_now()
 
@@ -66,8 +69,6 @@ func prepare_continue_state() -> bool:
 		profile = res["profile"] as PlayerProfile
 		pending_race.clear()
 		last_race_report.clear()
-		session_transactions.clear()
-		inbox_messages.clear()
 		return true
 	return false
 
@@ -273,6 +274,8 @@ func complete_pending_race(player_placement: int, used_cards: Dictionary) -> Dic
 		trophy_id
 	)
 	if outcome.get("applied", false):
+		if rival != null and not rival.is_championship:
+			profile.record_rival_result(rival.id, player_won)
 		var rname: String = rival.display_name if rival != null else "Rival"
 		var earned: int = int(outcome.get("coins_earned", 0))
 		if earned > 0:

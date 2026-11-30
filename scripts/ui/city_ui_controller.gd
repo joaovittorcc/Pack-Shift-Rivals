@@ -499,7 +499,7 @@ func open_album() -> void:
 	filter_row.add_theme_constant_override("v_separation", 6)
 	_modal_content.add_child(filter_row)
 
-	for flt: String in ["TODOS", "DESCOBERTOS", "CLASSE C", "CLASSE B", "CLASSE A", "RARO+"]:
+	for flt: String in ["TODOS", "DESCOBERTOS", "CLASSE C", "CLASSE B", "CLASSE A", "CLASSE S", "RARO+"]:
 		var fbtn := Button.new()
 		fbtn.text = ("▶ " if _album_filter == flt else "") + flt
 		fbtn.modulate = Color(0.4, 0.92, 1.0, 1.0) if _album_filter == flt else Color(0.82, 0.85, 0.9, 1.0)
@@ -519,6 +519,8 @@ func open_album() -> void:
 		if _album_filter == "CLASSE B" and car.car_class != "B":
 			continue
 		if _album_filter == "CLASSE A" and car.car_class != "A":
+			continue
+		if _album_filter == "CLASSE S" and car.car_class != "S":
 			continue
 		if _album_filter == "RARO+" and not (car.rarity in ["raro", "epico", "lendario"]):
 			continue

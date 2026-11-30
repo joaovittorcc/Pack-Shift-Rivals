@@ -4,7 +4,9 @@ extends RefCounted
 ## Perfil persistente do jogador: moeda, coleção física, scans, estoque de cartas e histórico.
 ## Valores iniciais são [PROPOSTA M2] para validação do vertical slice.
 
-const SCHEMA_VERSION: int = 1
+const SCHEMA_VERSION: int = 2
+const MAX_TRANSACTIONS: int = 30
+const MAX_INBOX: int = 30
 const INITIAL_COINS: int = 150
 const INITIAL_CAR_ID: String = "car_vento_gt"
 const MAX_LOADOUT_CARDS: int = 3
@@ -25,6 +27,22 @@ var championships_won: int = 0
 var trophies: Array[String] = []
 var packs_opened: int = 0
 var completed_race_ids: Array[String] = []
+
+# --- Schema 2 ---
+## Dia do jogo (começa em 1); avança ao dormir.
+var game_day: int = 1
+## 0 = tutorial não iniciado; o significado dos passos pertence ao serviço de tutorial.
+var tutorial_step: int = 0
+## rival_id -> {"wins": int, "losses": int}
+var rival_records: Dictionary = {}
+## Estado livre do elenco da praça (dono: serviço da praça). Só tipos JSON.
+var praca_state: Dictionary = {}
+## Estado livre das missões diárias (dono: serviço de missões). Só tipos JSON.
+var mission_state: Dictionary = {}
+## Extrato do banco (mais recente primeiro).
+var transactions: Array[Dictionary] = []
+## Mensagens do celular (mais recente primeiro).
+var inbox: Array[Dictionary] = []
 
 
 static func create_new() -> PlayerProfile:
@@ -141,6 +159,29 @@ func add_coins(amount: int) -> void:
 		coins += amount
 
 
+# --- Progressão (Schema 2) ---
+
+func advance_day() -> int:
+	game_day += 1
+	return game_day
+
+
+func get_rival_record(rival_id: String) -> Dictionary:
+	var raw: Variant = rival_records.get(rival_id, null)
+	if raw is Dictionary:
+		return {"wins": int((raw as Dictionary).get("wins", 0)), "losses": int((raw as Dictionary).get("losses", 0))}
+	return {"wins": 0, "losses": 0}
+
+
+## player_won = vitória do jogador contra o rival.
+func record_rival_result(rival_id: String, player_won: bool) -> void:
+	if rival_id.is_empty():
+		return
+	var record: Dictionary = get_rival_record(rival_id)
+	record["wins" if player_won else "losses"] += 1
+	rival_records[rival_id] = record
+
+
 # --- Validação Pré-Corrida (Seção 60.2) ---
 
 func validate_race_loadout(catalog: ContentCatalog, rival: RivalData, car_id: String, card_ids: Array[String]) -> Dictionary:
@@ -244,12 +285,20 @@ func to_dict() -> Dictionary:
 		"trophies": trophies.duplicate(),
 		"packs_opened": packs_opened,
 		"completed_race_ids": completed_race_ids.duplicate(),
+		"game_day": game_day,
+		"tutorial_step": tutorial_step,
+		"rival_records": rival_records.duplicate(true),
+		"praca_state": praca_state.duplicate(true),
+		"mission_state": mission_state.duplicate(true),
+		"transactions": transactions.duplicate(true),
+		"inbox": inbox.duplicate(true),
 	}
 
 
 static func from_dict(data: Dictionary, catalog: ContentCatalog) -> PlayerProfile:
 	var profile := PlayerProfile.new()
-	profile.schema_version = int(data.get("schema_version", SCHEMA_VERSION))
+	# Saves antigos são migrados: campos ausentes recebem o padrão.
+	profile.schema_version = SCHEMA_VERSION
 	profile.coins = maxi(int(data.get("coins", INITIAL_COINS)), 0)
 
 	profile.owned_cars = {}
@@ -294,8 +343,37 @@ static func from_dict(data: Dictionary, catalog: ContentCatalog) -> PlayerProfil
 		for item: Variant in (raw_ids as Array):
 			profile.completed_race_ids.append(str(item))
 
+	profile.game_day = maxi(int(data.get("game_day", 1)), 1)
+	profile.tutorial_step = maxi(int(data.get("tutorial_step", 0)), 0)
+	var raw_records: Variant = data.get("rival_records", {})
+	if raw_records is Dictionary:
+		for k: Variant in (raw_records as Dictionary).keys():
+			var entry: Variant = (raw_records as Dictionary)[k]
+			if entry is Dictionary:
+				profile.rival_records[str(k)] = {
+					"wins": maxi(int((entry as Dictionary).get("wins", 0)), 0),
+					"losses": maxi(int((entry as Dictionary).get("losses", 0)), 0),
+				}
+	profile.praca_state = _dict_or_empty(data.get("praca_state", {}))
+	profile.mission_state = _dict_or_empty(data.get("mission_state", {}))
+	profile.transactions = _dict_list(data.get("transactions", []), MAX_TRANSACTIONS)
+	profile.inbox = _dict_list(data.get("inbox", []), MAX_INBOX)
+
 	# Garante que nunca fica sem nenhum carro se o arquivo veio vazio/corrompido
 	if profile.owned_cars.is_empty():
 		profile.owned_cars[INITIAL_CAR_ID] = 1
 
 	return profile
+
+
+static func _dict_or_empty(raw: Variant) -> Dictionary:
+	return (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
+
+
+static func _dict_list(raw: Variant, limit: int) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if raw is Array:
+		for item: Variant in (raw as Array):
+			if item is Dictionary and result.size() < limit:
+				result.append((item as Dictionary).duplicate(true))
+	return result
