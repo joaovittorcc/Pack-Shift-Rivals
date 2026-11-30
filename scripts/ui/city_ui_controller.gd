@@ -500,7 +500,7 @@ func open_album() -> void:
 	filter_row.add_theme_constant_override("v_separation", 6)
 	_modal_content.add_child(filter_row)
 
-	for flt: String in ["TODOS", "DESCOBERTOS", "CLASSE C", "CLASSE B", "CLASSE A", "CLASSE S", "RARO+"]:
+	for flt: String in ["TODOS", "DESCOBERTOS", "CLASSE C", "CLASSE B", "CLASSE A", "CLASSE S", "VARIANTES +", "RARO+"]:
 		var fbtn := Button.new()
 		fbtn.text = ("▶ " if _album_filter == flt else "") + flt
 		fbtn.modulate = Color(0.4, 0.92, 1.0, 1.0) if _album_filter == flt else Color(0.82, 0.85, 0.9, 1.0)
@@ -522,6 +522,8 @@ func open_album() -> void:
 		if _album_filter == "CLASSE A" and car.car_class != "A":
 			continue
 		if _album_filter == "CLASSE S" and car.car_class != "S":
+			continue
+		if _album_filter == "VARIANTES +" and not car.is_plus:
 			continue
 		if _album_filter == "RARO+" and not (car.rarity in ["raro", "epico", "lendario"]):
 			continue
@@ -725,10 +727,13 @@ func open_championships() -> void:
 # --- 6. FICHA DO RIVAL / CAMPEONATO + SELEÇÃO DE LOADOUT ---
 
 func open_rival_challenge(rival_id: String) -> void:
-	_active_rival = GameState.catalog.get_rival(rival_id)
-	if _active_rival == null:
+	var rival: RivalData = GameState.catalog.get_rival(rival_id)
+	var unavailable: String = GameState.get_rival_unavailability(rival)
+	if not unavailable.is_empty():
+		show_toast(unavailable, Color(1.0, 0.68, 0.45))
 		return
 
+	_active_rival = rival
 	_bar_track_id = _active_rival.track_id if _active_rival.location_tag == RivalData.BAR_LOCATION else ""
 	_selected_car_id = ""
 	for cid: String in GameState.profile.get_scanned_car_ids():
@@ -852,6 +857,7 @@ func _render_rival_modal() -> void:
 				"" if allowed else " [ACIMA DO TETO]",
 			]
 			btn.modulate = Color(0.4, 0.95, 0.72, 1.0) if selected else (Color(0.86, 0.88, 0.92, 1.0) if allowed else Color(0.6, 0.45, 0.45, 0.8))
+			btn.disabled = not allowed
 			var captured_cid: String = cid
 			btn.pressed.connect(func() -> void:
 				_selected_car_id = captured_cid
@@ -953,7 +959,6 @@ func open_sleep_confirmation(sky: DayNightSkyController) -> void:
 		if sky != null:
 			sky.set_time_of_day(7.5)
 		close_all_modals()
-		refresh_hud()
 		show_toast("Dia %d · Novas missões no celular [J]." % GameState.profile.game_day)
 	)
 	_modal_content.add_child(confirm)
@@ -1011,6 +1016,10 @@ func open_settings() -> void:
 		GameState.save_settings()
 		if AudioManager != null:
 			AudioManager.play_sfx("click")
+	)
+	_add_slider_row("Volume Ambiente", s.ambient_volume, 0.0, 1.0, func(v: float) -> void:
+		s.ambient_volume = v
+		GameState.save_settings()
 	)
 	_add_slider_row("Sensibilidade do Mouse (1ª Pessoa)", s.mouse_sensitivity, 0.3, 2.5, func(v: float) -> void:
 		s.mouse_sensitivity = v
@@ -1146,6 +1155,8 @@ func _build_hud() -> void:
 	_toast_panel.offset_right = 280.0
 	_toast_panel.offset_top = 24.0
 	_toast_panel.offset_bottom = 66.0
+	_toast_panel.z_index = 1
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_panel.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_pill_cyan.png", 14, 16, 6))
 	_toast_panel.visible = false
 	_ui_root.add_child(_toast_panel)
@@ -1236,15 +1247,17 @@ func _build_modal_shell() -> void:
 
 
 func _open_modal(title: String) -> void:
+	_modal_open = true
 	if hud_overlay != null and hud_overlay.is_overlay_open():
 		hud_overlay.close_overlay()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_anim_active = false
 	_active_turntables.clear()
-	_modal_open = true
 	_modal_backdrop.visible = true
 	_modal_panel.visible = true
 	_modal_title.text = title
 	for child: Node in _modal_content.get_children():
+		_modal_content.remove_child(child)
 		child.queue_free()
 	set_interact_prompt("")
 	set_crosshair_visible(false)

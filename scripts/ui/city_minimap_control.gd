@@ -263,12 +263,12 @@ func _draw_world_rect(r: Rect2, fill: Color, border: Color = Color(0, 0, 0, 0)) 
 
 func _classify_poi(poi_name: String) -> String:
 	var low: String = poi_name.to_lower()
+	if low.begins_with("rival:"):
+		return "rival"
 	if "casa" in low or "garagem-hub" in low:
 		return "home"
 	if "loja" in low or "minibox" in low or "turbo" in low or "boutique" in low:
 		return "shop"
-	if low.begins_with("rival:"):
-		return "rival"
 	if "campeonato" in low or "praça" in low:
 		return "championship"
 	if "bar" in low:

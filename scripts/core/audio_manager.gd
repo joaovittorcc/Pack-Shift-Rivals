@@ -17,7 +17,9 @@ var _sfx_cache: Dictionary = {}
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _ui_players: Array[AudioStreamPlayer] = []
 var _music_player: AudioStreamPlayer
-var _ambient_player: AudioStreamPlayer
+var _day_ambient_player: AudioStreamPlayer
+var _night_ambient_player: AudioStreamPlayer
+var _footstep_player: AudioStreamPlayer
 var _engine_player: AudioStreamPlayer
 var _skid_player: AudioStreamPlayer
 
@@ -29,6 +31,7 @@ var ambient_volume: float = 0.45
 var muted: bool = false
 var _current_music_mode: String = ""
 var _last_ui_sfx_msec: Dictionary = {}
+var _city_night_mix: float = 0.0
 
 
 func _ready() -> void:
@@ -58,10 +61,21 @@ func _ready() -> void:
 	_music_player.bus = music_bus
 	add_child(_music_player)
 
-	_ambient_player = AudioStreamPlayer.new()
-	_ambient_player.name = "AmbientPlayer"
-	_ambient_player.bus = amb_bus
-	add_child(_ambient_player)
+	_day_ambient_player = AudioStreamPlayer.new()
+	_day_ambient_player.name = "CityDayAmbience"
+	_day_ambient_player.bus = amb_bus
+	add_child(_day_ambient_player)
+
+	_night_ambient_player = AudioStreamPlayer.new()
+	_night_ambient_player.name = "CityNightAmbience"
+	_night_ambient_player.bus = amb_bus
+	add_child(_night_ambient_player)
+
+	_footstep_player = AudioStreamPlayer.new()
+	_footstep_player.name = "CityFootsteps"
+	_footstep_player.bus = sfx_bus
+	_footstep_player.stream = _synth_footstep()
+	add_child(_footstep_player)
 
 	_engine_player = AudioStreamPlayer.new()
 	_engine_player.name = "EngineLoopPlayer"
@@ -125,6 +139,49 @@ func stop_race_loops() -> void:
 		_skid_player.stop()
 
 
+func update_city_ambience(hour: float, delta: float) -> void:
+	if _current_music_mode != "city" or _day_ambient_player == null:
+		return
+	var sun_height: float = sin(TAU * (hour - 6.0) / 24.0)
+	var target: float = 1.0 - smoothstep(-0.18, 0.14, sun_height)
+	_city_night_mix = lerpf(_city_night_mix, target, 1.0 - exp(-delta * 2.0))
+	_apply_city_ambience_mix()
+	if not _day_ambient_player.playing:
+		if _day_ambient_player.stream == null:
+			_day_ambient_player.stream = _synth_city_ambience(false)
+			_night_ambient_player.stream = _synth_city_ambience(true)
+		_day_ambient_player.play()
+		_night_ambient_player.play()
+
+
+func _apply_city_ambience_mix() -> void:
+	if _day_ambient_player == null:
+		return
+	var gain: float = 0.32
+	if _day_ambient_player.bus == &"Master":
+		gain *= ambient_volume
+	_day_ambient_player.volume_db = _linear_to_db_safe(gain * (1.0 - _city_night_mix))
+	_night_ambient_player.volume_db = _linear_to_db_safe(gain * _city_night_mix)
+
+
+func play_city_footstep(sprinting: bool, alternate: bool) -> void:
+	if _current_music_mode != "city" or _footstep_player == null or muted or sfx_volume <= 0.001:
+		return
+	var gain: float = 0.54 if sprinting else 0.42
+	if _footstep_player.bus == &"Master":
+		gain *= sfx_volume
+	_footstep_player.volume_db = _linear_to_db_safe(gain)
+	_footstep_player.pitch_scale = 1.04 if alternate else 0.96
+	_footstep_player.play()
+
+
+func stop_city_audio() -> void:
+	if _day_ambient_player != null:
+		_day_ambient_player.stop()
+		_night_ambient_player.stop()
+		_footstep_player.stop()
+
+
 func apply_settings(settings: SettingsService) -> void:
 	if settings == null:
 		return
@@ -154,9 +211,7 @@ func apply_volumes() -> void:
 	if _music_player != null:
 		var use_bus: bool = AudioServer.get_bus_index(&"Music") != -1
 		_music_player.volume_db = _linear_to_db_safe(0.55 if use_bus else master_volume * music_volume * 0.45)
-	if _ambient_player != null:
-		var use_bus: bool = AudioServer.get_bus_index(&"Ambient") != -1
-		_ambient_player.volume_db = _linear_to_db_safe(0.35 if use_bus else master_volume * ambient_volume * 0.25)
+	_apply_city_ambience_mix()
 
 
 func _set_bus_vol(bus_name: StringName, linear: float) -> void:
@@ -233,6 +288,8 @@ func set_music_mode(mode: String) -> void:
 		return
 	if mode != "race" and mode != "championship":
 		stop_race_loops()
+	if mode != "city":
+		stop_city_audio()
 	if mode == _current_music_mode:
 		return
 	_current_music_mode = mode
@@ -314,6 +371,49 @@ func _build_sfx_bank() -> void:
 	_sfx_cache["blocked"] = _synth_tone(320.0, 220.0, 0.12, 0.35, "saw")
 	_sfx_cache["victory"] = _synth_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.1, 0.48)
 	_sfx_cache["finish"] = _synth_chord([392.0, 493.88, 587.33], 0.35, 0.4)
+
+
+func _synth_footstep() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 781
+	var duration: float = 0.14
+	var count: int = int(SAMPLE_RATE * duration)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var grit: float = 0.0
+	for i: int in range(count):
+		var time: float = float(i) / SAMPLE_RATE
+		grit = lerpf(grit, rng.randf_range(-1.0, 1.0), 0.18)
+		var envelope: float = minf(time / 0.009, 1.0) * pow(1.0 - time / duration, 3.0)
+		var heel: float = sin(TAU * (110.0 - 140.0 * time) * time)
+		var sample: float = (heel * 0.12 + grit * 0.20) * envelope
+		data.encode_s16(i * 2, int(sample * 32767.0))
+	return _pack_wav(data)
+
+
+func _synth_city_ambience(night: bool) -> AudioStreamWAV:
+	const DURATION: float = 12.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 473 if night else 864
+	var count: int = int(SAMPLE_RATE * DURATION)
+	var data := PackedByteArray()
+	data.resize(count * 2)
+	var breeze: float = 0.0
+	for i: int in range(count):
+		var time: float = float(i) / SAMPLE_RATE
+		breeze = lerpf(breeze, rng.randf_range(-1.0, 1.0), 0.05 if night else 0.10)
+		var bed: float = breeze * (0.085 + 0.025 * sin(TAU * time / DURATION))
+		var call_time: float = fposmod(time + 0.35, 2.4 if night else 4.0)
+		var call: float = 0.0
+		if night and call_time < 0.48:
+			var pulse: float = pow(maxf(0.0, sin(TAU * 8.33 * call_time)), 2.0)
+			call = sin(TAU * 2900.0 * call_time) * pulse * 0.025
+		elif not night and call_time < 0.27:
+			var envelope: float = sin(PI * call_time / 0.27)
+			call = sin(TAU * (1350.0 + 1700.0 * call_time) * call_time) * envelope * 0.035
+		var seam: float = clampf(minf(time, DURATION - time) / 0.06, 0.0, 1.0)
+		data.encode_s16(i * 2, int((bed + call) * seam * 32767.0))
+	return _make_loop_wav(_pack_wav(data))
 
 
 func _synth_tone(freq_start: float, freq_end: float, duration: float, amp: float, wave: String) -> AudioStreamWAV:
