@@ -75,6 +75,7 @@ static func populate(city_root: Node3D, manifest: Dictionary) -> Dictionary:
 	if not skip_plaza_lot:
 		_place_legacy_plaza_flowers(holder)
 	_place_building_ac_units(holder, manifest)
+	var light_res: Dictionary = CityV3CozyLighting.setup(holder, city_root, manifest)
 	_ground_space = null
 	var air_particles: GPUParticles3D = _create_ambient_air_particles(city_root)
 
@@ -82,6 +83,7 @@ static func populate(city_root: Node3D, manifest: Dictionary) -> Dictionary:
 		"root": holder,
 		"air_particles": air_particles,
 		"vegetation": veg_res,
+		"cozy_lighting": light_res,
 	}
 
 
