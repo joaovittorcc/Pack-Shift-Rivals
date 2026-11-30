@@ -13,6 +13,9 @@ const STYLE_GLB_PATHS: Dictionary = {
 	CarData.BodyStyle.HYPERCAR: "res://assets/models/cars/car_style_hypercar.glb",
 }
 
+const PLUS_PEARL_SHADER_PATH: String = "res://assets/shaders/cars/car_plus_pearl.gdshader"
+static var _plus_pearl_shader: Shader = null
+
 
 static func build_car_visual(car: CarData, include_race_vfx: bool = false, is_player_highlight: bool = false) -> Dictionary:
 	var root := Node3D.new()
@@ -22,21 +25,10 @@ static func build_car_visual(car: CarData, include_race_vfx: bool = false, is_pl
 	var trim_color: Color = car.trim_color if car != null else Color.WHITE
 	var style: CarData.BodyStyle = car.body_style if car != null else CarData.BodyStyle.SPORT_COUPE
 	var rarity: String = car.rarity.to_lower() if car != null else "comum"
+	var is_plus: bool = car != null and car.is_plus
 
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = body_color
-	body_mat.roughness = 0.2 if rarity in ["epico", "lendario"] else 0.32
-	body_mat.metallic = 0.58 if rarity == "lendario" else (0.4 if rarity == "epico" else 0.22)
-	if rarity == "lendario":
-		body_mat.emission_enabled = true
-		body_mat.emission = trim_color * 0.16
-
-	var trim_mat := StandardMaterial3D.new()
-	trim_mat.albedo_color = trim_color
-	trim_mat.roughness = 0.28
-	if rarity in ["raro", "epico", "lendario"]:
-		trim_mat.emission_enabled = true
-		trim_mat.emission = trim_color * (0.45 if rarity == "lendario" else 0.22)
+	var body_mat: Material = _build_body_material(body_color, trim_color, rarity, is_plus)
+	var trim_mat: StandardMaterial3D = _build_trim_material(trim_color, rarity, is_plus)
 
 	# Prioridade 1: carrega o modelo 3D .glb criado no Blender 5.3 (ou modelo customizado)
 	var glb_path: String = ""
@@ -82,6 +74,60 @@ static func build_car_visual(car: CarData, include_race_vfx: bool = false, is_pl
 		vfx = _attach_race_vfx(root)
 
 	return {"root": root, "vfx": vfx}
+
+
+static func _build_body_material(body_color: Color, trim_color: Color, rarity: String, is_plus: bool) -> Material:
+	if is_plus:
+		if _plus_pearl_shader == null and ResourceLoader.exists(PLUS_PEARL_SHADER_PATH):
+			_plus_pearl_shader = load(PLUS_PEARL_SHADER_PATH) as Shader
+		if _plus_pearl_shader != null and DisplayServer.get_name() != "headless":
+			var pearl := ShaderMaterial.new()
+			pearl.shader = _plus_pearl_shader
+			pearl.set_shader_parameter("base_color", body_color)
+			pearl.set_shader_parameter("pearl_color", trim_color.lerp(Color(1.0, 0.94, 0.78, 1.0), 0.22))
+			pearl.set_shader_parameter("metallic_amount", 0.78)
+			pearl.set_shader_parameter("base_roughness", 0.16)
+			pearl.set_shader_parameter("pearl_strength", 0.60)
+			return pearl
+		# Fallback StandardMaterial3D para headless ou sem shader: metálico com verniz clearcoat
+		var plus_std := StandardMaterial3D.new()
+		plus_std.albedo_color = body_color
+		plus_std.metallic = 0.78
+		plus_std.roughness = 0.16
+		plus_std.clearcoat_enabled = true
+		plus_std.clearcoat = 1.0
+		plus_std.clearcoat_roughness = 0.08
+		plus_std.emission_enabled = true
+		plus_std.emission = trim_color * 0.14
+		return plus_std
+
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = body_color
+	body_mat.roughness = 0.2 if rarity in ["epico", "lendario"] else 0.32
+	body_mat.metallic = 0.58 if rarity == "lendario" else (0.4 if rarity == "epico" else 0.22)
+	if rarity == "lendario":
+		body_mat.emission_enabled = true
+		body_mat.emission = trim_color * 0.16
+	return body_mat
+
+
+static func _build_trim_material(trim_color: Color, rarity: String, is_plus: bool) -> StandardMaterial3D:
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = trim_color
+	if is_plus:
+		trim_mat.metallic = 0.84
+		trim_mat.roughness = 0.14
+		trim_mat.clearcoat_enabled = true
+		trim_mat.clearcoat = 0.9
+		trim_mat.clearcoat_roughness = 0.08
+		trim_mat.emission_enabled = true
+		trim_mat.emission = trim_color * 0.42
+		return trim_mat
+	trim_mat.roughness = 0.28
+	if rarity in ["raro", "epico", "lendario"]:
+		trim_mat.emission_enabled = true
+		trim_mat.emission = trim_color * (0.45 if rarity == "lendario" else 0.22)
+	return trim_mat
 
 
 static func _apply_paint_overrides_recursive(node: Node, body_mat: Material, trim_mat: Material) -> void:
@@ -179,6 +225,15 @@ static func create_preview_viewport(car: CarData, viewport_size: Vector2i = Vect
 	light.light_energy = 1.4
 	world_root.add_child(light)
 
+	var is_plus: bool = car != null and car.is_plus
+	if is_plus:
+		# Luz de recorte quente no preview 3D para destacar o perolado e o verniz clearcoat dos carros "+".
+		var rim_light := DirectionalLight3D.new()
+		rim_light.rotation_degrees = Vector3(-24.0, -140.0, 0.0)
+		rim_light.light_color = Color(1.0, 0.92, 0.78, 1.0)
+		rim_light.light_energy = 0.95
+		world_root.add_child(rim_light)
+
 	var platform := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
 	disc.top_radius = 2.1
@@ -189,7 +244,7 @@ static func create_preview_viewport(car: CarData, viewport_size: Vector2i = Vect
 	var pmat := StandardMaterial3D.new()
 	pmat.albedo_color = Color(0.16, 0.22, 0.3, 1.0)
 	pmat.emission_enabled = true
-	pmat.emission = ContentCatalog.get_rarity_color(car.rarity if car != null else "comum") * 0.22
+	pmat.emission = (car.trim_color * 0.34 if is_plus else ContentCatalog.get_rarity_color(car.rarity if car != null else "comum") * 0.22)
 	platform.material_override = pmat
 	world_root.add_child(platform)
 
