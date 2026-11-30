@@ -1,9 +1,9 @@
 # Pack Shift Rivals — Resumo do Jogo e Status Atual
 
-**Última atualização:** 28/11/2026  
+**Última atualização:** 29/11/2026  
 **Engine:** Godot `4.7.2-stable` (GDScript tipado) + Blender `5.3`  
 **Alvo V1:** PC (Windows 64-bit), single-player, **100% offline**  
-**Último commit de jogo:** `c538513` (branch `main`)
+**Último commit de jogo:** `072048c` (branch `codex/casa-principal`)
 
 ---
 
@@ -80,5 +80,5 @@
    - Trocar os NPCs simples por personagens 3D estilizados (CC0/Quaternius/Mixamo com animações de *idle*/conversa) e adicionar mais props detalhados nas prateleiras e ruas.
    - Customizar os modelos `.glb` dos carros no Blender 5.3 se quiser variações ainda mais únicas.
 4. **Backup e Publicação:**
-   - Subir o repositório para o GitHub (privado ou público, conforme sua escolha).
+   - Repositório já vinculado ao GitHub (`origin`); enviar os commits locais pendentes e integrar a branch de trabalho na `main`.
    - Preparar screenshots, trailer (OBS Studio) e página na **itch.io** ou **Steamworks** seguindo [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).

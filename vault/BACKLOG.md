@@ -2,13 +2,15 @@
 
 Baseado na Seção 36 de `docs/PLANO_MESTRE.md`. Novas ideias entram como `[PROPOSTA]` antes de serem aprovadas para o marco ativo.
 
-## Marco Atual: M0 — Preparação
+## Marco Atual: M6 — Publicação PC (M0 a M5 concluídos)
+
+## M0 — Preparação
 
 | ID | Entrega | Status | Prova de pronto |
 |---|---|---|---|
 | **P0-01** | Godot + Git + documentação base + cena mínima | **Concluído** | Editor carrega sem erros e primeiro commit limpo |
 
-## P0 — Marco M1 (Protótipo da Corrida Automática — PRÓXIMO)
+## P0 — Marco M1 (Protótipo da Corrida Automática — CONCLUÍDO)
 
 > **Gate obrigatório:** só avançar para P1 (M2) depois de provar que a corrida automática com cartas é divertida em greybox.
 
@@ -25,7 +27,7 @@ Baseado na Seção 36 de `docs/PLANO_MESTRE.md`. Novas ideias entram como `[PROP
 | P0-10 | Testes automatizados de simulação (repetibilidade e limites) | P0-04 a P0-09 | **Concluído** | 10/10 casos verificados em execução real |
 | P0-11 | Revisão de diversão (experimento A/B sem cartas vs. com cartas) | P0-10 | **Concluído (aprovado pelo criador)** | Conceito validado em playtest real (2026-11-28) |
 
-## P1 — Marco M2 (Vertical Slice — Implementado, aguardando playtest)
+## P1 — Marco M2 (Vertical Slice — CONCLUÍDO)
 
 - [x] P1-01 Inventário persistente de carros (6 carros originais + duplicatas)
 - [x] P1-02 Inventário persistente de cartas consumíveis

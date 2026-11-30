@@ -11,7 +11,7 @@ Versões reais detectadas na máquina de desenvolvimento em **2026-11-28**. Evit
 | Export Templates | Godot Export Templates `4.7.2-stable` | **Instalado (`4.7.2.stable`)** | `%APPDATA%\Godot\export_templates\4.7.2.stable` — build Windows `.exe` validada |
 | Renderizador | Forward+ *(inicial — validar performance no PC-alvo)* | Godot 4.7 | Configurado em `project.godot` |
 | Versionamento | **Git** + **Git LFS** | `Git 2.55.0.4` / `git-lfs 3.7.1` | Usuário configurado: `joaovittorcc` |
-| Repositório Remoto | GitHub (`gh` CLI + GitHub Desktop) | `gh 2.97.0` / Desktop `3.6.10` | Repositório remoto ainda não vinculado |
+| Repositório Remoto | GitHub (`gh` CLI + GitHub Desktop) | `gh 2.97.0` / Desktop `3.6.10` | Remoto `origin`: `github.com/joaovittorcc/Pack-Shift-Rivals` |
 | Agente Principal | **Claude Code** | `2.1.319` | CLI + extensão VS Code + app desktop |
 | Agente de Revisão | **Codex (OpenAI)** | `26.1120.6357.0` | App desktop + runtime instalados |
 | Agente Complementar | **Google Antigravity** | `2.34.0` | IDE / agente em uso |

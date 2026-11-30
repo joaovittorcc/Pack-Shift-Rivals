@@ -79,9 +79,9 @@ A interface de exploração ([city_hud_overlay.gd](file:///c:/Users/Evojota/dev/
 
 ### 12 Carrinhos Originais (`data/cars/*.tres`)
 Distribuídos nas **Classes C, B e A**, em **5 silhuetas 3D** modeladas no Blender 5.3 (`car_style_compact`, `rally_hatch`, `sport_coupe`, `supercar`, `hypercar`) e **5 raridades** (*Comum, Incomum, Raro, Épico, Lendário* — raridade eleva acabamento visual sem quebrar o teto da classe):
-- `car_breeze_c1`, `car_kitsune_kei`, `car_pebble_rally`, `car_kuro_s2`
-- `car_vento_gt`, `car_sirocco_gt`, `car_solaris_v8`, `car_tempesta_strada`
-- `car_apex_rs`, `car_valkyrie_aero`, `car_nova_specter`, `car_aether_hyper`
+- **Classe C:** `car_breeze_c1`, `car_kitsune_kei`, `car_pebble_rally`
+- **Classe B:** `car_vento_gt`, `car_kuro_s2`, `car_apex_rs`, `car_sirocco_gt`, `car_solaris_v8`
+- **Classe A:** `car_tempesta_strada`, `car_valkyrie_aero`, `car_aether_hyper`, `car_nova_specter`
 
 ### 6 Cartas Táticas Consumíveis (`data/cards/*.tres`)
 - **Turbo** (`card_turbo`): aceleração temporária de velocidade.
@@ -103,9 +103,9 @@ Distribuídos nas **Classes C, B e A**, em **5 silhuetas 3D** modeladas no Blend
 - **Arena dos Campeonatos** (`track_championship_arena`): pista larga para 8 carros simultâneos.
 
 ### 8 Desafios Oficiais (`data/challenges/*.tres`)
-- **3 Rivais de Rua (1v1):** Lucas (`rival_corner_01`), Marina (`rival_port_02`), Kaio (`rival_tech_03`).
+- **3 Rivais de Rua (1v1, teto Classe B):** Lucas (`rival_corner_01`), Marina (`rival_port_02`), Kaio (`rival_tech_03`).
 - **3 Rivais do Bar Rota 88 (1v1):** Classes C (`rival_bar_class_c`), B (`rival_bar_class_b`) e A (`rival_bar_class_a`).
-- **2 Campeonatos (8 carrinhos, 3 voltas, troféu permanente):** Copa da Praça Classe B (`championship_plaza_b`) e Copa dos Campeões Classe A (`championship_plaza_a`).
+- **2 Campeonatos (8 carrinhos, 3 voltas, troféu permanente):** Campeonato da Praça Classe B (`championship_plaza_b`) e Copa dos Campeões Classe A (`championship_plaza_a`).
 
 ---
 
