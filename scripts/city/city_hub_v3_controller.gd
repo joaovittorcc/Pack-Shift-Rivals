@@ -86,6 +86,8 @@ var _anim_clock: float = 0.0
 var _yaw: float = 0.0
 var _pitch: float = -0.04
 var _walk_time: float = 0.0
+var _footstep_distance: float = 0.0
+var _alternate_step: bool = false
 var _cam_bob_weight: float = 0.0
 var _cam_roll: float = 0.0
 var _cam_land_dip: float = 0.0
@@ -115,6 +117,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(AudioManager):
+		AudioManager.stop_city_audio()
 	get_viewport().screen_space_aa = _previous_screen_space_aa
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -139,9 +143,12 @@ func _physics_process(delta: float) -> void:
 
 	if _ui != null:
 		_ui.update_hud_player(ppos, _yaw, delta)
+	if _sky_controller != null and AudioManager != null:
+		AudioManager.update_city_ambience(_sky_controller.time_of_day, delta)
 
 	var ui_blocking: bool = _gps_open or (_ui != null and _ui.is_any_ui_open())
 	if ui_blocking:
+		_footstep_distance = 0.0
 		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_active_interactable = {}
@@ -182,7 +189,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif ok_key == KEY_TAB:
 				_ui.hud_overlay.toggle_backpack()
 				get_viewport().set_input_as_handled()
-			elif ok_key == KEY_M:
+			elif ok_key == KEY_M or ok_key == KEY_G:
 				_ui.hud_overlay.toggle_map()
 				get_viewport().set_input_as_handled()
 			elif ok_key == KEY_J:
@@ -1122,7 +1129,7 @@ func _build_markers_and_npcs() -> void:
 		{"name": "Loja 3: Boutique Colecionador", "pos": _marker_vec("PORTA_INTERACAO_BOUTIQUE_COLECIONADOR", Vector3(53.1, 0.32, -12.0)) + Vector3(-3.5, 0.0, 0.0), "yaw": -PI * 0.5},
 		{"name": "Bar Rota 88 (Rivais C/B/A/S)", "pos": _bar_v2_marker("PORTA_BAR_V2", _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5)), "yaw": PI},
 		# Praça V4: palco fica ao norte (-Z), então o jogador chega pelo sul olhando para ele.
-		{"name": "Praça Central / Rivals Cup", "pos": champ_pos + (Vector3(0.0, 0.0, 5.5) if _plaza_v4 != null else Vector3(0.0, 0.0, -5.5)), "yaw": 0.0 if _plaza_v4 != null else PI},
+		{"name": "Praça Central / Rivals Cup (B/A/S)", "pos": champ_pos + (Vector3(0.0, 0.0, 5.5) if _plaza_v4 != null else Vector3(0.0, 0.0, -5.5)), "yaw": 0.0 if _plaza_v4 != null else PI},
 		{"name": "Posto Octane", "pos": _marker_vec("PONTO_POSTO", Vector3(72.0, 0.32, -51.0)) + Vector3(0.0, 0.0, 6.0), "yaw": 0.0},
 	]
 	_build_rival_interactables(champ_pos)
@@ -1183,7 +1190,7 @@ func _spawn_rival_challenge(
 		"ring": _add_interact_ring(pos, color, 1.3),
 	})
 	_gps_destinations.append({
-		"name": "Rival: %s" % rival.display_name,
+		"name": "Rival: %s · Classe %s" % [rival.display_name, rival.max_class],
 		"pos": pos + Vector3(sin(yaw), 0.0, cos(yaw)) * 4.0,
 		"yaw": yaw,
 	})
@@ -1425,6 +1432,18 @@ func _update_first_person_movement(delta: float) -> void:
 	# Animação natural de andar/correr (head-bob em figura-8, leve balanço lateral, roll e FOV de corrida)
 	var is_moving: bool = move_dir.length_squared() > 0.01 and _player.is_on_floor()
 	var is_sprinting: bool = is_moving and Input.is_key_pressed(KEY_SHIFT)
+	var moved: Vector3 = _player.global_position - pre_pos
+	var distance: float = Vector2(moved.x, moved.z).length()
+	if is_moving and was_on_floor and distance > 0.001 and distance <= speed * delta * 1.5:
+		var step_length: float = 3.6 if is_sprinting else 2.9
+		_footstep_distance += distance
+		if _footstep_distance >= step_length:
+			_footstep_distance -= step_length
+			_alternate_step = not _alternate_step
+			if AudioManager != null:
+				AudioManager.play_city_footstep(is_sprinting, _alternate_step)
+	else:
+		_footstep_distance = 0.0
 
 	if _was_in_air and _player.is_on_floor():
 		_cam_land_dip = -0.11

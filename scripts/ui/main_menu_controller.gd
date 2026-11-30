@@ -688,7 +688,7 @@ func _build_credits_overlay() -> Control:
 		+ "DIREÇÃO, CONCEITO E IDENTIDADE VISUAL\n"
 		+ "• Criador de Pack Shift Rivals — Coleção de miniaturas, Rivals Café, Logo Oficial e Direção de Arte.\n\n"
 		+ "CONTEÚDO ORIGINAL DO PROJETO\n"
-		+ "• 12 miniaturas originais (5 silhuetas 3D próprias), Cidade V3, Casa Principal, Rivals Café,\n"
+		+ "• %d miniaturas originais (classes C, B, A e S), Cidade V3, Casa Principal, Rivals Café,\n" % ContentCatalog.CAR_PATHS.size()
 		+ "  HUD Retrô Moderna, Menu Principal definitivo, Fonte Pixel Art e Trilha/SFX originais.\n\n"
 		+ "ASSETS DE TERCEIROS COM LICENÇA VERIFICADA (docs/ASSET_LICENSES.md)\n"
 		+ "• Kenney (kenney.nl) — Starter Kit Racing, City Kit Roads, Nature Kit & Furniture Kit (CC0 1.0)\n"

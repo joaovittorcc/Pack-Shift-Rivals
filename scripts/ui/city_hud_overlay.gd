@@ -1007,6 +1007,17 @@ func _build_phone_home_screen() -> void:
 			_lbl_msg_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_msg_badge_panel.add_child(_lbl_msg_badge)
 
+	var stats_button := Button.new()
+	stats_button.name = "App_estatisticas"
+	stats_button.text = "Estatísticas"
+	stats_button.custom_minimum_size.y = 36.0
+	stats_button.pressed.connect(func() -> void:
+		_play_click()
+		_navigate_phone("estatisticas")
+	)
+	_wire_button_juice(stats_button, 1.03, 0.96)
+	_home_view.add_child(stats_button)
+
 
 func _build_phone_subpage_shell() -> void:
 	_subpage_view = VBoxContainer.new()
@@ -1101,6 +1112,7 @@ func _animate_phone_page_transition(to_home: bool) -> void:
 
 func _render_phone_subpage(page: String) -> void:
 	for ch: Node in _subpage_content.get_children():
+		_subpage_content.remove_child(ch)
 		ch.queue_free()
 
 	match page:
@@ -1136,7 +1148,36 @@ func _render_phone_subpage(page: String) -> void:
 			_subpage_title.text = "Coleção de Miniaturas"
 			_subpage_icon.texture = RetroHudTheme.get_tex("icon_collection.png")
 			_populate_page_collection()
+		"estatisticas":
+			_subpage_title.text = "Estatísticas"
+			_subpage_icon.texture = RetroHudTheme.get_tex("icon_agenda.png")
+			_populate_page_statistics()
 	_wire_all_buttons_in(_subpage_content)
+
+
+func _populate_page_statistics() -> void:
+	if GameState == null or GameState.profile == null:
+		return
+	var profile: PlayerProfile = GameState.profile
+	_add_phone_card("Progresso", "Corridas: %d\nVitórias: %d\nPacotes abertos: %d\nTroféus: %d" % [
+		profile.races_played, profile.races_won, profile.packs_opened, profile.trophies.size(),
+	], RetroHudTheme.COL_GOLD)
+
+	var history_title := Label.new()
+	history_title.text = "Histórico de duelos por rival"
+	_subpage_content.add_child(history_title)
+	var rival_ids: Array = profile.rival_records.keys()
+	rival_ids.sort()
+	if rival_ids.is_empty():
+		_add_phone_card("Sem duelos registrados", "Os resultados dos duelos aparecem aqui depois da corrida.", RetroHudTheme.COL_MUTED)
+	for rival_id: String in rival_ids:
+		var rival: RivalData = GameState.catalog.get_rival(rival_id)
+		var record: Dictionary = profile.get_rival_record(rival_id)
+		_add_phone_card(
+			rival.display_name if rival != null else rival_id,
+			"Vitórias: %d · Derrotas: %d" % [record["wins"], record["losses"]],
+			rival.accent_color if rival != null else RetroHudTheme.COL_MUTED,
+		)
 
 
 func _populate_page_agenda() -> void:
@@ -1221,9 +1262,9 @@ func _add_active_plaza_rival_card(rival: RivalData, show_reward: bool) -> void:
 
 func _populate_page_contacts() -> void:
 	var contacts: Array[Dictionary] = [
-		{"name": "Vendedor MiniBox", "role": "Loja 1 · Pacotes Iniciais", "poi": "MiniBox", "col": Color(1.0, 0.8, 0.28)},
+		{"name": "Vendedor MiniBox", "role": "Loja 1 · Miniaturas, cartas e pacote misto", "poi": "MiniBox", "col": Color(1.0, 0.8, 0.28)},
 		{"name": "Gerente Turbo Pro", "role": "Loja 2 · Classes B/A", "poi": "Turbo Pro", "col": Color(0.32, 0.84, 1.0)},
-		{"name": "Curadora Boutique", "role": "Loja 3 · Cofre Raro+", "poi": "Boutique", "col": Color(0.82, 0.54, 1.0)},
+		{"name": "Curadora Boutique", "role": "Loja 3 · Cofre Raro+ e Trio de Miniaturas · Chance de Classe S", "poi": "Boutique", "col": Color(0.82, 0.54, 1.0)},
 		{"name": "Lucas da Esquina", "role": "Rival de Rua · Oval (Cl.C)", "poi": "Lucas", "col": Color(0.95, 0.35, 0.28)},
 		{"name": "Bia do Café", "role": "Desafiante da Loja 1 · Classe C", "poi": "MiniBox", "col": Color(0.96, 0.42, 0.28)},
 		{"name": "Mesa do Bar Rota 88", "role": "Rodízio de rivais C, B, A e S", "poi": "Bar Rota 88", "col": Color(1.0, 0.56, 0.48)},
@@ -1254,6 +1295,10 @@ func _populate_page_settings() -> void:
 	)
 	_add_phone_slider("Efeitos (SFX)", s.sfx_volume, 0.0, 1.0, func(v: float) -> void:
 		s.sfx_volume = v
+		GameState.save_settings()
+	)
+	_add_phone_slider("Ambiente", s.ambient_volume, 0.0, 1.0, func(v: float) -> void:
+		s.ambient_volume = v
 		GameState.save_settings()
 	)
 	_add_phone_slider("Sensibilidade Mouse", s.mouse_sensitivity, 0.3, 2.5, func(v: float) -> void:
@@ -1391,7 +1436,7 @@ func _populate_page_collection() -> void:
 	flt_row.add_theme_constant_override("h_separation", 4)
 	flt_row.add_theme_constant_override("v_separation", 4)
 	_subpage_content.add_child(flt_row)
-	for flt: String in ["TODOS", "DESCOBERTOS", "C", "B", "A", "S", "RARO+"]:
+	for flt: String in ["TODOS", "DESCOBERTOS", "C", "B", "A", "S", "VARIANTES +", "RARO+"]:
 		var fb := Button.new()
 		fb.text = flt
 		fb.add_theme_font_size_override("font_size", 12)
@@ -1409,6 +1454,8 @@ func _populate_page_collection() -> void:
 		if _collection_filter == "DESCOBERTOS" and owned <= 0:
 			continue
 		if _collection_filter in ["C", "B", "A", "S"] and car.car_class != _collection_filter:
+			continue
+		if _collection_filter == "VARIANTES +" and not car.is_plus:
 			continue
 		if _collection_filter == "RARO+" and not (car.rarity in ["raro", "epico", "lendario"]):
 			continue

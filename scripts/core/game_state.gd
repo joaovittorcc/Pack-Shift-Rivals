@@ -83,7 +83,7 @@ func prepare_continue_state() -> bool:
 	if res.get("ok", false):
 		profile = res["profile"] as PlayerProfile
 		if profile.tutorial_step == TutorialStep.SCAN:
-			if profile.races_played > 0 or not profile.has_car(TUTORIAL_CAR_ID):
+			if profile.races_played > 0 or _get_tutorial_car() == null:
 				profile.tutorial_step = TutorialStep.DONE
 			else:
 				_update_tutorial_after_scan()
@@ -209,7 +209,10 @@ func get_tutorial_objective() -> Dictionary:
 	var instruction: String
 	match profile.tutorial_step:
 		TutorialStep.SCAN:
-			instruction = "Digitalize o Breeze C1 no Scanner da garagem."
+			var car: CarData = _get_tutorial_car()
+			instruction = "Digitalize %s no Scanner da garagem." % (
+				car.display_name if car != null else "uma miniatura Classe C"
+			)
 		TutorialStep.LUCAS:
 			instruction = "Desafie Lucas na esquina e conclua seu primeiro duelo."
 		TutorialStep.PACK:
@@ -245,6 +248,15 @@ func _finish_tutorial() -> Dictionary:
 	if not result.get("ok", false):
 		profile.tutorial_step = previous_step
 	return result
+
+
+func _get_tutorial_car() -> CarData:
+	if profile.has_car(TUTORIAL_CAR_ID):
+		return catalog.get_car(TUTORIAL_CAR_ID)
+	for car: CarData in catalog.cars_list:
+		if car.car_class == "C" and profile.has_car(car.id):
+			return car
+	return null
 
 
 func _update_tutorial_after_scan() -> void:
@@ -360,18 +372,29 @@ func get_active_bar_rivals() -> Array[RivalData]:
 	return BarRoster.get_active_rivals(catalog, profile)
 
 
+func get_rival_unavailability(rival: RivalData) -> String:
+	if rival == null:
+		return "Desafiante indisponível."
+	if rival.roster_pool == RivalData.PLAZA_POOL and not get_active_plaza_rivals().has(rival):
+		return "Este rival saiu da vaga na Praça Central."
+	if rival.location_tag == RivalData.BAR_LOCATION and not get_active_bar_rivals().has(rival):
+		return "Este rival saiu do rodízio do Bar."
+	return ""
+
+
 func launch_race_against_rival(
 	rival: RivalData, player_car_id: String, player_card_ids: Array[String], return_pos: Vector3,
 	bar_track_id: String = ""
 ) -> Dictionary:
+	var unavailable: String = get_rival_unavailability(rival)
+	if not unavailable.is_empty():
+		return {"ok": false, "reasons": [unavailable]}
 	var validation: Dictionary = profile.validate_race_loadout(catalog, rival, player_car_id, player_card_ids)
 	if not validation.get("ok", false):
 		return validation
 
 	var track_id: String = rival.track_id
 	if rival.location_tag == RivalData.BAR_LOCATION:
-		if not get_active_bar_rivals().has(rival):
-			return {"ok": false, "reasons": ["Este rival saiu do rodízio do Bar."]}
 		if not bar_track_id.is_empty():
 			var selected_track: TrackData = catalog.get_track(bar_track_id)
 			if selected_track == null or not catalog.get_duel_tracks().has(selected_track):
