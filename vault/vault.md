@@ -149,6 +149,8 @@ Cada loja possui fachada própria, iluminação personalizada e catálogo segmen
 ### 3.3 Bar Rota 88
 **Pranchas de referência do Bar e da Loja 3.** `Bar_Rota_88.png` e `Boutique_Colecionador_Loja_3.png` trazem as capturas e cotas de cada prédio em arquivos separados. As mesmas vistas estão reunidas em `Bar_Rota_88_e_Boutique_Colecionador.png`, com fachada, vista superior, laterais oblíquas e interiores capturados na Godot 4.7.2 Forward+. Pela geometria do projeto, o corpo do Bar mede 18 × 15 × 6,90 m e o da Boutique mede 20 × 16 × 10,00 m (largura × profundidade × altura). Até o topo da casa de máquinas, as alturas são 8,60 m e 11,70 m, respectivamente.
 
+**Prancha da Loja 2 — Garagem Turbo Pro (30/11/2026).** `Garagem_Turbo_Pro_Loja_2.png` reúne cinco capturas da Cidade V3 na Godot 4.7.2 Forward+ (fachada, topo, três quartos, lateral e interior). O corpo mede 20 × 16 × 10,00 m (largura × profundidade × altura), com 11,70 m até o topo da casa de máquinas. A prancha foi entregue em uma página privada do criador e salva em Downloads.
+
 Ponto de encontro noturno da comunidade de corredores:
 - Terraço externo com mesas bistrô sob toldo vermelho e letreiro neon estilizado.
 - Salão interno aconchegante com uma mesa ocupada por **3 Rivais Progressivos** (Classe C, B e A), prontos para duelos diretos.
