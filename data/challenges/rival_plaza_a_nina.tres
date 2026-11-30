@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_plaza_a_nina"
+display_name = "Nina Vértice"
+title_tagline = "Uma volta limpa vale mais que uma largada perfeita."
+location_tag = "Praça Central"
+roster_pool = "praca"
+max_class = "A"
+track_id = "track_plaza_technical"
+personality = 2
+car_id = "car_valkyrie_aero"
+card_ids = Array[String](["card_shield", "card_recovery", "card_turbo"])
+card_stocks = Array[int]([1, 1, 1])
+; [PROPOSTA] Prêmio inicial da rotação da praça.
+win_reward = 200
+accent_color = Color(0.26, 0.80, 0.71, 1)

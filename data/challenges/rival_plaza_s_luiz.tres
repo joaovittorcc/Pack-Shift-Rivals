@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_plaza_s_luiz"
+display_name = "Luiz do Cronômetro"
+title_tagline = "Deixo uma carta reservada para a última volta."
+location_tag = "Praça Central"
+roster_pool = "praca"
+max_class = "S"
+track_id = "track_port_highway"
+personality = 3
+car_id = "car_quasar_spindle"
+card_ids = Array[String](["card_turbo", "card_shield", "card_final_surge"])
+card_stocks = Array[int]([1, 1, 1])
+; [PROPOSTA] Prêmio inicial da rotação da praça.
+win_reward = 420
+accent_color = Color(0.30, 0.74, 0.58, 1)

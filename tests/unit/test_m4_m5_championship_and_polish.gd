@@ -167,7 +167,7 @@ func _test_three_distinct_shops_and_boutique_rarity_guarantee(catalog: ContentCa
 	var s1: Array[PackData] = catalog.get_packs_for_shop("shop_minibox")
 	var s2: Array[PackData] = catalog.get_packs_for_shop("shop_garagem")
 	var s3: Array[PackData] = catalog.get_packs_for_shop("shop_boutique")
-	_assert_true(s1.size() == 2 and s2.size() == 2 and s3.size() == 1, "Cada loja deve ter pacotes próprios.")
+	_assert_true(s1.size() == 3 and s2.size() == 2 and s3.size() == 2, "Cada loja deve ter pacotes próprios.")
 
 	var prof := PlayerProfile.create_new()
 	prof.coins = 20000

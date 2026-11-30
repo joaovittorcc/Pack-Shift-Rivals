@@ -135,7 +135,7 @@ func refresh_hud() -> void:
 	if scanned_count == 0:
 		_lbl_objective.text = "Objetivo: Entre em SUA CASA [E] para escanear sua miniatura (ou visite as 3 Lojas na rua)."
 	elif prof.races_played == 0:
-		_lbl_objective.text = "Objetivo: Desafie LUCAS [E], MARINA, KAIO, o BAR ROTA 88 ou o CAMPEONATO na Praça!"
+		_lbl_objective.text = "Objetivo: Desafie LUCAS [E], um rival da PRAÇA CENTRAL ou do BAR ROTA 88!"
 	elif prof.get_unscanned_car_ids().size() > 0:
 		_lbl_objective.text = "Dica: %d miniatura(s) nova(s) aguardando o SCANNER em casa! | WASD + Shift + Mouse + E" % prof.get_unscanned_car_ids().size()
 	else:
@@ -296,9 +296,9 @@ func _show_pack_reveal(result: Dictionary) -> void:
 		var rarity_str: String = rarity.to_upper()
 		if item.get("kind", "") == "car":
 			var car_res: CarData = item["resource"] as CarData
-			var tag: String = "★ NOVO NA COLEÇÃO! Passe no Scanner em casa." if item.get("is_new", false) else "DUPLICATA (×%d) · +%d moedas bônus" % [int(item.get("owned_count", 1)), int(item.get("duplicate_bonus", 0))]
+			var tag: String = "★ NOVO NA COLEÇÃO! Passe no Scanner em casa." if item.get("is_new", false) else "DUPLICATA (×%d) · Venda uma cópia no Álbum." % int(item.get("owned_count", 1))
 			txt.text = "%s  ·  CLASSE %s  ·  [%s]\n%s\n%s" % [
-				item["name"], item["car_class"], rarity_str,
+				item["name"], car_res.get_class_label(), rarity_str,
 				car_res.lore_tagline if car_res != null else "",
 				tag,
 			]
@@ -384,7 +384,7 @@ func open_scanner() -> void:
 
 			var lbl := Label.new()
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			lbl.text = "%s  ·  Classe %s  ·  %s" % [car.display_name, car.car_class, car.rarity.capitalize()]
+			lbl.text = "%s  ·  Classe %s  ·  %s" % [car.display_name, car.get_class_label(), car.rarity.capitalize()]
 			lbl.modulate = ContentCatalog.get_rarity_color(car.rarity)
 			row.add_child(lbl)
 
@@ -407,7 +407,7 @@ func open_scanner() -> void:
 				continue
 			var lbl := Label.new()
 			lbl.text = "✓ %s (Classe %s · %s) — Vel %.0f | Acel %.0f | Curvas %.0f" % [
-				car.display_name, car.car_class, car.rarity.capitalize(),
+				car.display_name, car.get_class_label(), car.rarity.capitalize(),
 				car.max_speed, car.acceleration, car.handling,
 			]
 			lbl.modulate = ContentCatalog.get_rarity_color(car.rarity)
@@ -545,7 +545,7 @@ func open_album() -> void:
 		if owned > 0:
 			var scan_txt: String = "ESCANEADO" if prof.is_scanned(car.id) else "NÃO ESCANEADO"
 			lbl.text = "%s (×%d) · Cl.%s · %s · [%s] · V%.0f / A%.0f / C%.0f\n%s" % [
-				car.display_name, owned, car.car_class, car.rarity.capitalize(),
+				car.display_name, owned, car.get_class_label(), car.rarity.capitalize(),
 				scan_txt, car.max_speed, car.acceleration, car.handling, car.lore_tagline,
 			]
 			lbl.modulate = ContentCatalog.get_rarity_color(car.rarity)
@@ -557,8 +557,16 @@ func open_album() -> void:
 			var captured_car: CarData = car
 			inspect_btn.pressed.connect(func() -> void: open_car_inspect_3d(captured_car))
 			row.add_child(inspect_btn)
+			if owned > 1:
+				var sell_btn := Button.new()
+				sell_btn.text = "Vender 1 (+%d)" % GameState.get_duplicate_sale_price(car)
+				sell_btn.pressed.connect(func() -> void:
+					if _sell_duplicate_car(captured_car.id):
+						open_album()
+				)
+				row.add_child(sell_btn)
 		else:
-			lbl.text = "???  ·  Classe %s  ·  %s  (encontre nos pacotes das lojas)" % [car.car_class, car.rarity.capitalize()]
+			lbl.text = "???  ·  Classe %s  ·  %s  (encontre nos pacotes das lojas)" % [car.get_class_label(), car.rarity.capitalize()]
 			lbl.modulate = Color(0.55, 0.58, 0.64, 1.0)
 			row.add_child(lbl)
 
@@ -575,6 +583,16 @@ func open_album() -> void:
 		_modal_content.add_child(lbl)
 
 	_add_modal_footer_close("Fechar Álbum (Esc)")
+
+
+func _sell_duplicate_car(car_id: String) -> bool:
+	var result: Dictionary = GameState.sell_duplicate_car(car_id)
+	if not result.get("ok", false):
+		show_toast(result.get("reason", "Venda recusada."), Color(1.0, 0.45, 0.4, 1.0))
+		return false
+	refresh_hud()
+	show_toast("Cópia vendida por %d moedas." % int(result["coins_earned"]))
+	return true
 
 
 func open_car_inspect_3d(car: CarData) -> void:
@@ -600,7 +618,7 @@ func open_car_inspect_3d(car: CarData) -> void:
 
 	var badge := Label.new()
 	badge.text = "CLASSE %s  ·  %s  ·  %s" % [
-		car.car_class,
+		car.get_class_label(),
 		car.rarity.to_upper(),
 		"ESCANEADO ✓" if GameState.profile.is_scanned(car.id) else "AGUARDANDO SCAN",
 	]
@@ -773,7 +791,7 @@ func _render_rival_modal() -> void:
 			rival.max_class,
 			rival.get_personality_label(),
 			rival_car.display_name if rival_car != null else rival.car_id,
-			rival_car.car_class if rival_car != null else "?",
+			rival_car.get_class_label() if rival_car != null else "?",
 			rival_car.max_speed if rival_car != null else 0.0,
 			rival_car.acceleration if rival_car != null else 0.0,
 			rival_car.handling if rival_car != null else 0.0,
@@ -810,7 +828,7 @@ func _render_rival_modal() -> void:
 			var selected: bool = (cid == _selected_car_id)
 			btn.text = "%s%s (Cl.%s · V%.0f/A%.0f/C%.0f)%s" % [
 				"▶ " if selected else "",
-				car.display_name, car.car_class,
+				car.display_name, car.get_class_label(),
 				car.max_speed, car.acceleration, car.handling,
 				"" if allowed else " [ACIMA DO TETO]",
 			]
@@ -1016,6 +1034,9 @@ func _build_hud() -> void:
 			set_crosshair_visible(false)
 		elif city_hub != null and not _modal_open:
 			city_hub.recapture_mouse()
+	)
+	hud_overlay.sell_duplicate_car_requested.connect(func(car_id: String) -> void:
+		_sell_duplicate_car(car_id)
 	)
 	hud_overlay.inspect_car_3d_requested.connect(func(car: CarData) -> void:
 		open_car_inspect_3d(car)

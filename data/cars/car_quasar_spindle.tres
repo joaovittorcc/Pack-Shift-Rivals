@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_quasar_spindle"
+display_name = "Quasar Spindle"
+lore_tagline = "Modelo de endurance com retomada e aderência equilibradas."
+car_class = "S"
+rarity = "epico"
+body_style = 4
+max_speed = 98.0
+acceleration = 92.0
+handling = 91.0
+body_color = Color(0.18, 0.58, 0.49, 1)
+trim_color = Color(0.94, 0.76, 0.32, 1)

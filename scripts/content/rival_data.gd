@@ -3,6 +3,9 @@ extends Resource
 
 ## Ficha de um NPC desafiante ou evento de Campeonato (1v1 ou 8 carrinhos).
 
+const PLAZA_POOL: String = "praca"
+
+
 enum BotPersonality {
 	BALANCED,
 	AGGRESSIVE,
@@ -14,6 +17,7 @@ enum BotPersonality {
 @export var display_name: String = ""
 @export var title_tagline: String = ""
 @export var location_tag: String = "Esquina"
+@export var roster_pool: String = ""
 @export var max_class: String = "B"
 @export var track_id: String = "track_oval_greybox"
 @export var is_championship: bool = false

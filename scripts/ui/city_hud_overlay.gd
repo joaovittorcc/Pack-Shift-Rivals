@@ -8,6 +8,7 @@ extends Control
 signal overlay_state_changed(is_blocking: bool)
 signal travel_requested(pos: Vector3, yaw: float, label: String)
 signal inspect_car_3d_requested(car: CarData)
+signal sell_duplicate_car_requested(car_id: String)
 
 enum OverlayState {
 	NONE,
@@ -1186,15 +1187,30 @@ func _populate_page_agenda() -> void:
 		hdr.add_theme_font_size_override("font_size", 14)
 		_subpage_content.add_child(hdr)
 
-		for r: RivalData in GameState.catalog.rivals_list:
-			if r.is_championship:
+		for rival: RivalData in GameState.get_active_plaza_rivals():
+			_add_active_plaza_rival_card(rival, true)
+		for rival: RivalData in GameState.catalog.rivals_list:
+			if rival.is_championship or rival.roster_pool == RivalData.PLAZA_POOL:
 				continue
-			var where_txt: String = "Bar Rota 88" if r.is_bar_rival else "Rua / Circuito"
 			_add_phone_card(
-				"%s (Cl.%s)" % [r.display_name, r.max_class],
-				"%s · Estilo %s · Vitória +%d moedas" % [where_txt, r.get_personality_label(), r.win_reward],
-				r.accent_color
+				"%s (Cl.%s)" % [rival.display_name, rival.max_class],
+				"%s · Estilo %s · Vitória +%d moedas" % [rival.location_tag, rival.get_personality_label(), rival.win_reward],
+				rival.accent_color
 			)
+
+
+func _add_active_plaza_rival_card(rival: RivalData, show_reward: bool) -> void:
+	var record: Dictionary = GameState.profile.get_rival_record(rival.id)
+	var body: String = "Na Praça hoje\nSeu histórico · Vitórias %d · Derrotas %d" % [record["wins"], record["losses"]]
+	if show_reward:
+		body += "\nEstilo %s · Prêmio +%d moedas" % [rival.get_personality_label(), rival.win_reward]
+	var card: VBoxContainer = _add_phone_card(
+		"%s (Cl.%s)" % [rival.display_name, rival.max_class], body, rival.accent_color
+	)
+	var button := Button.new()
+	button.text = "Ver no Mapa"
+	button.pressed.connect(func() -> void: toggle_map("Rival: %s" % rival.display_name))
+	card.add_child(button)
 
 
 func _populate_page_contacts() -> void:
@@ -1203,8 +1219,6 @@ func _populate_page_contacts() -> void:
 		{"name": "Gerente Turbo Pro", "role": "Loja 2 · Classes B/A", "poi": "Turbo Pro", "col": Color(0.32, 0.84, 1.0)},
 		{"name": "Curadora Boutique", "role": "Loja 3 · Cofre Raro+", "poi": "Boutique", "col": Color(0.82, 0.54, 1.0)},
 		{"name": "Lucas da Esquina", "role": "Rival de Rua · Oval (Cl.B)", "poi": "Lucas", "col": Color(0.95, 0.35, 0.28)},
-		{"name": "Marina do Porto", "role": "Rival de Rua · Porto (Cl.B)", "poi": "Marina", "col": Color(0.24, 0.76, 1.0)},
-		{"name": "Kaio da Praça", "role": "Rival de Rua · Técnico (Cl.B)", "poi": "Kaio", "col": Color(0.76, 0.44, 1.0)},
 		{"name": "Mesa do Bar Rota 88", "role": "Rivais Classes C, B e A", "poi": "Bar Rota 88", "col": Color(1.0, 0.56, 0.48)},
 	]
 	for ct: Dictionary in contacts:
@@ -1214,6 +1228,9 @@ func _populate_page_contacts() -> void:
 		var target_poi: String = str(ct["poi"])
 		btn.pressed.connect(func() -> void: toggle_map(target_poi))
 		card.add_child(btn)
+	if GameState != null and GameState.catalog != null and GameState.profile != null:
+		for rival: RivalData in GameState.get_active_plaza_rivals():
+			_add_active_plaza_rival_card(rival, false)
 
 
 func _populate_page_settings() -> void:
@@ -1366,7 +1383,7 @@ func _populate_page_collection() -> void:
 		if owned > 0:
 			var scan_s: String = "Escaneado ✓" if prof.is_scanned(car.id) else "Aguardando Scanner"
 			var card: VBoxContainer = _add_phone_card(
-				"%s (×%d) · Cl.%s" % [car.display_name, owned, car.car_class],
+				"%s (×%d) · Cl.%s" % [car.display_name, owned, car.get_class_label()],
 				"%s · %s · V%.0f/A%.0f/C%.0f" % [car.rarity.capitalize(), scan_s, car.max_speed, car.acceleration, car.handling],
 				ContentCatalog.get_rarity_color(car.rarity)
 			)
@@ -1378,8 +1395,13 @@ func _populate_page_collection() -> void:
 				inspect_car_3d_requested.emit(cap_car)
 			)
 			card.add_child(btn_3d)
+			if owned > 1:
+				var sell_btn := Button.new()
+				sell_btn.text = "Vender 1 cópia (+%d moedas)" % GameState.get_duplicate_sale_price(car)
+				sell_btn.pressed.connect(func() -> void: sell_duplicate_car_requested.emit(cap_car.id))
+				card.add_child(sell_btn)
 		else:
-			_add_phone_card("??? · Classe %s" % car.car_class, "Raridade: %s (encontre nos pacotes)" % car.rarity.capitalize(), RetroHudTheme.COL_MUTED)
+			_add_phone_card("??? · Classe %s" % car.get_class_label(), "Raridade: %s (encontre nos pacotes)" % car.rarity.capitalize(), RetroHudTheme.COL_MUTED)
 
 
 func _add_phone_card(title: String, body: String, accent: Color) -> VBoxContainer:
@@ -1640,7 +1662,7 @@ func _rebuild_backpack_view() -> void:
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lbl.text = "%s (×%d)  ·  Classe %s  ·  %s  ·  %s\nVel %.0f | Acel %.0f | Curvas %.0f" % [
-				car.display_name, qty, car.car_class, car.rarity.capitalize(),
+				car.display_name, qty, car.get_class_label(), car.rarity.capitalize(),
 				"ESCANEADO ✓" if prof.is_scanned(car.id) else "NÃO ESCANEADO",
 				car.max_speed, car.acceleration, car.handling,
 			]

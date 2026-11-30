@@ -6,6 +6,16 @@ const SCENE_MAIN_MENU: String = "res://scenes/ui/main_menu.tscn"
 const SCENE_CITY_HUB: String = "res://scenes/city/city_hub_v3.tscn"
 const SCENE_RACE: String = "res://scenes/race/race_greybox.tscn"
 
+const PlazaRoster = preload("res://scripts/progression/plaza_roster_service.gd")
+
+const DUPLICATE_SALE_PRICES: Dictionary = {
+	"comum": 15,
+	"incomum": 25,
+	"raro": 45,
+	"epico": 80,
+	"lendario": 150,
+}
+
 var catalog: ContentCatalog
 var profile: PlayerProfile
 var settings: SettingsService
@@ -95,14 +105,33 @@ func buy_and_open_pack(pack_id: String) -> Dictionary:
 	if result.get("ok", false):
 		if pack != null:
 			_record_transaction("Compra: %s" % pack.display_name, -pack.price)
-		var dup_bonus: int = 0
-		for raw_item: Variant in result.get("items", []):
-			if raw_item is Dictionary:
-				dup_bonus += int((raw_item as Dictionary).get("duplicate_bonus", 0))
-		if dup_bonus > 0:
-			_record_transaction("Bônus de duplicata", dup_bonus)
 		save_now()
 	return result
+
+
+func get_duplicate_sale_price(car: CarData) -> int:
+	return int(DUPLICATE_SALE_PRICES.get(car.rarity, 0)) if car != null else 0
+
+
+func sell_duplicate_car(car_id: String) -> Dictionary:
+	var car: CarData = catalog.get_car(car_id)
+	var price: int = get_duplicate_sale_price(car)
+	var count: int = profile.get_car_count(car_id)
+	if price <= 0 or count <= 1:
+		return {"ok": false, "reason": "É preciso ter uma cópia extra para vender."}
+
+	var previous_balance: int = profile.coins
+	var previous_transactions: Array[Dictionary] = profile.transactions.duplicate()
+	profile.owned_cars[car_id] = count - 1
+	profile.add_coins(price)
+	_record_transaction("Venda: %s (Classe %s)" % [car.display_name, car.get_class_label()], price)
+	var saved: Dictionary = save_now()
+	if not saved.get("ok", false):
+		profile.owned_cars[car_id] = count
+		profile.coins = previous_balance
+		profile.transactions.assign(previous_transactions)
+		return saved
+	return {"ok": true, "coins_earned": price}
 
 
 func _record_transaction(title: String, delta_coins: int) -> void:
@@ -175,7 +204,7 @@ func get_active_objectives() -> Array[Dictionary]:
 		list.append({
 			"id": "obj_first_win",
 			"title": "Vença sua primeira corrida",
-			"description": "Desafie Lucas, Marina, Kaio nas ruas ou um rival no Bar Rota 88.",
+			"description": "Desafie Lucas na esquina ou um rival na Praça Central ou no Bar Rota 88.",
 			"progress": "0/1 vitória",
 			"completed": false,
 			"category": "Corridas",
@@ -219,6 +248,10 @@ func scan_car(car_id: String) -> Dictionary:
 	if result.get("ok", false):
 		save_now()
 	return result
+
+
+func get_active_plaza_rivals() -> Array[RivalData]:
+	return PlazaRoster.get_active_rivals(catalog, profile)
 
 
 func launch_race_against_rival(rival: RivalData, player_car_id: String, player_card_ids: Array[String], return_pos: Vector3) -> Dictionary:
@@ -276,6 +309,7 @@ func complete_pending_race(player_placement: int, used_cards: Dictionary) -> Dic
 	if outcome.get("applied", false):
 		if rival != null and not rival.is_championship:
 			profile.record_rival_result(rival.id, player_won)
+			PlazaRoster.apply_race_result(catalog, profile, rival, player_won)
 		var rname: String = rival.display_name if rival != null else "Rival"
 		var earned: int = int(outcome.get("coins_earned", 0))
 		if earned > 0:

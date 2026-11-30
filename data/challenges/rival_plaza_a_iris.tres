@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_plaza_a_iris"
+display_name = "Íris do Pit"
+title_tagline = "Procure uma brecha antes da próxima curva."
+location_tag = "Praça Central"
+roster_pool = "praca"
+max_class = "A"
+track_id = "track_oval_greybox"
+personality = 1
+car_id = "car_aether_hyper"
+card_ids = Array[String](["card_missile", "card_freeze", "card_turbo"])
+card_stocks = Array[int]([1, 1, 1])
+; [PROPOSTA] Prêmio inicial da rotação da praça.
+win_reward = 240
+accent_color = Color(0.44, 0.57, 0.98, 1)

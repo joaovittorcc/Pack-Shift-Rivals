@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="PackData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/pack_data.gd" id="1_pack_script"]
+
+[resource]
+script = ExtResource("1_pack_script")
+id = "pack_mixed_basic"
+display_name = "Pacote Misto Série 1"
+description = "1 miniatura das Classes C e B e 2 cartas táticas."
+shop_id = "shop_minibox"
+pack_kind = 2
+; [PROPOSTA] Preço inicial e pesos dos pacotes básicos.
+price = 130
+items_count = 3
+allowed_classes = Array[String](["C", "B"])
+rarity_weights = {
+"comum": 50,
+"epico": 8,
+"incomum": 27,
+"raro": 15
+}
+mixed_card_rarity_weights = {
+"comum": 52,
+"epico": 6,
+"incomum": 28,
+"raro": 14
+}
+accent_color = Color(0.32, 0.84, 0.68, 1)

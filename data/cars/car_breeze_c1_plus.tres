@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_breeze_c1_plus"
+display_name = "Breeze C1"
+lore_tagline = "Compacto urbano leve — clássico de entrada para aprender o ritmo da pista."
+car_class = "C"
+rarity = "epico"
+is_plus = true
+body_style = 0
+max_speed = 64.0
+acceleration = 66.0
+handling = 68.0
+body_color = Color(0.78, 0.41, 0.68, 1)
+trim_color = Color(0.98, 0.85, 0.48, 1)

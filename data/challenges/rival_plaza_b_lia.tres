@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_plaza_b_lia"
+display_name = "Lia do Traçado"
+title_tagline = "Guardo o turbo para a saída da curva."
+location_tag = "Praça Central"
+roster_pool = "praca"
+max_class = "B"
+track_id = "track_plaza_technical"
+personality = 3
+car_id = "car_kuro_s2"
+card_ids = Array[String](["card_turbo", "card_freeze", "card_final_surge"])
+card_stocks = Array[int]([1, 1, 1])
+; [PROPOSTA] Prêmio inicial da rotação da praça.
+win_reward = 170
+accent_color = Color(0.35, 0.76, 0.62, 1)
