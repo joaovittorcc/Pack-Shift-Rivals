@@ -472,3 +472,36 @@ As seguintes características estão explicitamente **vetadas** da V1 para mante
 
 ---
 *Fim do documento mestre. Pack Shift Rivals — Mantido e versionado com carinho pela equipe e agentes.*
+
+---
+
+## 15. TURNO NOTURNO DE 30/11/2026 (branch `noite/integracao`)
+
+Orquestrado pelo Claude Code, com Codex (sistemas) e Antigravity (visual). **Onde esta seção divergir das anteriores, ela é a mais recente.** Verificado por 12 suítes headless e capturas na Godot; **não foi testado jogando**.
+
+### Classes e carros
+- Classes C, B, A e S. `CarData.is_plus` marca as variantes "+" (mesmos atributos e provas; pintura especial em `car_mesh_factory.gd`). Entraram carros S e variantes "+" em `data/cars/`.
+- Correção: as 6 cartas passaram a Classe C; antes nenhuma podia ser usada em prova C.
+- Calibragem sem cartas (soma das 4 pistas): C 183,2 s, B 170,3 s, A 156,6 s, S 146,5 s (`tests/tools/class_balance.gd`).
+
+### Onde se corre
+- Lucas (esquina) e Bia (mesa do Rivals Café): Classe C.
+- Praça: 3 vagas (B, A, S) com 4 rivais por classe; vencer troca o rival da vaga (`scripts/progression/plaza_roster_service.gd`). Mural na entrada sul (`city_v3_plaza_rivals_signage.gd`).
+- Campeonatos B (320), A (480) e S (750).
+- Bar Rota 88: três mesas em rodízio com rivais C/B/A/S e escolha entre as pistas de duelo (`bar_roster_service.gd`).
+
+### Economia e progressão `[PROPOSTA]` nos valores
+- Pacote de 3 carros (240, Boutique) e misto de 1 carro + 2 cartas (130, MiniBox); `PackKind.MIXED`.
+- Venda de duplicata (15/25/45/80/150 por raridade), sempre mantendo 1. O bônus automático de +25 foi removido.
+- Tutorial pulável, objetivo "Chegar ao topo da praça", 3 missões diárias (`daily_mission_service.gd`), dormir na cama avança o dia.
+- Medição de economia em `docs/noite/ECONOMIA.md`.
+
+### Save versão 2
+Novos campos: dia, tutorial, histórico por rival, estado da praça/Bar, missões, extrato e mensagens. Saves da versão 1 são migrados.
+
+### Visual e som
+- Acabamento da Praça V4, biblioteca de vegetação própria (`assets/models/vegetation/`) com MultiMesh e vento (`foliage_wind.gdshader`), iluminação em `city_v3_cozy_lighting.gd` e `day_night_sky_controller.gd`.
+- Passos e ambiente dia/noite gerados por código; tela de estatísticas no celular.
+
+### Testes
+12 suítes em `tests/unit/`, incluindo `test_night_core`, `test_night_content`, `test_night_round_2`, `test_night_round_3` e `test_full_cycle`.

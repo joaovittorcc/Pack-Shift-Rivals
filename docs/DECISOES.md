@@ -70,3 +70,16 @@ Registro oficial das decisões **confirmadas** pelo criador. Em caso de conflito
 
 - **Criador aprovou ampliar o bar** para ficar igual à prancha de referência: interior **26 × 22 m** (o antigo tinha 18 × 15). Para caber, o prédio encosta no Hotel Rota e avança 1,2 m sobre a calçada oeste; a frente ficou 4 m mais perto da avenida.
 - **Visual:** fachada de tijolo com toldos listrados e neon "BAR ROTA 88"; salão com pista central com looping, mesas estofadas vermelhas com pistinhas (Classes C e B) e mesa da Lenda (Classe A).
+
+## 2026-11-30 — Classes, rivais, pacotes e progressão
+
+Confirmado pelo criador:
+
+- **Classes de desempenho:** C, B, A e S. **C+, B+, A+, S+** são carros raros com pintura especial ("+" é raridade/visual, não classe acima).
+- **Classe C** é o começo do jogo: rival da esquina e desafio na Loja 1; o Bar Rota 88 também tem desafios C.
+- **Praça:** rivais e campeonatos das classes B, A e S. Rival derrotado sai e outro entra no lugar.
+- **Bar Rota 88:** todos os tipos de desafio, de C a S, em rodízio. Escolha da pista da mesa; novas pistas entram com o tempo.
+- **Economia:** rebalancear; mais variedade de pacotes (1 carro, 3 carros, misto); vender carro duplicado.
+- **Progressão:** objetivo principal, tutorial e missões diárias.
+
+Aprovado em bloco junto com o plano noturno (`docs/PLANO_NOTURNO_2026-11-30.md`) e **sujeito a ajuste após playtest `[PROPOSTA]`:** preços, prêmios, preços de venda, remoção do bônus de +25 por duplicata, perder não troca o rival, vagas fixas B/A/S, dormir na cama avança o dia e objetivo "Chegar ao topo da praça".

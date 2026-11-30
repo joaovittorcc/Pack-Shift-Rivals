@@ -16,3 +16,4 @@ Revisão a cada 10 minutos: Codex, Antigravity e Claude.
 - **02:25** — Antigravity entregou A3 (98c62f4, fachadas desobstruídas); seguindo G5 e G6.
 - **02:35** — Antigravity trabalhando em G5/G6 (muitas capturas novas, sem commit ainda).
 - **02:45** — Antigravity entregou G5 (8cc1fb2, mural e vagas por classe); falta G6.
+- **02:57** — Antigravity R2 integrada, 12/12 suítes, build de teste e relatório final. Turno encerrado.

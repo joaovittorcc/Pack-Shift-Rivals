@@ -69,3 +69,13 @@ Baseado na Seção 36 de `docs/PLANO_MESTRE.md`. Novas ideias entram como `[PROP
 - [ ] Multiplayer online, MMR, servidor autoritativo, anti-cheat
 - [ ] Adaptação para Roblox
 - [ ] Mobile, cidade gigante, criador de pistas
+
+## Turno noturno 30/11/2026 (branch `noite/integracao`, aguardando playtest e aprovação)
+
+- [x] Classes C/B/A/S e variantes "+"; correção das cartas em provas de Classe C; save versão 2
+- [x] Rivais rotativos da praça, campeonato S, Bar em rodízio com escolha de pista
+- [x] Pacotes de 3 carros e misto, venda de duplicatas, tutorial, objetivo, missões diárias e dormir
+- [x] Estatísticas, sons de passos e ambiente
+- [x] Praça V4 com acabamento, vegetação própria, iluminação, mural e pintura dos carros "+"
+- [ ] Playtest do criador (jogabilidade, telas, som e visual)
+- [ ] Aprovar e juntar `noite/integracao` na branch principal de trabalho
