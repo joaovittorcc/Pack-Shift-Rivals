@@ -40,6 +40,7 @@ var _current_shop_id: String = "shop_minibox"
 var _current_shop_title: String = "LOJA"
 var _album_filter: String = "TODOS"
 var _active_rival: RivalData
+var _bar_track_id: String = ""
 var _selected_car_id: String = ""
 var _selected_card_ids: Array[String] = []
 var _lbl_loadout_error: Label
@@ -651,7 +652,7 @@ func open_bar_rivals() -> void:
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_modal_content.add_child(intro)
 
-	for rival: RivalData in GameState.catalog.get_bar_rivals():
+	for rival: RivalData in GameState.get_active_bar_rivals():
 		var panel := PanelContainer.new()
 		_modal_content.add_child(panel)
 		var row := HBoxContainer.new()
@@ -659,16 +660,14 @@ func open_bar_rivals() -> void:
 		panel.add_child(row)
 
 		var car: CarData = GameState.catalog.get_car(rival.car_id)
-		var track: TrackData = GameState.catalog.get_track(rival.track_id)
 		var info := Label.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info.text = "%s  ·  Teto Classe %s  ·  Estilo: %s\nCarro: %s  |  Pista: %s  |  Vitória: +%d moedas" % [
+		info.text = "%s  ·  Teto Classe %s  ·  Estilo: %s\nCarro: %s  |  Vitória: +%d moedas" % [
 			rival.display_name,
 			rival.max_class,
 			rival.get_personality_label(),
 			car.display_name if car != null else rival.car_id,
-			track.display_name if track != null else rival.track_id,
 			rival.win_reward,
 		]
 		info.modulate = rival.accent_color
@@ -730,6 +729,7 @@ func open_rival_challenge(rival_id: String) -> void:
 	if _active_rival == null:
 		return
 
+	_bar_track_id = _active_rival.track_id if _active_rival.location_tag == RivalData.BAR_LOCATION else ""
 	_selected_car_id = ""
 	for cid: String in GameState.profile.get_scanned_car_ids():
 		var car: CarData = GameState.catalog.get_car(cid)
@@ -751,7 +751,7 @@ func _render_rival_modal() -> void:
 	if _active_rival == null:
 		return
 	var rival: RivalData = _active_rival
-	var track: TrackData = GameState.catalog.get_track(rival.track_id)
+	var track: TrackData = GameState.catalog.get_track(_bar_track_id if not _bar_track_id.is_empty() else rival.track_id)
 
 	var title_prefix: String = "CAMPEONATO 8 CARROS — " if rival.is_championship else "DESAFIO 1v1 — "
 	_open_modal(title_prefix + rival.display_name.to_upper())
@@ -786,8 +786,11 @@ func _render_rival_modal() -> void:
 			var c: CardData = GameState.catalog.get_card(cid)
 			if c != null:
 				r_card_names.append(c.display_name)
-		details.text = "Pista: %s  |  Teto: ATÉ CLASSE %s  |  Estilo: %s\nCarrinho do Rival: %s (Cl.%s · V%.0f / A%.0f / C%.0f)\nCartas do Rival: %s\nPrêmio: +%d moedas (Vitória)  ·  +%d moedas (Participação)" % [
-			track.display_name if track != null else rival.track_id,
+		var track_line: String = "Pista: %s  |  " % (track.display_name if track != null else rival.track_id)
+		if rival.location_tag == RivalData.BAR_LOCATION:
+			track_line = ""
+		details.text = "%sTeto: ATÉ CLASSE %s  |  Estilo: %s\nCarrinho do Rival: %s (Cl.%s · V%.0f / A%.0f / C%.0f)\nCartas do Rival: %s\nPrêmio: +%d moedas (Vitória)  ·  +%d moedas (Participação)" % [
+			track_line,
 			rival.max_class,
 			rival.get_personality_label(),
 			rival_car.display_name if rival_car != null else rival.car_id,
@@ -800,6 +803,22 @@ func _render_rival_modal() -> void:
 			rival.participation_reward,
 		]
 	rival_info.add_child(details)
+
+	if rival.location_tag == RivalData.BAR_LOCATION:
+		var track_picker := OptionButton.new()
+		for duel_track: TrackData in GameState.catalog.get_duel_tracks():
+			var index: int = track_picker.item_count
+			track_picker.add_item("%s · %d voltas" % [duel_track.display_name, duel_track.total_laps])
+			track_picker.set_item_metadata(index, duel_track.id)
+			if duel_track.id == _bar_track_id:
+				track_picker.select(index)
+		var track_label := Label.new()
+		track_label.text = "Pista do duelo"
+		rival_info.add_child(track_label)
+		rival_info.add_child(track_picker)
+		track_picker.item_selected.connect(func(index: int) -> void:
+			_bar_track_id = str(track_picker.get_item_metadata(index))
+		)
 
 	var car_hdr := Label.new()
 	car_hdr.text = "1. ESCOLHA SEU CARRINHO ESCANEADO (até Classe %s):" % rival.max_class
@@ -906,10 +925,39 @@ func _on_confirm_race() -> void:
 	if _active_rival == null:
 		return
 	var return_pos: Vector3 = city_hub.get_player_position() if city_hub != null else Vector3.ZERO
-	var res: Dictionary = GameState.launch_race_against_rival(_active_rival, _selected_car_id, _selected_card_ids, return_pos)
+	var res: Dictionary = GameState.launch_race_against_rival(
+		_active_rival, _selected_car_id, _selected_card_ids, return_pos, _bar_track_id
+	)
 	if not res.get("ok", false):
 		var reasons: Array = res.get("reasons", [])
 		_lbl_loadout_error.text = "Erro: " + " | ".join(reasons)
+
+
+func open_sleep_confirmation(sky: DayNightSkyController) -> void:
+	_open_modal("DORMIR")
+	var prompt := Label.new()
+	prompt.text = "Dormir até o Dia %d? As missões diárias serão renovadas." % (GameState.profile.game_day + 1)
+	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_modal_content.add_child(prompt)
+
+	var confirm := Button.new()
+	confirm.text = "Dormir até amanhã"
+	confirm.pressed.connect(func() -> void:
+		if confirm.disabled:
+			return
+		var result: Dictionary = GameState.sleep_until_tomorrow()
+		if not result.get("ok", false):
+			prompt.text = str(result.get("reason", "Não foi possível salvar o novo dia."))
+			return
+		confirm.disabled = true
+		if sky != null:
+			sky.set_time_of_day(7.5)
+		close_all_modals()
+		refresh_hud()
+		show_toast("Dia %d · Novas missões no celular [J]." % GameState.profile.game_day)
+	)
+	_modal_content.add_child(confirm)
+	_add_modal_footer_close("Cancelar (Esc)")
 
 
 # --- 7. OPÇÕES E PAUSA ---

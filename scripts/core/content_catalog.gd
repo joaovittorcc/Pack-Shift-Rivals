@@ -54,6 +54,7 @@ const PACK_PATHS: Array[String] = [
 
 const RIVAL_PATHS: Array[String] = [
 	"res://data/challenges/rival_corner_01.tres",
+	"res://data/challenges/rival_cafe_class_c.tres",
 	"res://data/challenges/rival_port_02.tres",
 	"res://data/challenges/rival_tech_03.tres",
 	"res://data/challenges/rival_plaza_b_ivo.tres",
@@ -69,6 +70,7 @@ const RIVAL_PATHS: Array[String] = [
 	"res://data/challenges/rival_bar_class_c.tres",
 	"res://data/challenges/rival_bar_class_b.tres",
 	"res://data/challenges/rival_bar_class_a.tres",
+	"res://data/challenges/rival_bar_class_s.tres",
 	"res://data/challenges/championship_plaza_b.tres",
 	"res://data/challenges/championship_plaza_a.tres",
 	"res://data/challenges/championship_plaza_s.tres",
@@ -154,6 +156,14 @@ func get_track(track_id: String) -> TrackData:
 	return tracks_by_id.get(track_id, null) as TrackData
 
 
+func get_duel_tracks() -> Array[TrackData]:
+	var tracks: Array[TrackData] = []
+	for track: TrackData in tracks_by_id.values():
+		if track.layout_shape != TrackData.LayoutShape.CHAMPIONSHIP_ARENA:
+			tracks.append(track)
+	return tracks
+
+
 func get_pack(pack_id: String) -> PackData:
 	return packs_by_id.get(pack_id, null) as PackData
 
@@ -173,7 +183,7 @@ func get_packs_for_shop(shop_id: String) -> Array[PackData]:
 func get_bar_rivals() -> Array[RivalData]:
 	var result: Array[RivalData] = []
 	for rival: RivalData in rivals_list:
-		if rival.location_tag == "Bar Rota 88":
+		if rival.location_tag == RivalData.BAR_LOCATION:
 			result.append(rival)
 	return result
 

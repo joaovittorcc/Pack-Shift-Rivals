@@ -1190,8 +1190,14 @@ func _populate_page_agenda() -> void:
 		for rival: RivalData in GameState.get_active_plaza_rivals():
 			_add_active_plaza_rival_card(rival, true)
 		for rival: RivalData in GameState.catalog.rivals_list:
-			if rival.is_championship or rival.roster_pool == RivalData.PLAZA_POOL:
+			if rival.is_championship or rival.roster_pool == RivalData.PLAZA_POOL or rival.location_tag == RivalData.BAR_LOCATION:
 				continue
+			_add_phone_card(
+				"%s (Cl.%s)" % [rival.display_name, rival.max_class],
+				"%s · Estilo %s · Vitória +%d moedas" % [rival.location_tag, rival.get_personality_label(), rival.win_reward],
+				rival.accent_color
+			)
+		for rival: RivalData in GameState.get_active_bar_rivals():
 			_add_phone_card(
 				"%s (Cl.%s)" % [rival.display_name, rival.max_class],
 				"%s · Estilo %s · Vitória +%d moedas" % [rival.location_tag, rival.get_personality_label(), rival.win_reward],
@@ -1218,8 +1224,9 @@ func _populate_page_contacts() -> void:
 		{"name": "Vendedor MiniBox", "role": "Loja 1 · Pacotes Iniciais", "poi": "MiniBox", "col": Color(1.0, 0.8, 0.28)},
 		{"name": "Gerente Turbo Pro", "role": "Loja 2 · Classes B/A", "poi": "Turbo Pro", "col": Color(0.32, 0.84, 1.0)},
 		{"name": "Curadora Boutique", "role": "Loja 3 · Cofre Raro+", "poi": "Boutique", "col": Color(0.82, 0.54, 1.0)},
-		{"name": "Lucas da Esquina", "role": "Rival de Rua · Oval (Cl.B)", "poi": "Lucas", "col": Color(0.95, 0.35, 0.28)},
-		{"name": "Mesa do Bar Rota 88", "role": "Rivais Classes C, B e A", "poi": "Bar Rota 88", "col": Color(1.0, 0.56, 0.48)},
+		{"name": "Lucas da Esquina", "role": "Rival de Rua · Oval (Cl.C)", "poi": "Lucas", "col": Color(0.95, 0.35, 0.28)},
+		{"name": "Bia do Café", "role": "Desafiante da Loja 1 · Classe C", "poi": "MiniBox", "col": Color(0.96, 0.42, 0.28)},
+		{"name": "Mesa do Bar Rota 88", "role": "Rodízio de rivais C, B, A e S", "poi": "Bar Rota 88", "col": Color(1.0, 0.56, 0.48)},
 	]
 	for ct: Dictionary in contacts:
 		var card: VBoxContainer = _add_phone_card(str(ct["name"]), str(ct["role"]) + "\nStatus: Disponível na cidade", ct["col"])
@@ -1274,23 +1281,49 @@ func _populate_page_settings() -> void:
 
 
 func _populate_page_missions() -> void:
-	if GameState == null:
+	if GameState == null or GameState.profile == null:
 		return
-	var objs: Array[Dictionary] = GameState.get_active_objectives()
-	if objs.is_empty():
-		_add_phone_card("Tudo concluído!", "Todos os objetivos principais da V1 foram completados.", RetroHudTheme.COL_GREEN)
-		return
+	var tutorial: Dictionary = GameState.get_tutorial_objective()
+	if not tutorial.is_empty():
+		var guide: VBoxContainer = _add_phone_card(
+			"%s · %s" % [tutorial["title"], tutorial["progress"]], tutorial["description"], RetroHudTheme.COL_CYAN
+		)
+		var skip := Button.new()
+		skip.text = "Pular tutorial"
+		skip.pressed.connect(func() -> void:
+			var result: Dictionary = GameState.skip_tutorial()
+			if result.get("ok", false):
+				refresh_all()
+				_mark_current_objectives_seen()
+			else:
+				skip.text = str(result.get("reason", "Falha ao salvar. Tente novamente."))
+		)
+		guide.add_child(skip)
 
-	var count_lbl := Label.new()
-	count_lbl.text = "%d objetivo(s) ativo(s)" % objs.size()
-	count_lbl.add_theme_color_override("font_color", RetroHudTheme.COL_CYAN)
-	count_lbl.add_theme_font_size_override("font_size", 13)
-	_subpage_content.add_child(count_lbl)
+	var goal: Dictionary = GameState.get_plaza_goal()
+	_add_phone_card(
+		goal["title"], "%s\n%s" % [goal["description"], goal["progress"]],
+		RetroHudTheme.COL_GREEN if goal["completed"] else RetroHudTheme.COL_GOLD
+	)
 
-	for o: Dictionary in objs:
-		var title: String = "[%s] %s" % [str(o.get("category", "Geral")), str(o.get("title", ""))]
-		var body: String = "%s\nProgresso: %s" % [str(o.get("description", "")), str(o.get("progress", ""))]
-		_add_phone_card(title, body, RetroHudTheme.COL_GOLD)
+	var day := Label.new()
+	day.text = "Dia %d · Missões diárias" % GameState.profile.game_day
+	day.add_theme_color_override("font_color", RetroHudTheme.COL_CYAN)
+	_subpage_content.add_child(day)
+	for mission: Dictionary in GameState.get_daily_missions():
+		var completed: bool = mission["completed"]
+		var payout: String = "+%d moedas %s" % [mission["reward"], "recebidas" if completed else "ao concluir"]
+		_add_phone_card(
+			mission["title"], "%d/%d · %s" % [mission["progress"], mission["target"], payout],
+			RetroHudTheme.COL_GREEN if completed else RetroHudTheme.COL_CYAN
+		)
+
+	for objective: Dictionary in GameState.get_active_objectives():
+		if objective["id"] == goal["id"] or objective["category"] == "Tutorial":
+			continue
+		_add_phone_card(
+			objective["title"], "%s\n%s" % [objective["description"], objective["progress"]], RetroHudTheme.COL_GOLD
+		)
 
 
 func _populate_page_messages() -> void:

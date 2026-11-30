@@ -7,6 +7,11 @@ const SCENE_CITY_HUB: String = "res://scenes/city/city_hub_v3.tscn"
 const SCENE_RACE: String = "res://scenes/race/race_greybox.tscn"
 
 const PlazaRoster = preload("res://scripts/progression/plaza_roster_service.gd")
+const BarRoster = preload("res://scripts/progression/bar_roster_service.gd")
+const DailyMissions = preload("res://scripts/progression/daily_mission_service.gd")
+const TUTORIAL_CAR_ID: String = "car_breeze_c1"
+
+enum TutorialStep { SCAN, LUCAS, PACK, PLAZA, DONE }
 
 const DUPLICATE_SALE_PRICES: Dictionary = {
 	"comum": 15,
@@ -77,6 +82,11 @@ func prepare_continue_state() -> bool:
 	var res: Dictionary = SaveService.load_profile(catalog)
 	if res.get("ok", false):
 		profile = res["profile"] as PlayerProfile
+		if profile.tutorial_step == TutorialStep.SCAN:
+			if profile.races_played > 0 or not profile.has_car(TUTORIAL_CAR_ID):
+				profile.tutorial_step = TutorialStep.DONE
+			else:
+				_update_tutorial_after_scan()
 		pending_race.clear()
 		last_race_report.clear()
 		return true
@@ -105,6 +115,9 @@ func buy_and_open_pack(pack_id: String) -> Dictionary:
 	if result.get("ok", false):
 		if pack != null:
 			_record_transaction("Compra: %s" % pack.display_name, -pack.price)
+		if profile.tutorial_step == TutorialStep.PACK:
+			profile.tutorial_step = TutorialStep.PLAZA
+		_record_mission_progress({"packs": 1})
 		save_now()
 	return result
 
@@ -144,6 +157,29 @@ func _record_transaction(title: String, delta_coins: int) -> void:
 		session_transactions.pop_back()
 
 
+func get_daily_missions() -> Array[Dictionary]:
+	return DailyMissions.get_missions(profile)
+
+
+func _record_mission_progress(events: Dictionary) -> void:
+	for mission: Dictionary in DailyMissions.record_progress(profile, events):
+		var reward: int = mission["reward"]
+		profile.add_coins(reward)
+		_record_transaction("Missão diária (Dia %d): %s" % [profile.game_day, mission["title"]], reward)
+
+
+func sleep_until_tomorrow() -> Dictionary:
+	var previous_day: int = profile.game_day
+	var previous_missions: Dictionary = profile.mission_state
+	profile.advance_day()
+	DailyMissions.reset_for_day(profile)
+	var result: Dictionary = save_now()
+	if not result.get("ok", false):
+		profile.game_day = previous_day
+		profile.mission_state = previous_missions
+	return result
+
+
 func push_inbox_message(sender: String, subject: String, body: String, timestamp: String = "") -> void:
 	inbox_messages.push_front({
 		"sender": sender,
@@ -169,6 +205,76 @@ func mark_all_messages_read() -> void:
 		m["read"] = true
 
 
+func get_tutorial_objective() -> Dictionary:
+	var instruction: String
+	match profile.tutorial_step:
+		TutorialStep.SCAN:
+			instruction = "Digitalize o Breeze C1 no Scanner da garagem."
+		TutorialStep.LUCAS:
+			instruction = "Desafie Lucas na esquina e conclua seu primeiro duelo."
+		TutorialStep.PACK:
+			instruction = "Compre um pacote no Rivals Café (MiniBox)."
+		TutorialStep.PLAZA:
+			instruction = "Visite a Praça Central, onde acontecem as Copas Rivals."
+		_:
+			return {}
+	return {
+		"id": "tutorial_%d" % profile.tutorial_step,
+		"title": "Primeiros passos",
+		"description": instruction,
+		"progress": "%d/4" % (profile.tutorial_step + 1),
+		"completed": false,
+		"category": "Tutorial",
+	}
+
+
+func skip_tutorial() -> Dictionary:
+	return _finish_tutorial()
+
+
+func visit_plaza() -> bool:
+	return profile.tutorial_step == TutorialStep.PLAZA and _finish_tutorial().get("ok", false)
+
+
+func _finish_tutorial() -> Dictionary:
+	var previous_step: int = profile.tutorial_step
+	if previous_step == TutorialStep.DONE:
+		return {"ok": true}
+	profile.tutorial_step = TutorialStep.DONE
+	var result: Dictionary = save_now()
+	if not result.get("ok", false):
+		profile.tutorial_step = previous_step
+	return result
+
+
+func _update_tutorial_after_scan() -> void:
+	if profile.tutorial_step != TutorialStep.SCAN:
+		return
+	for car_id: String in profile.get_scanned_car_ids():
+		var car: CarData = catalog.get_car(car_id)
+		if car != null and car.car_class == "C":
+			profile.tutorial_step = TutorialStep.LUCAS
+			return
+
+
+func get_plaza_goal() -> Dictionary:
+	var pending_classes: Array[String] = []
+	var cups: Array[String] = PlazaRoster.SLOT_CLASSES
+	for cup_class: String in cups:
+		if not profile.trophies.has("championship_plaza_%s" % cup_class.to_lower()):
+			pending_classes.append(cup_class)
+	return {
+		"id": "obj_championship_trophy",
+		"title": "Chegar ao topo da praça",
+		"description": "Vença os campeonatos B, A e S. %s" % (
+			"Todas as Copas conquistadas." if pending_classes.is_empty() else "Faltam: %s." % ", ".join(pending_classes)
+		),
+		"progress": "%d/%d troféus" % [cups.size() - pending_classes.size(), cups.size()],
+		"completed": pending_classes.is_empty(),
+		"category": "Objetivo principal",
+	}
+
+
 func get_active_objectives() -> Array[Dictionary]:
 	## Gera a lista real de missões/objetivos simultâneos a partir do perfil persistente.
 	var list: Array[Dictionary] = []
@@ -179,9 +285,14 @@ func get_active_objectives() -> Array[Dictionary]:
 	var owned_cars_count: int = profile.owned_cars.size()
 	var scanned_count: int = profile.get_scanned_car_ids().size()
 	var unscanned_count: int = profile.get_unscanned_car_ids().size()
-	var total_champs: int = catalog.get_championships().size()
+	var tutorial: Dictionary = get_tutorial_objective()
+	if not tutorial.is_empty():
+		list.append(tutorial)
+	var plaza_goal: Dictionary = get_plaza_goal()
+	if not plaza_goal["completed"]:
+		list.append(plaza_goal)
 
-	if scanned_count == 0:
+	if scanned_count == 0 and tutorial.is_empty():
 		list.append({
 			"id": "obj_first_scan",
 			"title": "Digitalize sua primeira miniatura",
@@ -220,16 +331,6 @@ func get_active_objectives() -> Array[Dictionary]:
 			"category": "Coleção",
 		})
 
-	if total_champs > 0 and profile.trophies.size() < total_champs:
-		list.append({
-			"id": "obj_championship_trophy",
-			"title": "Conquiste o Rivals Cup",
-			"description": "Inscreva-se na Praça Central (8 carrinhos) e vença para ganhar troféus na estante.",
-			"progress": "%d/%d troféus" % [profile.trophies.size(), total_champs],
-			"completed": false,
-			"category": "Campeonato",
-		})
-
 	if owned_cars_count < total_cars and owned_cars_count >= mini(6, total_cars):
 		list.append({
 			"id": "obj_complete_album",
@@ -246,6 +347,7 @@ func get_active_objectives() -> Array[Dictionary]:
 func scan_car(car_id: String) -> Dictionary:
 	var result: Dictionary = profile.scan_car(car_id)
 	if result.get("ok", false):
+		_update_tutorial_after_scan()
 		save_now()
 	return result
 
@@ -254,11 +356,32 @@ func get_active_plaza_rivals() -> Array[RivalData]:
 	return PlazaRoster.get_active_rivals(catalog, profile)
 
 
-func launch_race_against_rival(rival: RivalData, player_car_id: String, player_card_ids: Array[String], return_pos: Vector3) -> Dictionary:
+func get_active_bar_rivals() -> Array[RivalData]:
+	return BarRoster.get_active_rivals(catalog, profile)
+
+
+func launch_race_against_rival(
+	rival: RivalData, player_car_id: String, player_card_ids: Array[String], return_pos: Vector3,
+	bar_track_id: String = ""
+) -> Dictionary:
 	var validation: Dictionary = profile.validate_race_loadout(catalog, rival, player_car_id, player_card_ids)
 	if not validation.get("ok", false):
 		return validation
 
+	var track_id: String = rival.track_id
+	if rival.location_tag == RivalData.BAR_LOCATION:
+		if not get_active_bar_rivals().has(rival):
+			return {"ok": false, "reasons": ["Este rival saiu do rodízio do Bar."]}
+		if not bar_track_id.is_empty():
+			var selected_track: TrackData = catalog.get_track(bar_track_id)
+			if selected_track == null or not catalog.get_duel_tracks().has(selected_track):
+				return {"ok": false, "reasons": ["Escolha uma pista de duelo disponível no Bar."]}
+			track_id = selected_track.id
+	elif not bar_track_id.is_empty():
+		return {"ok": false, "reasons": ["A escolha de pista está disponível no Bar Rota 88."]}
+
+	if get_tree().change_scene_to_file(SCENE_RACE) != OK:
+		return {"ok": false, "reasons": ["Não foi possível carregar a corrida."]}
 	saved_city_player_pos = return_pos
 	has_saved_city_pos = true
 
@@ -266,13 +389,12 @@ func launch_race_against_rival(rival: RivalData, player_car_id: String, player_c
 	pending_race = {
 		"race_id": race_id,
 		"rival_id": rival.id,
-		"track_id": rival.track_id,
+		"track_id": track_id,
 		"is_championship": rival.is_championship,
 		"player_car_id": player_car_id,
 		"player_card_ids": player_card_ids.duplicate(),
 	}
 	last_race_report.clear()
-	get_tree().change_scene_to_file(SCENE_RACE)
 	return {"ok": true, "reasons": []}
 
 
@@ -310,10 +432,25 @@ func complete_pending_race(player_placement: int, used_cards: Dictionary) -> Dic
 		if rival != null and not rival.is_championship:
 			profile.record_rival_result(rival.id, player_won)
 			PlazaRoster.apply_race_result(catalog, profile, rival, player_won)
+			BarRoster.apply_race_result(catalog, profile, rival)
+			if rival.id == "rival_corner_01" and profile.tutorial_step == TutorialStep.LUCAS:
+				profile.tutorial_step = TutorialStep.PLAZA if profile.packs_opened > 0 else TutorialStep.PACK
 		var rname: String = rival.display_name if rival != null else "Rival"
 		var earned: int = int(outcome.get("coins_earned", 0))
 		if earned > 0:
 			_record_transaction("Corrida (%s · %dº)" % [rname, player_placement], earned)
+		var cards_spent: int = 0
+		var spent_cards: Dictionary = outcome.get("spent_cards", {})
+		for amount: int in spent_cards.values():
+			cards_spent += amount
+		var is_duel: bool = rival != null and not rival.is_championship
+		_record_mission_progress({
+			"races": 1,
+			"wins": int(player_won),
+			"duels": int(is_duel),
+			"class_c_duels": int(is_duel and rival.max_class == "C"),
+			"cards_spent": cards_spent,
+		})
 		if player_won:
 			var msg_body: String = "Você venceu %s e recebeu +%d moedas." % [rname, earned]
 			if bool(outcome.get("earned_new_trophy", false)):

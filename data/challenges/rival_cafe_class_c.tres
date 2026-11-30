@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_cafe_class_c"
+display_name = "Bia do Café"
+title_tagline = "No circuito técnico, eu guardo o turbo para a saída da curva."
+location_tag = "Rivals Café"
+max_class = "C"
+track_id = "track_plaza_technical"
+personality = 2
+car_id = "car_pebble_rally"
+card_ids = Array[String](["card_turbo", "card_shield"])
+card_stocks = Array[int]([1, 1])
+; [PROPOSTA] Prêmios iniciais do desafio do café.
+win_reward = 90
+participation_reward = 30
+accent_color = Color(0.96, 0.42, 0.28, 1)

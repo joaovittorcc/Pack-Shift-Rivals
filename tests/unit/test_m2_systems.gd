@@ -42,7 +42,7 @@ func _test_catalog_loaded(catalog: ContentCatalog) -> void:
 	_assert_true(catalog.cards_list.size() == 6, "Esperado 6 cartas, obtido %d." % catalog.cards_list.size())
 	_assert_true(catalog.tracks_by_id.size() == 4, "Esperado 4 pistas, obtido %d." % catalog.tracks_by_id.size())
 	_assert_true(catalog.packs_list.size() == 7, "Esperado 7 pacotes, obtido %d." % catalog.packs_list.size())
-	_assert_true(catalog.rivals_list.size() == 19, "Esperado 19 desafios/campeonatos, obtido %d." % catalog.rivals_list.size())
+	_assert_true(catalog.rivals_list.size() == 21, "Esperado 21 desafios/campeonatos, obtido %d." % catalog.rivals_list.size())
 	print("  OK")
 
 
@@ -51,17 +51,18 @@ func _test_scan_required_before_race(catalog: ContentCatalog) -> void:
 	var prof := PlayerProfile.create_new()
 	var rival: RivalData = catalog.get_rival("rival_corner_01")
 
-	var before_scan: Dictionary = prof.validate_race_loadout(catalog, rival, PlayerProfile.INITIAL_CAR_ID, ["card_turbo"])
+	var car_id: String = "car_breeze_c1"
+	var before_scan: Dictionary = prof.validate_race_loadout(catalog, rival, car_id, ["card_turbo"])
 	_assert_true(not before_scan["ok"], "Carro não escaneado não pode entrar na corrida.")
 
-	var scan_res: Dictionary = prof.scan_car(PlayerProfile.INITIAL_CAR_ID)
+	var scan_res: Dictionary = prof.scan_car(car_id)
 	_assert_true(scan_res["ok"], "Primeiro scan deve ter sucesso.")
-	_assert_true(prof.is_scanned(PlayerProfile.INITIAL_CAR_ID), "Carro deve ficar escaneado permanentemente.")
+	_assert_true(prof.is_scanned(car_id), "Carro deve ficar escaneado permanentemente.")
 
-	var dup_scan: Dictionary = prof.scan_car(PlayerProfile.INITIAL_CAR_ID)
+	var dup_scan: Dictionary = prof.scan_car(car_id)
 	_assert_true(not dup_scan["ok"], "Scan duplicado do mesmo carro deve ser recusado.")
 
-	var after_scan: Dictionary = prof.validate_race_loadout(catalog, rival, PlayerProfile.INITIAL_CAR_ID, ["card_turbo", "card_missile"])
+	var after_scan: Dictionary = prof.validate_race_loadout(catalog, rival, car_id, ["card_turbo", "card_missile"])
 	_assert_true(after_scan["ok"], "Carro escaneado + cartas válidas deve ser aceito.")
 	print("  OK")
 
@@ -101,7 +102,7 @@ func _test_pack_purchase_and_insufficient_funds(catalog: ContentCatalog) -> void
 func _test_class_restriction_validation(catalog: ContentCatalog) -> void:
 	print("- [4/6] Regra de classe bloqueia carro acima do teto da prova...")
 	var prof := PlayerProfile.create_new()
-	var rival: RivalData = catalog.get_rival("rival_corner_01") # max_class = B
+	var rival: RivalData = catalog.get_rival("rival_port_02") # max_class = B
 
 	var s_car := CarData.new()
 	s_car.id = "car_test_s"

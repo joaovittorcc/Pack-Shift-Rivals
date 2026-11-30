@@ -151,6 +151,8 @@ func _run() -> void:
 		profile.add_car(c.id, 2)
 		profile.scan_car(c.id)
 	profile.races_won = 5
+	profile.races_played = 5
+	gs.call("skip_tutorial")
 	for ch: RivalData in catalog.get_championships():
 		if not profile.trophies.has(ch.id):
 			profile.trophies.append(ch.id)
