@@ -371,8 +371,10 @@ func _build_city_v3_geometry() -> void:
 	_rivals_cafe.position = RIVALS_CAFE_WORLD_POS
 	_rivals_cafe.rotation.y = RIVALS_CAFE_WORLD_YAW
 	_city_root.add_child(_rivals_cafe)
+	_apply_small_prop_culling(_rivals_cafe, 1.8, 48.0)
 	var house: Node3D = HOUSE_FINISH.instantiate() as Node3D
 	_city_root.add_child(house)
+	_apply_small_prop_culling(house, 1.8, 48.0)
 	_display_mounts = house.find_child("SuportesExposicao", true, false) as Node3D
 	var house_base: MeshInstance3D = house.find_child("CasaPrincipalBase", true, false) as MeshInstance3D
 	_process_glb_node(house_base, ["CasaPrincipalBase"])
@@ -398,6 +400,19 @@ func _build_city_v3_geometry() -> void:
 			cs.shape = bx
 			cs.position = Vector3(float(c_arr[0]), float(c_arr[1]), float(c_arr[2]))
 			edif_body.add_child(cs)
+
+
+func _apply_small_prop_culling(node: Node, max_diag: float, vis_end: float) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var nm: String = String(mi.name)
+		if mi.mesh != null and nm != "CasaPrincipalBase" and nm != "CasaPrincipalColisao" and not nm.begins_with("Prop_Porta") and not nm.begins_with("Prop_Portao") and not nm.begins_with("Letreiro"):
+			var diag: float = mi.mesh.get_aabb().size.length()
+			if diag <= max_diag:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = vis_end
+	for child: Node in node.get_children():
+		_apply_small_prop_culling(child, max_diag, vis_end)
 
 
 func _add_house_stair_collision() -> void:
@@ -520,6 +535,10 @@ func _prepare_plaza_v4_node(node: Node) -> void:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		for surf_idx: int in range(mi.mesh.get_surface_count()):
 			mi.set_surface_override_material(surf_idx, _polish_plaza_v4_material(mi.get_active_material(surf_idx)))
+		if mi.name == "PV4_01_PISO":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif mi.name == "PV4_11_MOBILIARIO":
+			mi.visibility_range_end = 135.0
 		mi.create_trimesh_collision()
 	for child: Node in node.get_children():
 		_prepare_plaza_v4_node(child)

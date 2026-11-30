@@ -59,6 +59,13 @@ static var skip_plaza_lot: bool = false
 static var skip_rects: Array[Rect2] = []
 static var _scene_cache: Dictionary = {}
 static var _ground_space: PhysicsDirectSpaceState3D = null
+static var _batch_queues: Dictionary = {}
+
+## Props pequenos/planos que não precisam projetar sombra direcional (SSAO já ancora no piso).
+const NO_SHADOW_PROPS: Array[String] = [
+	P_STEAM_GRATE, P_MANHOLE, P_BOLLARD, P_AC_UNIT,
+	P_TRASH_BAG, P_DEBRIS_PAPERS, K_CONE, K_WORK_LIGHT,
+]
 
 
 static func populate(city_root: Node3D, manifest: Dictionary) -> Dictionary:
@@ -67,6 +74,7 @@ static func populate(city_root: Node3D, manifest: Dictionary) -> Dictionary:
 	city_root.add_child(holder)
 
 	_scene_cache.clear()
+	_batch_queues.clear()
 	_ground_space = city_root.get_world_3d().direct_space_state if city_root.is_inside_tree() else null
 	_place_nyc_steam_grates_and_manholes(holder)
 	_place_street_furniture_and_traffic_signs(holder)
@@ -75,6 +83,7 @@ static func populate(city_root: Node3D, manifest: Dictionary) -> Dictionary:
 	if not skip_plaza_lot:
 		_place_legacy_plaza_flowers(holder)
 	_place_building_ac_units(holder, manifest)
+	_flush_prop_batches(holder)
 	var light_res: Dictionary = CityV3CozyLighting.setup(holder, city_root, manifest)
 	_ground_space = null
 	var air_particles: GPUParticles3D = _create_ambient_air_particles(city_root)
@@ -102,32 +111,88 @@ static func _snap_ground_pos(pos: Vector3, max_ground_y: float = 0.68) -> Vector
 
 
 static func _spawn(parent: Node3D, path: String, pos: Vector3, yaw: float = 0.0, scale_f: float = 1.0) -> Node3D:
+	# Converte transform local do parent para o espaço do CityLivingProps (suporta sub-grupos como obras)
+	var local_xf := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_f), pos)
+	var world_xf: Transform3D = local_xf
+	if parent != null and parent.name != "CityLivingProps":
+		world_xf = parent.transform * local_xf
+	var world_pos: Vector3 = world_xf.origin
 	# A Praça V4 traz vegetação e mobiliário próprios: nada de props avulsos dentro do lote dela.
 	if skip_plaza_lot or not skip_rects.is_empty():
-		var world_pos: Vector3 = parent.global_transform * pos if parent.is_inside_tree() else pos
 		if skip_plaza_lot and CityHubV3Controller.is_inside_plaza_lot(world_pos):
 			return null
 		for r: Rect2 in skip_rects:
 			if r.has_point(Vector2(world_pos.x, world_pos.z)):
 				return null
-	var packed: PackedScene = _scene_cache.get(path) as PackedScene
-	if packed == null:
-		if not ResourceLoader.exists(path):
-			return null
-		packed = load(path) as PackedScene
-		if packed == null:
-			return null
-		_scene_cache[path] = packed
+	if not _batch_queues.has(path):
+		_batch_queues[path] = []
+	(_batch_queues[path] as Array).append(world_xf)
+	return null
 
-	var inst: Node = packed.instantiate()
-	if not (inst is Node3D):
-		return null
-	var n: Node3D = inst as Node3D
-	n.position = pos
-	n.rotation.y = yaw
-	n.scale = Vector3.ONE * scale_f
-	parent.add_child(n)
-	return n
+
+static func _flush_prop_batches(holder: Node3D) -> void:
+	for path: String in _batch_queues.keys():
+		var xforms: Array = _batch_queues[path] as Array
+		if xforms.is_empty() or not ResourceLoader.exists(path):
+			continue
+		var packed: PackedScene = _scene_cache.get(path) as PackedScene
+		if packed == null:
+			packed = load(path) as PackedScene
+			if packed == null:
+				continue
+			_scene_cache[path] = packed
+		var inst: Node = packed.instantiate()
+		var mesh_entries: Array[Dictionary] = []
+		_collect_mesh_entries(inst, Transform3D.IDENTITY, mesh_entries)
+		inst.free()
+		if mesh_entries.is_empty():
+			continue
+
+		var cast_shadow_mode: GeometryInstance3D.ShadowCastingSetting = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if NO_SHADOW_PROPS.has(path)
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		)
+		var vis_end: float = _prop_visibility_range(path)
+		var base_name: String = path.get_file().get_basename()
+
+		for m_i: int in range(mesh_entries.size()):
+			var entry: Dictionary = mesh_entries[m_i]
+			var mesh_res: Mesh = entry["mesh"] as Mesh
+			var rel_xf: Transform3D = entry["xform"] as Transform3D
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = mesh_res
+			mm.instance_count = xforms.size()
+			for idx: int in range(xforms.size()):
+				mm.set_instance_transform(idx, (xforms[idx] as Transform3D) * rel_xf)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "MMProp_%s_%d" % [base_name, m_i]
+			mmi.multimesh = mm
+			mmi.cast_shadow = cast_shadow_mode
+			mmi.visibility_range_end = vis_end
+			holder.add_child(mmi)
+	_batch_queues.clear()
+
+
+static func _collect_mesh_entries(node: Node, parent_xf: Transform3D, out: Array[Dictionary]) -> void:
+	var cur_xf: Transform3D = parent_xf
+	if node is Node3D:
+		cur_xf = parent_xf * (node as Node3D).transform
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			out.append({"mesh": mi.mesh, "xform": cur_xf})
+	for child: Node in node.get_children():
+		_collect_mesh_entries(child, cur_xf, out)
+
+
+static func _prop_visibility_range(path: String) -> float:
+	if path in [P_DEBRIS_PAPERS, P_MANHOLE, P_STEAM_GRATE, K_CONE]:
+		return 75.0
+	if path in [P_BOLLARD, P_AC_UNIT, P_TRASH_BAG, P_TRASH_BIN, K_TRASHCAN]:
+		return 95.0
+	return 130.0
 
 
 # --- 1. GRADES ESTILO NOVA YORK SOLTANDO VAPOR + BUEIROS ---
@@ -195,6 +260,7 @@ static func _place_nyc_steam_grates_and_manholes(parent: Node3D) -> void:
 		p.lifetime = 2.8
 		p.preprocess = 1.6
 		p.visibility_aabb = AABB(Vector3(-2.5, -0.5, -2.5), Vector3(5.0, 6.0, 5.0))
+		p.visibility_range_end = 78.0
 		p.draw_pass_1 = quad
 
 		var pm := ParticleProcessMaterial.new()

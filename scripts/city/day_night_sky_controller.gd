@@ -186,7 +186,9 @@ var _night_lights: Array[OmniLight3D] = []
 var _night_lamp_mats: Array[StandardMaterial3D] = []
 ## Materiais de janelas/vitrines que brilham quente à noite e ficam sutis de dia: {"mat", "day", "night"}.
 var _night_window_mats: Array[Dictionary] = []
-var _cloud_clusters: Array[Dictionary] = []
+## Nuvens 3D agrupadas em um único MultiMeshInstance3D (1 draw call em vez de ~880).
+var _cloud_multimesh: MultiMesh = null
+var _cloud_puffs: Array[Dictionary] = []
 var _cloud_3d_mat: ShaderMaterial
 var _cloud_clock: float = 0.0
 var _sun_shafts_mat: ShaderMaterial
@@ -206,12 +208,16 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_cloud_clock += delta
-	for cl: Dictionary in _cloud_clusters:
-		var node: Node3D = cl["node"] as Node3D
-		if is_instance_valid(node):
-			node.position.x += float(cl["speed"]) * delta
-			if node.position.x > 290.0:
-				node.position.x = -290.0
+	if _cloud_multimesh != null and not _cloud_puffs.is_empty():
+		for i: int in range(_cloud_puffs.size()):
+			var pf: Dictionary = _cloud_puffs[i]
+			var cx: float = float(pf["cx"]) + float(pf["speed"]) * delta
+			if cx > 290.0:
+				cx = -290.0
+			pf["cx"] = cx
+			var basis: Basis = pf["basis"] as Basis
+			var origin: Vector3 = pf["offset"] as Vector3 + Vector3(cx, float(pf["cy"]), float(pf["cz"]))
+			_cloud_multimesh.set_instance_transform(i, Transform3D(basis, origin))
 	if not cycle_paused:
 		var next_time: float = time_of_day + (24.0 / DAY_DURATION_SECONDS) * delta
 		if next_time >= 24.0:
@@ -326,15 +332,14 @@ func _build_sky_and_sun() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "DynamicSunLight"
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	# 2 splits com blend suave: corta quase pela metade as draw calls de sombra mantendo sombras limpas e macias.
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_blend_splits = true
-	_sun.shadow_blur = 2.85
+	_sun.shadow_blur = 2.65
 	_sun.shadow_bias = 0.045
 	_sun.shadow_normal_bias = 1.15
-	_sun.directional_shadow_max_distance = 135.0
-	_sun.directional_shadow_split_1 = 0.09
-	_sun.directional_shadow_split_2 = 0.24
-	_sun.directional_shadow_split_3 = 0.52
+	_sun.directional_shadow_max_distance = 102.0
+	_sun.directional_shadow_split_1 = 0.24
 	_sun.directional_shadow_fade_start = 0.84
 	add_child(_sun)
 
@@ -406,10 +411,6 @@ func _build_sky_and_sun() -> void:
 func _build_3d_cartoon_clouds() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var cloud_root := Node3D.new()
-	cloud_root.name = "LowCartoonClouds3D"
-	add_child(cloud_root)
-
 	var sh := Shader.new()
 	sh.code = CLOUD_3D_SHADER_CODE
 	_cloud_3d_mat = ShaderMaterial.new()
@@ -418,43 +419,55 @@ func _build_3d_cartoon_clouds() -> void:
 	var puff_mesh := SphereMesh.new()
 	puff_mesh.radius = 1.0
 	puff_mesh.height = 1.65
-	puff_mesh.radial_segments = 16
-	puff_mesh.rings = 8
+	puff_mesh.radial_segments = 14
+	puff_mesh.rings = 7
+	puff_mesh.material = _cloud_3d_mat
 
+	_cloud_puffs.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4042
-	for c_idx: int in range(110):
-		var cluster := Node3D.new()
-		cluster.name = "CartoonCloud_%02d" % c_idx
-		# Muitas nuvens cartunescas unificadas espalhadas por todo o céu e baixas sobre a cidade
+	for _c_idx: int in range(110):
 		var cx: float = rng.randf_range(-285.0, 285.0)
 		var cz: float = rng.randf_range(-280.0, 280.0)
 		var cy: float = rng.randf_range(34.0, 72.0)
-		cluster.position = Vector3(cx, cy, cz)
-		cluster.rotation.y = rng.randf_range(-0.55, 0.55)
-		cloud_root.add_child(cluster)
-
+		var yaw: float = rng.randf_range(-0.55, 0.55)
+		var rot_y := Basis(Vector3.UP, yaw)
 		var puff_count: int = rng.randi_range(5, 11)
 		var spread: float = rng.randf_range(7.5, 18.5)
 		var cluster_scale: float = rng.randf_range(0.75, 1.32)
+		var speed: float = rng.randf_range(0.8, 1.9)
 		for p_i: int in range(puff_count):
-			var puff := MeshInstance3D.new()
-			puff.mesh = puff_mesh
-			puff.material_override = _cloud_3d_mat
-			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var t_idx: float = float(p_i) / float(puff_count - 1)
 			var px: float = ((t_idx - 0.5) * spread * 1.45 + rng.randf_range(-1.8, 1.8)) * cluster_scale
 			var pz: float = rng.randf_range(-spread * 0.36, spread * 0.36) * cluster_scale
 			var py: float = ((1.0 - absf(t_idx - 0.5) * 1.65) * 2.8 + rng.randf_range(-0.5, 1.0)) * cluster_scale
 			var r_scale: float = rng.randf_range(3.9, 7.8) * (1.18 if (p_i >= 2 and p_i <= puff_count - 3) else 0.80) * cluster_scale
-			puff.position = Vector3(px, py, pz)
-			puff.scale = Vector3(r_scale * 1.18, r_scale * 0.92, r_scale)
-			cluster.add_child(puff)
+			var local_offset: Vector3 = rot_y * Vector3(px, py, pz)
+			var basis: Basis = rot_y.scaled(Vector3(r_scale * 1.18, r_scale * 0.92, r_scale))
+			_cloud_puffs.append({
+				"cx": cx,
+				"cy": cy,
+				"cz": cz,
+				"speed": speed,
+				"offset": local_offset,
+				"basis": basis,
+			})
 
-		_cloud_clusters.append({
-			"node": cluster,
-			"speed": rng.randf_range(0.8, 1.9),
-		})
+	_cloud_multimesh = MultiMesh.new()
+	_cloud_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_cloud_multimesh.mesh = puff_mesh
+	_cloud_multimesh.instance_count = _cloud_puffs.size()
+	for i: int in range(_cloud_puffs.size()):
+		var pf: Dictionary = _cloud_puffs[i]
+		var origin: Vector3 = (pf["offset"] as Vector3) + Vector3(float(pf["cx"]), float(pf["cy"]), float(pf["cz"]))
+		_cloud_multimesh.set_instance_transform(i, Transform3D(pf["basis"] as Basis, origin))
+
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "LowCartoonClouds3D"
+	mmi.multimesh = _cloud_multimesh
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.extra_cull_margin = 64.0
+	add_child(mmi)
 
 
 func _apply_time_of_day() -> void:

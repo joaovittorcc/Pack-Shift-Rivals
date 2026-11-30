@@ -536,11 +536,19 @@ static func _build_multimesh_batch(key: String, xforms: Array) -> MultiMeshInsta
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "MM_%s" % key
 	mmi.multimesh = mm
-	# Sombras ativas nas árvores, arbustos e vasos; tufos baixos de grama dispensam sombra para mais FPS
-	if key.begins_with("grass") or key.begins_with("flower"):
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:
+	# Sombras direcionais nas árvores; arbustos/vasos/flores/gramas usam SSAO (ganho alto de FPS sem perda visual)
+	if key.begins_with("tree"):
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mmi.visibility_range_end = 195.0
+	elif key.begins_with("bush"):
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 120.0
+	elif key.begins_with("pot"):
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 105.0
+	else:
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 82.0
 	return mmi
 
 
