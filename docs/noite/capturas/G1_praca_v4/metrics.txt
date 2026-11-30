@@ -1,0 +1,5 @@
+out_dir=docs/noite/capturas/G1_praca_v4
+display_driver=Windows
+bench_01_praca_aerea: fps=147.4 avg_ms=6.78 draw_calls=2203 objects=2515 primitives=1816908
+bench_02_praca_entrada_sul: fps=144.1 avg_ms=6.94 draw_calls=2198 objects=2635 primitives=2239300
+bench_05_avenida_lojas: fps=125.0 avg_ms=8.00 draw_calls=4194 objects=4718 primitives=2613997

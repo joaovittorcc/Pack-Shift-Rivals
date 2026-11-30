@@ -1,0 +1,5 @@
+out_dir=docs/noite/capturas/G3_vegetacao_cidade
+display_driver=Windows
+bench_01_praca_aerea: fps=143.3 avg_ms=6.98 draw_calls=2386 objects=2691 primitives=1845210
+bench_02_praca_entrada_sul: fps=144.1 avg_ms=6.94 draw_calls=2436 objects=2872 primitives=2291214
+bench_05_avenida_lojas: fps=121.3 avg_ms=8.24 draw_calls=4466 objects=4975 primitives=3091153

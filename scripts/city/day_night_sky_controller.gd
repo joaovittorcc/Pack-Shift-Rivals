@@ -11,13 +11,13 @@ const DAY_DURATION_SECONDS: float = 300.0 # 5 minutos = ciclo completo de 24h
 const SKY_SHADER_CODE: String = """
 shader_type sky;
 
-uniform vec3 day_top_color : source_color = vec3(0.27, 0.52, 0.83);
-uniform vec3 day_horizon_color : source_color = vec3(0.76, 0.86, 0.95);
-uniform vec3 sunset_top_color : source_color = vec3(0.24, 0.23, 0.50);
-uniform vec3 sunset_horizon_color : source_color = vec3(1.0, 0.58, 0.36);
-uniform vec3 night_top_color : source_color = vec3(0.001, 0.0015, 0.004);
-uniform vec3 night_horizon_color : source_color = vec3(0.006, 0.009, 0.022);
-uniform vec3 ground_color : source_color = vec3(0.24, 0.34, 0.22);
+uniform vec3 day_top_color : source_color = vec3(0.24, 0.52, 0.86);
+uniform vec3 day_horizon_color : source_color = vec3(0.84, 0.90, 0.96);
+uniform vec3 sunset_top_color : source_color = vec3(0.20, 0.24, 0.54);
+uniform vec3 sunset_horizon_color : source_color = vec3(1.0, 0.56, 0.30);
+uniform vec3 night_top_color : source_color = vec3(0.004, 0.007, 0.018);
+uniform vec3 night_horizon_color : source_color = vec3(0.018, 0.028, 0.062);
+uniform vec3 ground_color : source_color = vec3(0.22, 0.32, 0.19);
 
 uniform float day_factor : hint_range(0.0, 1.0) = 1.0;
 uniform float sunset_factor : hint_range(0.0, 1.0) = 0.0;
@@ -184,6 +184,8 @@ var _env: Environment
 var _sky_mat: ShaderMaterial
 var _night_lights: Array[OmniLight3D] = []
 var _night_lamp_mats: Array[StandardMaterial3D] = []
+## Materiais de janelas/vitrines que brilham quente à noite e ficam sutis de dia: {"mat", "day", "night"}.
+var _night_window_mats: Array[Dictionary] = []
 var _cloud_clusters: Array[Dictionary] = []
 var _cloud_3d_mat: ShaderMaterial
 var _cloud_clock: float = 0.0
@@ -310,14 +312,30 @@ func register_night_emissive_material(mat: StandardMaterial3D) -> void:
 		_night_lamp_mats.append(mat)
 
 
+func register_night_window_material(mat: StandardMaterial3D, day_energy: float = 0.08, night_energy: float = 2.2) -> void:
+	if mat == null:
+		return
+	for item: Dictionary in _night_window_mats:
+		if item["mat"] == mat:
+			return
+	_night_window_mats.append({"mat": mat, "day": day_energy, "night": night_energy})
+	_apply_time_of_day()
+
+
 func _build_sky_and_sun() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "DynamicSunLight"
 	_sun.shadow_enabled = true
-	_sun.shadow_blur = 2.4
-	_sun.shadow_bias = 0.065
-	_sun.directional_shadow_max_distance = 105.0
-	_sun.directional_shadow_split_1 = 0.07
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun.directional_shadow_blend_splits = true
+	_sun.shadow_blur = 2.85
+	_sun.shadow_bias = 0.045
+	_sun.shadow_normal_bias = 1.15
+	_sun.directional_shadow_max_distance = 135.0
+	_sun.directional_shadow_split_1 = 0.09
+	_sun.directional_shadow_split_2 = 0.24
+	_sun.directional_shadow_split_3 = 0.52
+	_sun.directional_shadow_fade_start = 0.84
 	add_child(_sun)
 
 	var sky := Sky.new()
@@ -335,41 +353,46 @@ func _build_sky_and_sun() -> void:
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.86, 0.78, 0.68, 1.0)
-	_env.ambient_light_energy = 0.52
+	_env.ambient_light_color = Color(0.84, 0.77, 0.67, 1.0)
+	_env.ambient_light_energy = 0.44
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 0.92
+	_env.tonemap_exposure = 0.96
+	# SSAO calibrado (G4): sombras de contato macias sob bancos, vasos, árvores e meios-fios sem escurecer demais.
 	_env.ssao_enabled = true
-	_env.ssao_radius = 0.68
-	_env.ssao_intensity = 0.92
-	_env.ssao_light_affect = 0.12
+	_env.ssao_radius = 0.86
+	_env.ssao_intensity = 1.28
+	_env.ssao_power = 1.45
+	_env.ssao_detail = 0.48
+	_env.ssao_horizon = 0.06
+	_env.ssao_sharpness = 0.94
+	_env.ssao_light_affect = 0.16
 	_env.ssil_enabled = false
 	_env.glow_enabled = true
-	_env.glow_intensity = 0.44
-	_env.glow_bloom = 0.14
-	_env.glow_hdr_threshold = 0.88
+	_env.glow_intensity = 0.48
+	_env.glow_bloom = 0.15
+	_env.glow_hdr_threshold = 0.90
 	_env.adjustment_enabled = true
-	_env.adjustment_brightness = 1.03
-	_env.adjustment_contrast = 1.0
-	_env.adjustment_saturation = 0.94
+	_env.adjustment_brightness = 1.02
+	_env.adjustment_contrast = 1.04
+	_env.adjustment_saturation = 1.02
 	_env.fog_enabled = true
 	_env.fog_sky_affect = 0.0
-	_env.fog_density = 0.0013
-	# Filtro de cor quente (LUT 1D): meios-tons e altas luzes puxados para âmbar/creme, sombras sem azul.
+	_env.fog_density = 0.0008
+	# Filtro de cor quente (LUT 1D): meios-tons acolhedores, altas luzes douradas, sombras limpas e ricas.
 	var grade := Gradient.new()
 	grade.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	grade.colors = PackedColorArray([Color(0.035, 0.022, 0.028), Color(0.545, 0.49, 0.425), Color(1.0, 0.955, 0.86)])
+	grade.colors = PackedColorArray([Color(0.022, 0.016, 0.024), Color(0.535, 0.488, 0.432), Color(1.0, 0.96, 0.875)])
 	var lut := GradientTexture1D.new()
 	lut.gradient = grade
 	lut.width = 256
 	_env.adjustment_color_correction = lut
-	# Neblina volumétrica leve: mostra os feixes do sol entre prédios/árvores e o cone dos refletores.
+	# Neblina volumétrica sutil: valoriza feixes de sol e cones de luz sem lavar o horizonte.
 	_env.volumetric_fog_enabled = true
-	_env.volumetric_fog_density = 0.0045
-	_env.volumetric_fog_albedo = Color(1.0, 0.9, 0.78, 1.0)
-	_env.volumetric_fog_anisotropy = 0.5
-	_env.volumetric_fog_length = 72.0
-	_env.volumetric_fog_detail_spread = 1.6
+	_env.volumetric_fog_density = 0.0020
+	_env.volumetric_fog_albedo = Color(1.0, 0.91, 0.78, 1.0)
+	_env.volumetric_fog_anisotropy = 0.58
+	_env.volumetric_fog_length = 78.0
+	_env.volumetric_fog_detail_spread = 1.7
 	_env.volumetric_fog_ambient_inject = 0.0
 	_env.volumetric_fog_sky_affect = 0.0
 	_sun.light_volumetric_fog_energy = 1.0
@@ -446,38 +469,37 @@ func _apply_time_of_day() -> void:
 	var night_f: float = 1.0 - smoothstep(-0.18, 0.14, sun_height)
 	var sunset_f: float = clampf(1.0 - absf(sun_height - 0.06) / 0.26, 0.0, 1.0)
 
-	# Rotaciona o DirectionalLight3D no céu (estilo cozy suave, com luz dourada relaxante)
+	# Rotaciona o DirectionalLight3D no céu (estilo cozy: manhã fresca, fim de tarde dourado quente, noite serena)
 	if sun_height >= -0.05:
-		var pitch_deg: float = -clampf(rad_to_deg(asin(clampf(sun_height, 0.04, 1.0))) * 0.72, 6.0, 60.0)
+		var pitch_deg: float = -clampf(rad_to_deg(asin(clampf(sun_height, 0.04, 1.0))) * 0.72, 7.5, 58.0)
 		var yaw_deg: float = lerpf(158.0, 304.0, clampf((time_of_day - 6.0) / 12.0, 0.0, 1.0))
 		_sun.rotation_degrees = Vector3(pitch_deg, yaw_deg, 0.0)
-		var day_col := Color(1.0, 0.86, 0.68, 1.0)
-		var sunset_col := Color(1.0, 0.66, 0.38, 1.0)
-		_sun.light_color = day_col.lerp(sunset_col, sunset_f * 0.85)
-		_sun.light_energy = lerpf(0.26, 1.1, day_f) * (1.0 - sunset_f * 0.14)
+		var day_col := Color(1.0, 0.91, 0.76, 1.0)
+		var sunset_col := Color(1.0, 0.65, 0.34, 1.0)
+		_sun.light_color = day_col.lerp(sunset_col, sunset_f * 0.90)
+		_sun.light_energy = lerpf(0.32, 1.32, day_f) * (1.0 + sunset_f * 0.08)
 	else:
-		# Luar suave sem lavar o preto do céu noturno
+		# Luar suave azulado para dar silhueta limpa às árvores e prédios sem lavar o céu noturno
 		_sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
-		_sun.light_color = Color(0.62, 0.72, 0.96, 1.0)
-		_sun.light_energy = 0.22
+		_sun.light_color = Color(0.56, 0.68, 0.95, 1.0)
+		_sun.light_energy = 0.25
 
-	# Ambiente + Neblina aconchegantes (sombras macias de dia, breu estrelado limpo à noite)
-	var amb_day := Color(0.86, 0.78, 0.68, 1.0)  # luz ambiente quente (cozy), sem o lilás lavado
-	var amb_sunset := Color(0.84, 0.56, 0.44, 1.0)
-	var amb_night := Color(0.11, 0.14, 0.24, 1.0)
-	_env.ambient_light_color = amb_night.lerp(amb_day, day_f).lerp(amb_sunset, sunset_f * 0.8)
-	_env.ambient_light_energy = lerpf(0.36, 0.54, day_f)
-	_env.tonemap_exposure = lerpf(0.88, 0.92, day_f)
-	_env.fog_density = lerpf(0.00055, 0.0013, day_f) + sunset_f * 0.0004
-	var fog_day := Color(0.92, 0.86, 0.78, 1.0)  # névoa de fim de tarde
-	var fog_sunset := Color(0.96, 0.62, 0.42, 1.0)
-	var fog_night := Color(0.008, 0.012, 0.026, 1.0)
-	_env.fog_light_color = fog_night.lerp(fog_day, day_f).lerp(fog_sunset, sunset_f * 0.78)
-	# Feixes mais marcados de manhã/fim de tarde; à noite a neblina segura o halo dos postes.
-	_env.volumetric_fog_density = lerpf(0.0035, 0.0022, day_f) + sunset_f * 0.004
-	# Luar não deve virar um halo gigante na neblina
-	_sun.light_volumetric_fog_energy = lerpf(0.2, 1.0, day_f)
-	_env.volumetric_fog_albedo = Color(1.0, 0.9, 0.78, 1.0).lerp(Color(1.0, 0.74, 0.55, 1.0), sunset_f)
+	# Ambiente + Neblina calibrados (sem lavar os verdes profundos nem o horizonte no pôr do sol)
+	var amb_day := Color(0.84, 0.79, 0.72, 1.0)
+	var amb_sunset := Color(0.76, 0.50, 0.40, 1.0)
+	var amb_night := Color(0.11, 0.14, 0.25, 1.0)
+	_env.ambient_light_color = amb_night.lerp(amb_day, day_f).lerp(amb_sunset, sunset_f * 0.78)
+	_env.ambient_light_energy = lerpf(0.30, 0.44, day_f) * (1.0 - sunset_f * 0.08)
+	_env.tonemap_exposure = lerpf(0.92, 0.96, day_f)
+	_env.fog_density = lerpf(0.00045, 0.00072, day_f) + sunset_f * 0.00032
+	var fog_day := Color(0.88, 0.86, 0.80, 1.0)
+	var fog_sunset := Color(0.95, 0.60, 0.36, 1.0)
+	var fog_night := Color(0.016, 0.024, 0.052, 1.0)
+	_env.fog_light_color = fog_night.lerp(fog_day, day_f).lerp(fog_sunset, sunset_f * 0.82)
+	# Neblina volumétrica leve de dia, dourada sutil no fim de tarde, e macia à noite nos postes
+	_env.volumetric_fog_density = lerpf(0.0024, 0.0014, day_f) + sunset_f * 0.0020
+	_sun.light_volumetric_fog_energy = lerpf(0.18, 0.95, day_f) + sunset_f * 0.45
+	_env.volumetric_fog_albedo = Color(1.0, 0.92, 0.80, 1.0).lerp(Color(1.0, 0.70, 0.46, 1.0), sunset_f)
 	_day_f = day_f
 
 	# Atualiza uniforms do shader do céu + nuvens em movimento
@@ -487,11 +509,11 @@ func _apply_time_of_day() -> void:
 		_sky_mat.set_shader_parameter("night_factor", night_f)
 		_sky_mat.set_shader_parameter("cloud_time", _cloud_clock)
 
-	# Acende suavemente os postes de rua e materiais emissivos ao anoitecer
-	var street_strength: float = smoothstep(0.18, 0.65, night_f + sunset_f * 0.35)
+	# Acende suavemente os postes de rua, vitrines e materiais emissivos ao entardecer/anoitecer
+	var street_strength: float = smoothstep(0.14, 0.62, night_f + sunset_f * 0.42)
 	for l: OmniLight3D in _night_lights:
 		if is_instance_valid(l):
-			l.light_energy = street_strength * 2.6
+			l.light_energy = street_strength * 3.1
 			l.visible = street_strength > 0.02
 
 	for ml: Dictionary in _mood_lights:
@@ -507,7 +529,12 @@ func _apply_time_of_day() -> void:
 
 	for m: StandardMaterial3D in _night_lamp_mats:
 		if is_instance_valid(m):
-			m.emission_energy_multiplier = lerpf(0.35, 3.2, street_strength)
+			m.emission_energy_multiplier = lerpf(0.32, 3.6, street_strength)
+
+	for wm: Dictionary in _night_window_mats:
+		var wmat: StandardMaterial3D = wm["mat"] as StandardMaterial3D
+		if is_instance_valid(wmat):
+			wmat.emission_energy_multiplier = lerpf(float(wm["day"]), float(wm["night"]), street_strength)
 
 	if _cloud_3d_mat != null:
 		var top_day := Color(1.0, 0.985, 0.955, 1.0)
