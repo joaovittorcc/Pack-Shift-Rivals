@@ -1,0 +1,5 @@
+out_dir=docs/noite/capturas/R2_G5_mural_vagas
+display_driver=Windows
+bench_01_praca_aerea: fps=143.6 avg_ms=6.96 draw_calls=1869 objects=2069 primitives=1383114
+bench_02_praca_entrada_sul: fps=143.6 avg_ms=6.97 draw_calls=1742 objects=1799 primitives=1510810
+bench_05_avenida_lojas: fps=125.0 avg_ms=8.00 draw_calls=3141 objects=3263 primitives=2242201

@@ -118,3 +118,108 @@ Worktree: `C:\Users\Evojota\dev\Godot\PSR-noite-antigravity`
   - Na integração final, atualizar `vault/vault.md` e `docs/BACKLOG.md` com o resumo visual G1–G4 e decidir se `scripts/city/capture_night_shift_views.gd` permanece como ferramenta utilitária de QA ou é movido/removido após a revisão da manhã.
 
 TURNO_G1_G4_CONCLUIDO
+
+---
+
+## Rodada 2 — A1: Piso e Cerejeiras Estourados de Dia
+- **Estado:** FEITO
+- **Commit:** `c1f2e02`
+- **Arquivos:**
+  - `scripts/city/day_night_sky_controller.gd` (exposição diurna `0.96 -> 0.79`, sol diurno `1.32 -> 1.12`, ambiente diurno `0.44 -> 0.35`, `glow_hdr_threshold` diurno `0.90 -> 1.38`, `glow_bloom` diurno `0.15 -> 0.04` — mantendo a noite `day_f = 0` 100% intacta)
+  - `scripts/city/city_hub_v3_controller.gd` (`_polish_plaza_v4_material`: albedo dos pisos `-18%`, pedra `-15%`, rugosidade `>= 0.88` para preservar textura quente)
+  - `scripts/city/city_v3_vegetation_system.gd` (aprofundamento suave do rosa das cerejeiras e redução de backlight `0.28 -> 0.13` em copas rosas)
+  - `docs/noite/capturas/R2_A1_exposicao/*`
+- **Verificação:** Capturas em manhã, tarde e noite inspecionadas visualmente: pisos perto do palco, fonte e arquibancadas mantêm detalhe quente sem estourar em branco; cerejeiras uniformes em rosa-sakura rico; noite preservada intacta.
+- **Capturas:** `docs/noite/capturas/R2_A1_exposicao/`
+- **Desempenho:** `01_praca_aerea` `145.3 FPS` (`2766 dc`), `02_praca_entrada_sul` `144.0 FPS` (`2775 dc`), `05_avenida_lojas` `110.6 FPS` (`5384 dc`).
+
+---
+
+## Rodada 2 — A2: Otimização de Desempenho e Draw Calls
+- **Estado:** FEITO
+- **Commit:** `27cb9fe`
+- **Arquivos:**
+  - `scripts/city/day_night_sky_controller.gd` (~880 `MeshInstance3D` de nuvens 3D unificados em 1 `MultiMeshInstance3D`; sombras direcionais calibradas em `SHADOW_PARALLEL_2_SPLITS` com `blend_splits = true` e `max_distance = 102 m`)
+  - `scripts/city/city_v3_living_props.gd` (agrupamento automático em `MultiMeshInstance3D` para todos os props urbanos repetidos, sombras desligadas em props pequenos/planos como bueiros/AC/bollards/papéis/sacos e `visibility_range_end` por categoria)
+  - `scripts/city/city_v3_vegetation_system.gd` (`visibility_range_end` por porte e sombras direcionais restritas às árvores; arbustos/vasos/flores/gramas ancorados via SSAO)
+  - `scripts/city/city_hub_v3_controller.gd` (`PV4_01_PISO` sem `cast_shadow`, `PV4_11_MOBILIARIO` com `visibility_range_end = 135 m`, culling a `48 m` para miudezas internas `< 1.8 m` do Rivals Café e da Casa Principal)
+  - `docs/noite/capturas/R2_A2_desempenho/*`
+- **Desempenho (Antes A1 vs Depois A2 — 1280×720, Forward+, tarde):**
+  | Vista | Antes (A1) | Depois (A2) | Ganho |
+  |---|---|---|---|
+  | `01_praca_aerea` | `145.3 FPS` · `2766 dc` · `1.96M tris` | `143.9 FPS` · `1766 dc` · `1.38M tris` | **-36.2% draw calls** (`-1000 dc`) |
+  | `02_praca_entrada_sul` | `144.0 FPS` · `2775 dc` · `2.34M tris` | `143.8 FPS` · `1660 dc` · `1.51M tris` | **-40.2% draw calls** (`-1115 dc`) |
+  | `05_avenida_lojas` | `110.6 FPS` (`9.04 ms`) · `5384 dc` · `3.25M tris` | `127.6 FPS` (`7.84 ms`) · `3039 dc` · `2.24M tris` | **-43.6% draw calls** (`-2345 dc`), **+17.0 FPS** (`-1.20 ms`) |
+- **Verificação:** Capturas `R2_A2_desempenho/` comparadas visualmente com `R2_A1_exposicao/` em manhã, tarde e noite — mesma fidelidade visual com ~40% menos draw calls (abaixo inclusive do baseline `00_antes`).
+- **Capturas:** `docs/noite/capturas/R2_A2_desempenho/`
+
+---
+
+## Rodada 2 — A3: Desobstrução de Fachadas e Letreiros
+- **Estado:** FEITO
+- **Commit:** `98c62f4`
+- **Arquivos:**
+  - `scripts/city/city_v3_vegetation_system.gd` (removido carvalho em `-28.2, 51.4` substituído por canteiro baixo; cerejeira deslocada para `-1.8, 51.3`; ciprestes da Turbo Pro e Boutique afastados para `Z = 0.8` e `-24.5`; tília perto do Bar Rota 88 movida para `79.5, 51.4`; cerejeiras norte afastadas do rival Lucas da esquina para `±16.8, 28.9`)
+  - `scripts/city/city_hub_v3_controller.gd` (recortada a árvore antiga da calçada em `-18.5, 50.12` dentro de `Sector_11_Mobiliario` que encobria o canto esquerdo do letreiro do Rivals Café)
+  - `scripts/city/capture_night_shift_views.gd` (adicionado modo `--facades` com 4 ângulos diretos de fachada)
+  - `docs/noite/capturas/R2_A3_fachadas/*`
+- **Verificação:** Todas as 4 fachadas principais auditadas visualmente (`07_fachada_rivals_cafe`, `08_fachada_turbo_pro`, `09_fachada_boutique`, `10_fachada_bar_rota88`) além de `05_avenida_lojas` — nenhum letreiro ou vitrine tapado.
+- **Capturas:** `docs/noite/capturas/R2_A3_fachadas/`
+- **Desempenho:** `01_praca_aerea` `143.8 FPS` (`1772 dc`), `02_praca_entrada_sul` `144.1 FPS` (`1658 dc`), `05_avenida_lojas` `127.1 FPS` (`3066 dc`).
+
+---
+
+## Rodada 2 — G5: Mural da Praça e Identificação Visual das Vagas de Rival (B / A / S)
+- **Estado:** FEITO
+- **Commit:** `8cc1fb2`
+- **Arquivos:**
+  - `scripts/city/city_v3_plaza_rivals_signage.gd` (+ `.uid`)
+  - `scripts/city/city_hub_v3_controller.gd` (ligação do mural e badges de vaga por classe em `_build_rival_interactables` + rótulo com classe e histórico no NPC)
+  - `scripts/city/capture_night_shift_views.gd` (modo `--g5` com capturas de close do mural e das 3 vagas)
+  - `docs/noite/capturas/R2_G5_mural_vagas/*`
+- **O que foi entregue:**
+  - **Mural na entrada sul** (`(6.65, 0.27, 15.8)` voltado para quem chega pelo Portal Sul, fora do caminho principal): estrutura de madeira/pedra com telhadinho e luminárias noturnas, exibindo o dia atual, os 3 desafiantes ativos (`GameState.get_active_plaza_rivals()`), carro, pista, localização e histórico real (`GameState.profile.get_rival_record(id)`).
+  - **Vagas B, A e S:** anel luminoso na cor da classe (`B` azul, `A` roxo, `S` dourado) em volta do pedestal + totem elevado dupla-face (`4.24 m`) com `VAGA CLASSE B/A/S`, nome do rival e histórico, legíveis de longe.
+- **Verificação:** Capturas revisadas visualmente (`02_praca_entrada_sul`, `11_mural_praca_close`, `12_vaga_rival_B`, `13_vaga_rival_A`, `14_vaga_rival_S` em manhã, tarde e noite); corrigida quebra de linha de pistas longas no mural e separação vertical entre placa elevada e rótulo do NPC.
+- **Capturas:** `docs/noite/capturas/R2_G5_mural_vagas/`
+- **Desempenho:** `01_praca_aerea` `143.6 FPS` (`1869 dc`), `02_praca_entrada_sul` `143.6 FPS` (`1742 dc`), `05_avenida_lojas` `125.0 FPS` (`3141 dc`).
+
+---
+
+## Rodada 2 — G6: Pintura Especial dos Carros "+"
+- **Estado:** FEITO
+- **Commit:** `03e542c`
+- **Arquivos:**
+  - `assets/shaders/cars/car_plus_pearl.gdshader` (+ `.uid`) — shader perolado/metálico com verniz clearcoat, iridescência Fresnel na cor de trim, faixa dupla acetinada sutil e micro-flocos metálicos bem finos e arredondados.
+  - `scripts/race/car_mesh_factory.gd` — `_build_body_material` e `_build_trim_material` aplicam acabamento especial perolado/clearcoat + trim metálico polido quando `car.is_plus == true` (com fallback `StandardMaterial3D` claro/metálico para headless/shader indisponível); `create_preview_viewport` adiciona luz de recorte quente e halo na plataforma na cor do trim para carros `+`. Nenhum atributo de corrida foi alterado.
+  - `scripts/city/capture_night_shift_views.gd` — adicionado modo `--g6` com comparativo lado a lado dos 4 pares (normal vs `+`), close-up e foto na estante da garagem.
+  - `docs/noite/capturas/R2_G6_carros_plus/*`
+- **Verificação:**
+  - Inspecionadas visualmente as 3 capturas (`01_comparativo_normal_vs_plus.png`, `02_closeup_plus_perolado.png`, `03_estante_garagem_plus.png`): todos os 4 modelos `+` (`Breeze C1+`, `Apex RS+`, `Valkyrie Aero+`, `Zenith Flux+`) destacam-se imediatamente das versões normais tanto no estúdio quanto lado a lado na estante da garagem, e compartilham o mesmo `CarMeshFactory` usado no preview 3D e na pista de corrida.
+  - Refinado o shader após primeira captura para trocar micro-flocos quadrados por pontos metálicos ultra-finos e reduzir brilho do chão do estúdio comparativo.
+- **Capturas:** `docs/noite/capturas/R2_G6_carros_plus/`
+
+---
+
+## Regressão Final — Rodada 2 (12/12 Suítes Unitárias)
+Executadas todas as 12 suítes em `tests/unit/` via Godot 4.7.2-stable headless com `$env:APPDATA="$env:TEMP\psr_antigravity"`:
+- `test_casa_principal.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_full_cycle.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_hud_and_phone.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_m2_systems.gd` — **PASS** (`exit 0`, 6/6 testes M2 OK, 0 `SCRIPT ERROR`; apenas erro esperado no teste `[6/6]` de recuperação de JSON corrompido)
+- `test_m4_m5_championship_and_polish.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_main_menu.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_night_content.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_night_core.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_night_round_2.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_night_round_3.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_race_simulation.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+- `test_rivals_cafe.gd` — **PASS** (`exit 0`, 0 `SCRIPT ERROR`)
+
+**Resumo Final Rodada 2:**
+- **Escopo respeitado:** todas as edições ficaram estritamente em `C:\Users\Evojota\dev\Godot\PSR-noite-antigravity` (branch `noite/antigravity`), sem tocar `Pack Shift Rivals`, `vault/`, `data/`, `tests/`, `scripts/core/`, `scripts/inventory/`, `scripts/packs/` ou `project.godot`, sem push e sem merge.
+- **Pendências para integração da manhã:**
+  - Atualizar `vault/vault.md` e `docs/BACKLOG.md` na integração principal com as entregas da Rodada 2 (A1, A2, A3, G5, G6).
+  - Validar visualmente em corrida ao vivo o brilho perolado dos carros `+` sob as câmeras de pista (o material já é compartilhado via `CarMeshFactory`).
+
+TURNO_R2_CONCLUIDO

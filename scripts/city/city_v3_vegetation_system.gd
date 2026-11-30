@@ -137,30 +137,29 @@ static func populate(
 static func _populate_avenue_and_streets(ctx: Dictionary) -> void:
 	var rng: RandomNumberGenerator = ctx["rng"]
 
-	# Avenida Principal — Lado Sul (calçada em frente à Casa, Rivals Café, Bar Rota 88)
+	# Avenida Principal — Lado Sul (calçada em frente à Casa, Rivals Café e Bar Rota 88;
+	# nenhuma árvore cobre fachadas/letreiros das lojas ou o corredor visual da avenida)
 	var south_ave_trees: Array[Array] = [
 		["tree_oak", -93.0, 51.4, 0.94],
 		["tree_linden", -70.2, 51.3, 0.96],
-		["tree_maple", -54.0, 51.4, 0.90],
-		["tree_oak", -28.2, 51.4, 0.92],
-		["tree_cherry", -4.5, 51.3, 0.92],
-		["tree_linden", 12.5, 51.3, 0.96],
+		["tree_maple", -53.5, 51.4, 0.90],
+		["tree_cherry", -1.8, 51.3, 0.92],
+		["tree_linden", 13.5, 51.3, 0.96],
 		["tree_oak", 29.0, 51.3, 0.95],
-		["tree_maple", 44.5, 51.5, 0.88],
-		["tree_linden", 77.8, 51.4, 0.96],
-		["tree_oak", 92.5, 51.5, 0.94],
+		["tree_linden", 79.5, 51.4, 0.95],
+		["tree_oak", 93.0, 51.5, 0.94],
 	]
 	for t: Array in south_ave_trees:
 		_try_place_tree_with_base(ctx, str(t[0]), float(t[1]), float(t[2]), float(t[3]))
 
-	# Avenida Principal — Lado Norte (borda sul dos quarteirões centrais e da Praça, livres dos postes em ±25.5)
+	# Avenida Principal — Lado Norte (livres dos postes em ±25.5 e do rival Lucas em -12.0, 28.0)
 	var north_ave_trees: Array[Array] = [
 		["tree_linden", -91.0, 28.8, 0.96],
 		["tree_maple", -74.5, 28.8, 0.92],
 		["tree_oak", -52.5, 28.8, 0.95],
 		["tree_linden", -29.8, 28.9, 0.92],
-		["tree_cherry", -14.2, 28.9, 0.90],
-		["tree_cherry", 14.2, 28.9, 0.90],
+		["tree_cherry", -16.8, 28.9, 0.90],
+		["tree_cherry", 16.8, 28.9, 0.90],
 		["tree_linden", 29.8, 28.9, 0.92],
 		["tree_oak", 52.5, 28.8, 0.95],
 		["tree_maple", 74.5, 28.8, 0.92],
@@ -169,19 +168,19 @@ static func _populate_avenue_and_streets(ctx: Dictionary) -> void:
 	for t: Array in north_ave_trees:
 		_try_place_tree_with_base(ctx, str(t[0]), float(t[1]), float(t[2]), float(t[3]))
 
-	# Ruas Oeste e Leste da Praça (calçadas externas X = ±47.6 e internas X = ±32.6)
+	# Ruas Oeste e Leste da Praça (ciprestes afastados das fachadas da Turbo Pro e Boutique!)
 	var side_street_trees: Array[Array] = [
 		["tree_cypress", -47.6, 22.5, 0.92],
-		["tree_oak", -47.6, 8.0, 0.88],
-		["tree_cypress", -47.6, -2.2, 0.88],
-		["tree_cypress", -47.6, -22.2, 0.90],
-		["tree_maple", -47.6, -29.8, 0.88],
+		["tree_oak", -47.6, 8.5, 0.88],
+		["tree_cypress", -47.6, 0.8, 0.88],
+		["tree_cypress", -47.6, -24.5, 0.90],
+		["tree_maple", -47.6, -30.5, 0.88],
 
 		["tree_cypress", 47.6, 22.5, 0.92],
-		["tree_oak", 47.6, 8.0, 0.88],
-		["tree_cypress", 47.6, -2.2, 0.88],
-		["tree_cypress", 47.6, -22.2, 0.90],
-		["tree_cherry", 47.6, -29.8, 0.90],
+		["tree_oak", 47.6, 8.5, 0.88],
+		["tree_cypress", 47.6, 0.8, 0.88],
+		["tree_cypress", 47.6, -24.5, 0.90],
+		["tree_cherry", 47.6, -30.5, 0.90],
 
 		# Calçadas externas das ruas norte/sul em direção aos bairros
 		["tree_linden", -47.6, 66.0, 0.92],
@@ -210,9 +209,9 @@ static func _populate_avenue_and_streets(ctx: Dictionary) -> void:
 	for t: Array in north_street_trees:
 		_try_place_tree_with_base(ctx, str(t[0]), float(t[1]), float(t[2]), float(t[3]))
 
-	# Canteiros floridos e arbustos nos cantos verdes da avenida (livres de cruzamentos e placas)
+	# Canteiros floridos e arbustos nos cantos verdes da avenida (livres de cruzamentos, placas e fachadas)
 	var ave_beds: Array[Array] = [
-		[-88.5, 51.8], [-64.0, 51.6], [-49.5, 52.0],
+		[-88.5, 51.8], [-64.0, 51.6], [-49.5, 52.0], [-28.8, 52.4],
 		[-3.2, 51.8], [6.5, 51.8], [22.0, 51.8], [36.5, 52.0],
 		[84.5, 51.8], [-82.0, 28.4], [-62.0, 28.4], [62.0, 28.4], [82.0, 28.4],
 	]
@@ -536,11 +535,19 @@ static func _build_multimesh_batch(key: String, xforms: Array) -> MultiMeshInsta
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "MM_%s" % key
 	mmi.multimesh = mm
-	# Sombras ativas nas árvores, arbustos e vasos; tufos baixos de grama dispensam sombra para mais FPS
-	if key.begins_with("grass") or key.begins_with("flower"):
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	else:
+	# Sombras direcionais nas árvores; arbustos/vasos/flores/gramas usam SSAO (ganho alto de FPS sem perda visual)
+	if key.begins_with("tree"):
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mmi.visibility_range_end = 195.0
+	elif key.begins_with("bush"):
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 120.0
+	elif key.begins_with("pot"):
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 105.0
+	else:
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 82.0
 	return mmi
 
 
@@ -548,16 +555,21 @@ static func _make_wind_material(src: StandardMaterial3D, preset: Dictionary) -> 
 	var smat := ShaderMaterial.new()
 	smat.shader = _wind_shader
 	var col: Color = src.albedo_color
+	var lname: String = src.resource_name.to_lower()
+	var is_pink: bool = "cherry" in lname or "cerejeira" in lname or "blossom" in lname
+	if is_pink:
+		# Aprofunda levemente o rosa das cerejeiras para não lavar sob sol forte de manhã/tarde.
+		col = Color(col.r * 0.86, col.g * 0.74, col.b * 0.80, col.a)
 	smat.set_shader_parameter("albedo_color", col)
-	smat.set_shader_parameter("roughness", clampf(src.roughness, 0.72, 0.95))
+	smat.set_shader_parameter("roughness", clampf(src.roughness, 0.78, 0.95))
 	# Subsurface/backlight acolhedor para folhas e flores sob sol baixo de fim de tarde
 	var bl := Color(
-		clampf(col.r * 1.45 + 0.08, 0.0, 1.0),
-		clampf(col.g * 1.35 + 0.06, 0.0, 1.0),
-		clampf(col.b * 0.90 + 0.02, 0.0, 1.0)
+		clampf(col.r * 1.35 + 0.05, 0.0, 1.0),
+		clampf(col.g * 1.28 + 0.04, 0.0, 1.0),
+		clampf(col.b * 0.88 + 0.02, 0.0, 1.0)
 	)
 	smat.set_shader_parameter("backlight_color", bl)
-	smat.set_shader_parameter("backlight_strength", 0.28)
+	smat.set_shader_parameter("backlight_strength", 0.13 if is_pink else 0.24)
 	smat.set_shader_parameter("sway_strength", float(preset["strength"]))
 	smat.set_shader_parameter("sway_speed", float(preset["speed"]))
 	smat.set_shader_parameter("height_start", float(preset["h_start"]))

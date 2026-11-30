@@ -1,0 +1,5 @@
+out_dir=docs/noite/capturas/R2_A2_desempenho
+display_driver=Windows
+bench_01_praca_aerea: fps=143.9 avg_ms=6.95 draw_calls=1766 objects=1964 primitives=1379826
+bench_02_praca_entrada_sul: fps=143.8 avg_ms=6.95 draw_calls=1660 objects=1717 primitives=1507922
+bench_05_avenida_lojas: fps=127.6 avg_ms=7.84 draw_calls=3039 objects=3165 primitives=2239327

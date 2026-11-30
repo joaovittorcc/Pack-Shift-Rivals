@@ -371,8 +371,14 @@ func _build_city_v3_geometry() -> void:
 	_rivals_cafe.position = RIVALS_CAFE_WORLD_POS
 	_rivals_cafe.rotation.y = RIVALS_CAFE_WORLD_YAW
 	_city_root.add_child(_rivals_cafe)
+	_apply_small_prop_culling(_rivals_cafe, 1.8, 48.0)
+	# Remove a árvore antiga da calçada (-18.5, 50.12) que tapava a fachada/letreiro do Rivals Café.
+	var cafe_furniture: MeshInstance3D = _city_root.find_child("Sector_11_Mobiliario", true, false) as MeshInstance3D
+	if cafe_furniture != null:
+		_strip_mesh_triangles_in_box(cafe_furniture, AABB(Vector3(-20.2, -0.5, 48.6), Vector3(3.4, 8.0, 3.0)))
 	var house: Node3D = HOUSE_FINISH.instantiate() as Node3D
 	_city_root.add_child(house)
+	_apply_small_prop_culling(house, 1.8, 48.0)
 	_display_mounts = house.find_child("SuportesExposicao", true, false) as Node3D
 	var house_base: MeshInstance3D = house.find_child("CasaPrincipalBase", true, false) as MeshInstance3D
 	_process_glb_node(house_base, ["CasaPrincipalBase"])
@@ -398,6 +404,19 @@ func _build_city_v3_geometry() -> void:
 			cs.shape = bx
 			cs.position = Vector3(float(c_arr[0]), float(c_arr[1]), float(c_arr[2]))
 			edif_body.add_child(cs)
+
+
+func _apply_small_prop_culling(node: Node, max_diag: float, vis_end: float) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var nm: String = String(mi.name)
+		if mi.mesh != null and nm != "CasaPrincipalBase" and nm != "CasaPrincipalColisao" and not nm.begins_with("Prop_Porta") and not nm.begins_with("Prop_Portao") and not nm.begins_with("Letreiro"):
+			var diag: float = mi.mesh.get_aabb().size.length()
+			if diag <= max_diag:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = vis_end
+	for child: Node in node.get_children():
+		_apply_small_prop_culling(child, max_diag, vis_end)
 
 
 func _add_house_stair_collision() -> void:
@@ -520,6 +539,10 @@ func _prepare_plaza_v4_node(node: Node) -> void:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		for surf_idx: int in range(mi.mesh.get_surface_count()):
 			mi.set_surface_override_material(surf_idx, _polish_plaza_v4_material(mi.get_active_material(surf_idx)))
+		if mi.name == "PV4_01_PISO":
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif mi.name == "PV4_11_MOBILIARIO":
+			mi.visibility_range_end = 135.0
 		mi.create_trimesh_collision()
 	for child: Node in node.get_children():
 		_prepare_plaza_v4_node(child)
@@ -537,14 +560,25 @@ func _polish_plaza_v4_material(src: Material) -> Material:
 	var lname: String = key.to_lower()
 	# Só pisos e gramado ganham variação, fina e de baixo contraste (sem manchas); pedra, madeira e copas ficam lisas.
 	# O Bar V2 (materiais "BAR2 | ...") fica liso: o ruído fazia anéis no piso de tábuas.
+	if not key.begins_with("BAR2"):
+		if "piso" in lname:
+			# Segura o albedo dos pisos claros para não estourar de manhã/tarde mantendo detalhe quente.
+			mat.albedo_color = mat.albedo_color.darkened(0.18)
+			mat.roughness = maxf(mat.roughness, 0.90)
+		elif "pedra" in lname:
+			mat.albedo_color = mat.albedo_color.darkened(0.15)
+			mat.roughness = maxf(mat.roughness, 0.86)
+		elif "cerejeira" in lname:
+			# O ajuste de tom das cerejeiras ocorre em CityV3VegetationSystem._make_wind_material (evita escurecer 2x).
+			mat.roughness = maxf(mat.roughness, 0.88)
 	var textured: bool = not key.begins_with("BAR2") and ("grama" in lname or "piso" in lname or "terra" in lname)
 	if textured:
-		mat.roughness = maxf(mat.roughness, 0.85)
+		mat.roughness = maxf(mat.roughness, 0.88)
 		mat.uv1_triplanar = true
 		mat.uv1_scale = Vector3(0.6, 0.6, 0.6)
 		if DisplayServer.get_name() != "headless":
 			var seed_val: int = absi(hash(key)) % 997
-			mat.albedo_texture = PBRMaterialFactory._make_noise_tex(128, 0.12, Color(0.94, 0.94, 0.93), Color(1.02, 1.02, 1.0), seed_val)
+			mat.albedo_texture = PBRMaterialFactory._make_noise_tex(128, 0.12, Color(0.90, 0.89, 0.88), Color(1.01, 1.0, 0.99), seed_val)
 	if "lamp" in lname and _sky_controller != null:
 		_sky_controller.register_night_emissive_material(mat)
 	_plaza_v4_mats[key] = mat
@@ -1164,15 +1198,19 @@ func _build_rival_interactables(champ_pos: Vector3) -> void:
 				npc_id = "npc_kaio"
 		_spawn_rival_challenge(rival, npc_id, pos, yaw, pedestal, has_pedestal)
 
+	if _plaza_v4 != null:
+		CityV3PlazaRivalsSignage.build(_plaza_v4, _plaza_v4, _sky_controller, active)
+
 
 func _spawn_rival_challenge(
 	rival: RivalData, npc_id: String, pos: Vector3, yaw: float, pedestal: Vector3, spins: bool
 ) -> void:
-	var color: Color = rival.accent_color
-	_spawn_animated_npc(npc_id, pos, yaw, color, Color(0.15, 0.18, 0.26, 1.0), Color(1.0, 0.88, 0.24, 1.0), color.darkened(0.15))
+	var color: Color = CityV3PlazaRivalsSignage.get_class_color(rival.max_class) if rival.roster_pool == RivalData.PLAZA_POOL else rival.accent_color
+	_spawn_animated_npc(npc_id, pos, yaw, rival.accent_color, Color(0.15, 0.18, 0.26, 1.0), Color(1.0, 0.88, 0.24, 1.0), rival.accent_color.darkened(0.15))
 	var track: TrackData = GameState.catalog.get_track(rival.track_id)
 	var track_name: String = track.display_name if track != null else ""
-	_add_floating_label(self, "%s\n%s · Classe %s" % [rival.display_name.to_upper(), track_name, rival.max_class], pos + Vector3(0.0, 2.55, 0.0), color)
+	var rec_txt: String = CityV3PlazaRivalsSignage.format_record(rival.id)
+	_add_floating_label(self, "[CLASSE %s] %s\n%s · %s" % [rival.max_class.to_upper(), rival.display_name.to_upper(), track_name, rec_txt], pos + Vector3(0.0, 2.28, 0.0), color)
 
 	var car: CarData = GameState.catalog.get_car(rival.car_id)
 	if car != null:
