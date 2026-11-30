@@ -548,16 +548,21 @@ static func _make_wind_material(src: StandardMaterial3D, preset: Dictionary) -> 
 	var smat := ShaderMaterial.new()
 	smat.shader = _wind_shader
 	var col: Color = src.albedo_color
+	var lname: String = src.resource_name.to_lower()
+	var is_pink: bool = "cherry" in lname or "cerejeira" in lname or "blossom" in lname
+	if is_pink:
+		# Aprofunda levemente o rosa das cerejeiras para não lavar sob sol forte de manhã/tarde.
+		col = Color(col.r * 0.86, col.g * 0.74, col.b * 0.80, col.a)
 	smat.set_shader_parameter("albedo_color", col)
-	smat.set_shader_parameter("roughness", clampf(src.roughness, 0.72, 0.95))
+	smat.set_shader_parameter("roughness", clampf(src.roughness, 0.78, 0.95))
 	# Subsurface/backlight acolhedor para folhas e flores sob sol baixo de fim de tarde
 	var bl := Color(
-		clampf(col.r * 1.45 + 0.08, 0.0, 1.0),
-		clampf(col.g * 1.35 + 0.06, 0.0, 1.0),
-		clampf(col.b * 0.90 + 0.02, 0.0, 1.0)
+		clampf(col.r * 1.35 + 0.05, 0.0, 1.0),
+		clampf(col.g * 1.28 + 0.04, 0.0, 1.0),
+		clampf(col.b * 0.88 + 0.02, 0.0, 1.0)
 	)
 	smat.set_shader_parameter("backlight_color", bl)
-	smat.set_shader_parameter("backlight_strength", 0.28)
+	smat.set_shader_parameter("backlight_strength", 0.13 if is_pink else 0.24)
 	smat.set_shader_parameter("sway_strength", float(preset["strength"]))
 	smat.set_shader_parameter("sway_speed", float(preset["speed"]))
 	smat.set_shader_parameter("height_start", float(preset["h_start"]))

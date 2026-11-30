@@ -537,14 +537,25 @@ func _polish_plaza_v4_material(src: Material) -> Material:
 	var lname: String = key.to_lower()
 	# Só pisos e gramado ganham variação, fina e de baixo contraste (sem manchas); pedra, madeira e copas ficam lisas.
 	# O Bar V2 (materiais "BAR2 | ...") fica liso: o ruído fazia anéis no piso de tábuas.
+	if not key.begins_with("BAR2"):
+		if "piso" in lname:
+			# Segura o albedo dos pisos claros para não estourar de manhã/tarde mantendo detalhe quente.
+			mat.albedo_color = mat.albedo_color.darkened(0.18)
+			mat.roughness = maxf(mat.roughness, 0.90)
+		elif "pedra" in lname:
+			mat.albedo_color = mat.albedo_color.darkened(0.15)
+			mat.roughness = maxf(mat.roughness, 0.86)
+		elif "cerejeira" in lname:
+			# O ajuste de tom das cerejeiras ocorre em CityV3VegetationSystem._make_wind_material (evita escurecer 2x).
+			mat.roughness = maxf(mat.roughness, 0.88)
 	var textured: bool = not key.begins_with("BAR2") and ("grama" in lname or "piso" in lname or "terra" in lname)
 	if textured:
-		mat.roughness = maxf(mat.roughness, 0.85)
+		mat.roughness = maxf(mat.roughness, 0.88)
 		mat.uv1_triplanar = true
 		mat.uv1_scale = Vector3(0.6, 0.6, 0.6)
 		if DisplayServer.get_name() != "headless":
 			var seed_val: int = absi(hash(key)) % 997
-			mat.albedo_texture = PBRMaterialFactory._make_noise_tex(128, 0.12, Color(0.94, 0.94, 0.93), Color(1.02, 1.02, 1.0), seed_val)
+			mat.albedo_texture = PBRMaterialFactory._make_noise_tex(128, 0.12, Color(0.90, 0.89, 0.88), Color(1.01, 1.0, 0.99), seed_val)
 	if "lamp" in lname and _sky_controller != null:
 		_sky_controller.register_night_emissive_material(mat)
 	_plaza_v4_mats[key] = mat

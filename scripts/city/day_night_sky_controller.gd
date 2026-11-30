@@ -474,24 +474,28 @@ func _apply_time_of_day() -> void:
 		var pitch_deg: float = -clampf(rad_to_deg(asin(clampf(sun_height, 0.04, 1.0))) * 0.72, 7.5, 58.0)
 		var yaw_deg: float = lerpf(158.0, 304.0, clampf((time_of_day - 6.0) / 12.0, 0.0, 1.0))
 		_sun.rotation_degrees = Vector3(pitch_deg, yaw_deg, 0.0)
-		var day_col := Color(1.0, 0.91, 0.76, 1.0)
-		var sunset_col := Color(1.0, 0.65, 0.34, 1.0)
+		var day_col := Color(1.0, 0.90, 0.74, 1.0)
+		var sunset_col := Color(1.0, 0.64, 0.34, 1.0)
 		_sun.light_color = day_col.lerp(sunset_col, sunset_f * 0.90)
-		_sun.light_energy = lerpf(0.32, 1.32, day_f) * (1.0 + sunset_f * 0.08)
+		_sun.light_energy = lerpf(0.32, 1.12, day_f) * (1.0 + sunset_f * 0.06)
 	else:
 		# Luar suave azulado para dar silhueta limpa às árvores e prédios sem lavar o céu noturno
 		_sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
 		_sun.light_color = Color(0.56, 0.68, 0.95, 1.0)
 		_sun.light_energy = 0.25
 
-	# Ambiente + Neblina calibrados (sem lavar os verdes profundos nem o horizonte no pôr do sol)
-	var amb_day := Color(0.84, 0.79, 0.72, 1.0)
-	var amb_sunset := Color(0.76, 0.50, 0.40, 1.0)
+	# Ambiente + Neblina + Glow calibrados: preserva a noite (day_f=0) intacta e evita estouro de piso/copas de dia.
+	var amb_day := Color(0.82, 0.76, 0.68, 1.0)
+	var amb_sunset := Color(0.74, 0.48, 0.38, 1.0)
 	var amb_night := Color(0.11, 0.14, 0.25, 1.0)
 	_env.ambient_light_color = amb_night.lerp(amb_day, day_f).lerp(amb_sunset, sunset_f * 0.78)
-	_env.ambient_light_energy = lerpf(0.30, 0.44, day_f) * (1.0 - sunset_f * 0.08)
-	_env.tonemap_exposure = lerpf(0.92, 0.96, day_f)
-	_env.fog_density = lerpf(0.00045, 0.00072, day_f) + sunset_f * 0.00032
+	_env.ambient_light_energy = lerpf(0.30, 0.35, day_f) * (1.0 - sunset_f * 0.06)
+	_env.tonemap_exposure = lerpf(0.92, 0.79, day_f)
+	_env.adjustment_brightness = lerpf(1.02, 0.98, day_f)
+	_env.glow_hdr_threshold = lerpf(0.90, 1.38, day_f)
+	_env.glow_bloom = lerpf(0.15, 0.04, day_f)
+	_env.glow_intensity = lerpf(0.48, 0.24, day_f)
+	_env.fog_density = lerpf(0.00045, 0.00068, day_f) + sunset_f * 0.00028
 	var fog_day := Color(0.88, 0.86, 0.80, 1.0)
 	var fog_sunset := Color(0.95, 0.60, 0.36, 1.0)
 	var fog_night := Color(0.016, 0.024, 0.052, 1.0)
