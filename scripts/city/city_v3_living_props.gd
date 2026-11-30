@@ -71,7 +71,9 @@ static func populate(city_root: Node3D, manifest: Dictionary) -> Dictionary:
 	_place_nyc_steam_grates_and_manholes(holder)
 	_place_street_furniture_and_traffic_signs(holder)
 	_place_urban_clutter_and_alleys(holder)
-	_place_vibrant_nature_and_plaza(holder)
+	var veg_res: Dictionary = CityV3VegetationSystem.populate(holder, city_root, manifest, _ground_space, skip_plaza_lot, skip_rects)
+	if not skip_plaza_lot:
+		_place_legacy_plaza_flowers(holder)
 	_place_building_ac_units(holder, manifest)
 	_ground_space = null
 	var air_particles: GPUParticles3D = _create_ambient_air_particles(city_root)
@@ -79,6 +81,7 @@ static func populate(city_root: Node3D, manifest: Dictionary) -> Dictionary:
 	return {
 		"root": holder,
 		"air_particles": air_particles,
+		"vegetation": veg_res,
 	}
 
 
@@ -341,51 +344,9 @@ static func _place_urban_clutter_and_alleys(parent: Node3D) -> void:
 		_spawn(parent, P_PARK_BENCH, _snap_ground_pos(b_def[0] as Vector3), float(b_def[1]), 1.0)
 
 
-# --- 4. NATUREZA VIBRANTE CARTUNESCA & PRAÇA VIVA ---
+# --- 4. FALLBACK DE FLORES DA PRAÇA ANTIGA (usado apenas se Praça V4 estiver desativada) ---
 
-static func _place_vibrant_nature_and_plaza(parent: Node3D) -> void:
-	# Árvores coloridas (livres de placas, prédios, floreiras e bancos)
-	var street_trees: Array[Array] = [
-		[N_MAPLE_1, Vector3(-90.0, 0.24, 51.4), 0.4, 0.92],
-		[N_BIRCH_2, Vector3(-66.0, 0.24, 51.2), 1.1, 0.95],
-		[N_MAPLE_3, Vector3(-53.5, 0.24, 52.0), 2.0, 0.88],
-		[N_BIRCH_2, Vector3(-31.0, 0.24, 54.0), 0.7, 0.92],
-		[K_TREE_PALM, Vector3(-4.0, 0.24, 51.2), 0.3, 1.05],
-		[N_MAPLE_1, Vector3(28.0, 0.24, 51.2), 1.8, 0.95],
-		[K_TREE_FALL, Vector3(48.8, 0.24, 54.2), 0.9, 1.05],
-		[N_BIRCH_2, Vector3(76.0, 0.24, 51.2), 2.4, 0.95],
-
-		# Lado Norte da Avenida (beira da Praça e quarteirões centrais)
-		[K_TREE_PALM, Vector3(-24.5, 0.24, 28.2), 0.6, 1.05],
-		[K_TREE_PALM, Vector3(24.5, 0.24, 28.2), 2.2, 1.05],
-		[K_TREE_PALM, Vector3(-48.0, 0.24, 25.0), 1.2, 0.96],
-		[K_TREE_PALM, Vector3(48.0, 0.24, 25.0), 0.5, 0.96],
-
-		# Corredor das lojas e bairro norte
-		[N_BIRCH_2, Vector3(-48.0, 0.24, -27.5), 1.3, 0.95],
-		[N_MAPLE_1, Vector3(48.0, 0.24, -27.5), 0.8, 0.95],
-		[K_TREE_OAK, Vector3(-26.5, 0.36, -10.0), 1.9, 1.1],
-		[K_TREE_FALL, Vector3(26.5, 0.36, -10.0), 0.4, 1.1],
-		[K_TREE_PALM, Vector3(48.0, 0.24, -48.5), 1.1, 1.05],
-		[N_BIRCH_2, Vector3(-97.5, 0.24, 2.0), 2.1, 0.95],
-		[N_BIRCH_2, Vector3(94.0, 0.24, -4.0), 0.2, 0.95],
-	]
-	for td: Array in street_trees:
-		_spawn(parent, str(td[0]), _snap_ground_pos(td[1] as Vector3), float(td[2]), float(td[3]))
-
-	# Floreiras urbanas cheias de flores (separadas de todas as árvores!)
-	for pl_pos: Vector3 in [
-		Vector3(-72.0, 0.24, 50.8), Vector3(-60.5, 0.24, 50.8),
-		Vector3(2.5, 0.24, 50.8), Vector3(16.0, 0.24, 50.8),
-		Vector3(70.5, 0.24, 50.8),
-	]:
-		var gpl: Vector3 = _snap_ground_pos(pl_pos)
-		_spawn(parent, P_PLANTER, gpl, 0.0, 0.85)
-		_spawn(parent, N_BUSH_FLOWERS, gpl + Vector3(0.0, 0.42, 0.0), gpl.x, 0.50)
-		_spawn(parent, N_FLOWER_3, gpl + Vector3(-0.36, 0.46, 0.12), 0.4, 1.5)
-		_spawn(parent, N_FLOWER_5, gpl + Vector3(0.36, 0.46, -0.10), 1.2, 1.5)
-
-	# Canteiros floridos & arbustos bem apoiados no gramado ao redor da fonte (livres da passarela sul do palco!)
+static func _place_legacy_plaza_flowers(parent: Node3D) -> void:
 	var plaza_flowers: Array[String] = [N_FLOWER_1, N_FLOWER_3, N_FLOWER_5, K_FLOWER_RED, K_FLOWER_YELLOW, K_FLOWER_PURPLE]
 	for ring_i: int in range(12):
 		var ang: float = float(ring_i) * (TAU / 12.0)
@@ -397,26 +358,8 @@ static func _place_vibrant_nature_and_plaza(parent: Node3D) -> void:
 		if ring_i % 3 == 0 and sin(ang) < 0.5:
 			_spawn(parent, K_BUSH_KENNEY, _snap_ground_pos(Vector3(cos(ang) * 11.2, 0.34, sin(ang) * 11.2)), ang, 0.95)
 
-	# Cantos verdes e obeliscos na Praça Rivals Cup (sem bater nas colunas da pérgola!)
-	for corner: Vector3 in [
-		Vector3(-20.0, 0.36, -18.5), Vector3(20.0, 0.36, -18.5),
-		Vector3(-23.5, 0.36, 21.0), Vector3(23.5, 0.36, 21.0),
-	]:
-		var gc: Vector3 = _snap_ground_pos(corner)
-		_spawn(parent, K_BUSH_KENNEY, gc, corner.x * 0.2, 1.15)
-		_spawn(parent, K_FLOWER_RED, _snap_ground_pos(gc + Vector3(signf(-corner.x) * 1.8, 0.0, 0.3)), 0.3, 1.3)
-		_spawn(parent, K_FLOWER_YELLOW, _snap_ground_pos(gc + Vector3(0.3, 0.0, signf(-corner.z) * 1.8)), 1.1, 1.3)
-		_spawn(parent, N_GRASS, _snap_ground_pos(gc + Vector3(signf(-corner.x) * 1.4, 0.0, signf(-corner.z) * 1.4)), 0.8, 1.2)
-
-	# Obeliscos decorativos na entrada sul da Praça
 	_spawn(parent, K_OBELISK, _snap_ground_pos(Vector3(-7.5, 0.37, 24.5)), 0.0, 0.72)
 	_spawn(parent, K_OBELISK, _snap_ground_pos(Vector3(7.5, 0.37, 24.5)), 0.0, 0.72)
-
-	# Arbustos extras ao redor da Casa (sem deixar moitas isoladas no meio de pátio vazio!)
-	for bpos: Vector3 in [
-		Vector3(-73.5, 0.27, 57.0), Vector3(-92.0, 0.27, 57.0),
-	]:
-		_spawn(parent, K_BUSH_KENNEY, _snap_ground_pos(bpos), bpos.x, 1.05)
 
 
 # --- 5. UNIDADES DE AR CONDICIONADO NAS FACHADAS DOS PRÉDIOS ---
