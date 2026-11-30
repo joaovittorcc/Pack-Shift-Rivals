@@ -230,7 +230,7 @@ func _test_city_and_phone(state: Node) -> void:
 	for point: Dictionary in city.get("_interactables"):
 		if point["kind"] == "rival":
 			positions[point["rival_id"]] = point["pos"]
-	_check(positions.size() == 4 and positions.has("rival_corner_01") and not positions.has("rival_port_02"), "Na cidade devem estar Lucas e os três rivais ativos.")
+	_check(positions.size() == 5 and positions.has("rival_corner_01") and positions.has("rival_cafe_class_c") and not positions.has("rival_port_02"), "Na cidade devem estar Lucas, Bia e os três rivais ativos.")
 	for i: int in range(active.size()):
 		var marker: String = "RIVAL_PRACA_%d" % (i + 1)
 		var expected_pos: Vector3 = city.call("_plaza_v4_marker", marker, Vector3.INF)

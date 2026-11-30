@@ -153,6 +153,9 @@ func _physics_process(delta: float) -> void:
 			_ui.set_crosshair_visible(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED)
 		_update_first_person_movement(delta)
 		_update_nearest_interactable()
+		if is_inside_plaza_lot(get_player_position()) and GameState.visit_plaza():
+			_ui.refresh_hud()
+			_ui.show_toast("Tutorial concluído! Acompanhe as Copas Rivals no celular [J].")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -936,6 +939,14 @@ func _build_markers_and_npcs() -> void:
 		"ring": null,
 	})
 
+	# A cama do andar superior está incorporada à malha de acabamento da casa.
+	_interactables.append({
+		"kind": "bed",
+		"label": "Dormir até amanhã",
+		"pos": Vector3(-83.30, 3.64, 66.10),
+		"radius": 2.15,
+	})
+
 	# As 3 Lojas oficiais com atendentes nos balcões
 	var loja1_interact: Vector3 = _rivals_cafe.get_marker_global_position("Interact_Balcao", Vector3(0.0, 0.02, -4.25)) if _rivals_cafe != null else _marker_vec("INTERACT_LOJA_MINIBOX")
 	var loja1_npc: Vector3 = _rivals_cafe.get_marker_global_position("NPC_Vendedor", Vector3(0.0, 0.02, -6.1)) if _rivals_cafe != null else _marker_vec("NPC_BALCAO_MINIBOX")
@@ -1036,81 +1047,55 @@ func _build_markers_and_npcs() -> void:
 				"vendor_animation": loja1_vendor_anim,
 			})
 
-		var cafe_tables: Array[Dictionary] = [
-			{
-				"marker": "Desafio_01",
-				"npc_id": "npc_cafe_mesa_1",
-				"rival_id": "rival_corner_01",
-				"offset": Vector3(-0.78, 0.0, -1.08),
-				"yaw": 0.45,
-				"title": "MESA DO CAFÉ · DESAFIO\n(Oval · Classe B)",
-				"prompt": "Desafiar Colecionador na Mesa (Oval)",
-				"color": Color(0.96, 0.42, 0.28, 1.0),
-			},
-			{
-				"marker": "Desafio_04",
-				"npc_id": "npc_cafe_mesa_4",
-				"rival_id": "rival_tech_03",
-				"offset": Vector3(0.78, 0.0, -1.08),
-				"yaw": -0.45,
-				"title": "MESA DO CAFÉ · DESAFIO\n(Curvas · Classe B)",
-				"prompt": "Desafiar Colecionador na Mesa (Técnico)",
-				"color": Color(0.76, 0.44, 1.0, 1.0),
-			},
-		]
-		for ct: Dictionary in cafe_tables:
-			var tpos: Vector3 = _rivals_cafe.get_marker_global_position(ct["marker"]) + (ct["offset"] as Vector3)
-			_spawn_animated_npc(ct["npc_id"], tpos, float(ct["yaw"]), ct["color"], Color(0.16, 0.19, 0.26, 1.0), Color(1.0, 0.88, 0.34, 1.0), ct["color"].darkened(0.2))
-			_add_floating_label(self, ct["title"], tpos + Vector3(0.0, 2.25, 0.0), ct["color"])
-			var tring: MeshInstance3D = _add_interact_ring(tpos, ct["color"], 0.9, 0.24)
-			_interactables.append({
-				"kind": "rival",
-				"rival_id": ct["rival_id"],
-				"label": ct["prompt"],
-				"pos": tpos,
-				"radius": 3.0,
-				"ring": tring,
-			})
+		var cafe_rival: RivalData = GameState.catalog.get_rival("rival_cafe_class_c")
+		var cafe_pos: Vector3 = _rivals_cafe.get_marker_global_position("Desafio_01") + Vector3(-0.78, 0.0, -1.08)
+		var cafe_color: Color = cafe_rival.accent_color
+		_spawn_animated_npc("npc_cafe_mesa_1", cafe_pos, 0.45, cafe_color, Color(0.16, 0.19, 0.26), Color(1.0, 0.88, 0.34), cafe_color.darkened(0.2))
+		_add_floating_label(self, "%s · Classe C" % cafe_rival.display_name, cafe_pos + Vector3(0.0, 2.25, 0.0), cafe_color)
+		_interactables.append({
+			"kind": "rival",
+			"rival_id": cafe_rival.id,
+			"label": "Desafiar %s (Classe C)" % cafe_rival.display_name,
+			"pos": cafe_pos,
+			"radius": 3.0,
+			"ring": _add_interact_ring(cafe_pos, cafe_color, 0.9, 0.24),
+		})
 
-	# Bar Rota 88 (os 3 rivais C / B / A lá dentro)
-	var bar_colors: Array[Color] = [
-		Color(0.95, 0.52, 0.16, 1.0),
-		Color(1.0, 0.78, 0.18, 1.0),
-		Color(0.16, 0.86, 0.78, 1.0),
-	]
-	for b_i: int in range(3):
-		var m_name: String = "RIVAL_BAR_%d" % (b_i + 1)
-		var bpos: Vector3 = _marker_vec(m_name)
+		var guest_pos: Vector3 = _rivals_cafe.get_marker_global_position("Desafio_04") + Vector3(0.78, 0.0, -1.08)
+		_spawn_animated_npc("npc_cafe_mesa_4", guest_pos, -0.45, Color(0.76, 0.44, 1.0), Color(0.16, 0.19, 0.26), Color(1.0, 0.88, 0.34), Color(0.58, 0.3, 0.8))
+
+	var bar_rivals: Array[RivalData] = GameState.get_active_bar_rivals()
+	for slot: int in range(bar_rivals.size()):
+		var rival: RivalData = bar_rivals[slot]
+		var table: int = slot + 1
+		var bpos: Vector3 = _marker_vec("RIVAL_BAR_%d" % table)
 		var byaw: float = PI
-		# Bar V2: C e B nas mesas com pistinha (parede oeste), A na mesa da Lenda; o balcão recebe o [E]
-		var v2_node: Node3D = null
 		if _bar_v2 != null:
-			v2_node = _bar_v2.find_child("RIVAL_BAR_V2_%d" % (b_i + 1), true, false) as Node3D
-		if v2_node != null:
-			bpos = v2_node.global_position
-			byaw = v2_node.global_rotation.y
-		_spawn_animated_npc("npc_bar_%d" % (b_i + 1), bpos, byaw, bar_colors[b_i], Color(0.14, 0.17, 0.24, 1.0), Color(1.0, 0.88, 0.32, 1.0), bar_colors[b_i].darkened(0.3))
-		if v2_node != null and b_i == 1:
-			var counter: Vector3 = _bar_v2_marker("INTERACT_BAR_V2", bpos)
-			_add_floating_label(self, "BAR ROTA 88\n[E] Desafiantes Classes C, B & A", counter + Vector3(0.0, 2.55, 0.0), Color(1.0, 0.56, 0.48, 1.0))
-			var cring: MeshInstance3D = _add_interact_ring(counter, Color(1.0, 0.44, 0.54, 1.0), 1.35)
-			_interactables.append({
-				"kind": "bar",
-				"label": "Conversar no Bar Rota 88 (Desafiantes C / B / A)",
-				"pos": counter,
-				"radius": 5.2,
-				"ring": cring,
-			})
-		elif b_i == 1:
-			_add_floating_label(self, "BAR ROTA 88\n[E] Desafiantes Classes C, B & A", bpos + Vector3(0.0, 2.55, 0.0), Color(1.0, 0.56, 0.48, 1.0))
-			var bring: MeshInstance3D = _add_interact_ring(bpos + Vector3(0.0, 0.0, -1.5), Color(1.0, 0.44, 0.54, 1.0), 1.35)
-			_interactables.append({
-				"kind": "bar",
-				"label": "Conversar no Bar Rota 88 (Desafiantes C / B / A)",
-				"pos": bpos + Vector3(0.0, 0.0, -1.2),
-				"radius": 5.2,
-				"ring": bring,
-			})
+			var marker: Node3D = _bar_v2.find_child("RIVAL_BAR_V2_%d" % table, true, false) as Node3D
+			if marker != null:
+				bpos = marker.global_position
+				byaw = marker.global_rotation.y
+		var color: Color = rival.accent_color
+		_spawn_animated_npc("npc_bar_%d" % table, bpos, byaw, color, Color(0.14, 0.17, 0.24), Color(1.0, 0.88, 0.32), color.darkened(0.3))
+		_add_floating_label(self, "%s · Classe %s" % [rival.display_name, rival.max_class], bpos + Vector3(0.0, 2.25, 0.0), color)
+		_interactables.append({
+			"kind": "bar_table",
+			"rival_id": rival.id,
+			"label": "Desafiar %s (Classe %s)" % [rival.display_name, rival.max_class],
+			"pos": bpos,
+			"radius": 3.0,
+			"ring": _add_interact_ring(bpos, color, 0.9, 0.20),
+		})
+
+	var counter: Vector3 = _bar_v2_marker("INTERACT_BAR_V2", _marker_vec("RIVAL_BAR_2") + Vector3(0.0, 0.0, -1.5))
+	_add_floating_label(self, "BAR ROTA 88\n[E] Desafiantes em rodízio", counter + Vector3(0.0, 2.55, 0.0), Color(1.0, 0.56, 0.48))
+	_interactables.append({
+		"kind": "bar",
+		"label": "Ver desafiantes do Bar Rota 88",
+		"pos": counter,
+		"radius": 3.0,
+		"ring": _add_interact_ring(counter, Color(1.0, 0.44, 0.54), 1.35),
+	})
 
 	# Praça Central — Palco RIVALS CUP (Campeonatos de 8 carros)
 	var champ_pos: Vector3 = _plaza_v4_marker("PONTO_CAMPEONATO_V4", _marker_vec("PONTO_CAMPEONATO", Vector3(0.0, 0.32, 15.0)))
@@ -1135,7 +1120,7 @@ func _build_markers_and_npcs() -> void:
 		{"name": "Loja 1: Rivals Café (MiniBox)", "pos": loja1_gps_pos, "yaw": PI},
 		{"name": "Loja 2: Garagem Turbo Pro", "pos": _marker_vec("PORTA_INTERACAO_TURBO_PRO", Vector3(-51.1, 0.32, -12.0)) + Vector3(3.5, 0.0, 0.0), "yaw": PI * 0.5},
 		{"name": "Loja 3: Boutique Colecionador", "pos": _marker_vec("PORTA_INTERACAO_BOUTIQUE_COLECIONADOR", Vector3(53.1, 0.32, -12.0)) + Vector3(-3.5, 0.0, 0.0), "yaw": -PI * 0.5},
-		{"name": "Bar Rota 88 (Rivais C/B/A)", "pos": _bar_v2_marker("PORTA_BAR_V2", _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5)), "yaw": PI},
+		{"name": "Bar Rota 88 (Rivais C/B/A/S)", "pos": _bar_v2_marker("PORTA_BAR_V2", _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5)), "yaw": PI},
 		# Praça V4: palco fica ao norte (-Z), então o jogador chega pelo sul olhando para ele.
 		{"name": "Praça Central / Rivals Cup", "pos": champ_pos + (Vector3(0.0, 0.0, 5.5) if _plaza_v4 != null else Vector3(0.0, 0.0, -5.5)), "yaw": 0.0 if _plaza_v4 != null else PI},
 		{"name": "Posto Octane", "pos": _marker_vec("PONTO_POSTO", Vector3(72.0, 0.32, -51.0)) + Vector3(0.0, 0.0, 6.0), "yaw": 0.0},
@@ -1516,13 +1501,16 @@ func _trigger_interactable(item: Dictionary) -> void:
 		"championship":
 			if _ui != null:
 				_ui.open_championships()
-		"rival":
+		"rival", "bar_table":
 			if _ui != null:
 				_ui.open_rival_challenge(item.get("rival_id", ""))
 		"garage_door":
 			_toggle_garage_door()
 		"front_door":
 			_toggle_front_door()
+		"bed":
+			if _ui != null:
+				_ui.open_sleep_confirmation(_sky_controller)
 
 
 func _toggle_garage_door() -> void:

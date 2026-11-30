@@ -4,6 +4,7 @@ extends Resource
 ## Ficha de um NPC desafiante ou evento de Campeonato (1v1 ou 8 carrinhos).
 
 const PLAZA_POOL: String = "praca"
+const BAR_LOCATION: String = "Bar Rota 88"
 
 
 enum BotPersonality {
