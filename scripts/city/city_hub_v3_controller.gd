@@ -1198,15 +1198,19 @@ func _build_rival_interactables(champ_pos: Vector3) -> void:
 				npc_id = "npc_kaio"
 		_spawn_rival_challenge(rival, npc_id, pos, yaw, pedestal, has_pedestal)
 
+	if _plaza_v4 != null:
+		CityV3PlazaRivalsSignage.build(_plaza_v4, _plaza_v4, _sky_controller, active)
+
 
 func _spawn_rival_challenge(
 	rival: RivalData, npc_id: String, pos: Vector3, yaw: float, pedestal: Vector3, spins: bool
 ) -> void:
-	var color: Color = rival.accent_color
-	_spawn_animated_npc(npc_id, pos, yaw, color, Color(0.15, 0.18, 0.26, 1.0), Color(1.0, 0.88, 0.24, 1.0), color.darkened(0.15))
+	var color: Color = CityV3PlazaRivalsSignage.get_class_color(rival.max_class) if rival.roster_pool == RivalData.PLAZA_POOL else rival.accent_color
+	_spawn_animated_npc(npc_id, pos, yaw, rival.accent_color, Color(0.15, 0.18, 0.26, 1.0), Color(1.0, 0.88, 0.24, 1.0), rival.accent_color.darkened(0.15))
 	var track: TrackData = GameState.catalog.get_track(rival.track_id)
 	var track_name: String = track.display_name if track != null else ""
-	_add_floating_label(self, "%s\n%s · Classe %s" % [rival.display_name.to_upper(), track_name, rival.max_class], pos + Vector3(0.0, 2.55, 0.0), color)
+	var rec_txt: String = CityV3PlazaRivalsSignage.format_record(rival.id)
+	_add_floating_label(self, "[CLASSE %s] %s\n%s · %s" % [rival.max_class.to_upper(), rival.display_name.to_upper(), track_name, rec_txt], pos + Vector3(0.0, 2.28, 0.0), color)
 
 	var car: CarData = GameState.catalog.get_car(rival.car_id)
 	if car != null:

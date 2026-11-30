@@ -81,6 +81,33 @@ const FACADE_ANGLES: Array[Dictionary] = [
 	},
 ]
 
+const G5_ANGLES: Array[Dictionary] = [
+	{
+		"id": "11_mural_praca_close",
+		"pos": Vector3(4.5, 1.95, 20.6),
+		"target": Vector3(6.65, 1.95, 15.8),
+		"fov": 52.0,
+	},
+	{
+		"id": "12_vaga_rival_B",
+		"pos": Vector3(9.5, 2.5, 25.0),
+		"target": Vector3(17.5, 2.6, 18.5),
+		"fov": 56.0,
+	},
+	{
+		"id": "13_vaga_rival_A",
+		"pos": Vector3(14.5, 2.8, -4.5),
+		"target": Vector3(23.0, 2.8, -12.5),
+		"fov": 56.0,
+	},
+	{
+		"id": "14_vaga_rival_S",
+		"pos": Vector3(-13.5, 2.8, -1.5),
+		"target": Vector3(-21.5, 2.8, -9.0),
+		"fov": 56.0,
+	},
+]
+
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -143,9 +170,12 @@ func _run() -> void:
 	metrics_lines.append("display_driver=%s" % DisplayServer.get_name())
 
 	var include_facades: bool = OS.get_cmdline_user_args().has("--facades")
+	var include_g5: bool = OS.get_cmdline_user_args().has("--g5")
 	var angles: Array[Dictionary] = CAM_ANGLES.duplicate()
 	if include_facades:
 		angles.append_array(FACADE_ANGLES)
+	if include_g5:
+		angles.append_array(G5_ANGLES)
 
 	for t_cfg: Dictionary in TIMES_OF_DAY:
 		var t_id: String = str(t_cfg["id"])
