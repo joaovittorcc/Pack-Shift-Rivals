@@ -9,3 +9,10 @@ Revisão a cada 10 minutos: Codex, Antigravity e Claude.
 - **01:39** — Codex: rodada 2 (X4, X9, X7, X8) integrada, 11/11 suítes passando; rodada 3 disparada. Antigravity: G2 entregue, no G3.
 - **01:45** — Antigravity entregou G3 (3b53bba, vegetação na cidade com MultiMesh e vento), segue no G4. Codex na rodada 3.
 - **01:48** — Codex: rodada 3 integrada. Codex encerrado. Antigravity no G4.
+- **01:57** — Antigravity G1–G4 integradas; 12/12 suítes; FPS mínimo 114 nas capturas do orquestrador. Rodada 2 enviada (A1 piso estourado, A2 desempenho, A3 fachadas, G5 mural, G6 pintura +).
+- **01:57** — Antigravity na rodada 2; Codex encerrado; integração estável (12/12).
+- **02:05** — Antigravity entregou A1 (c1f2e02, piso e cerejeiras sem estouro de dia); seguindo A2, A3, G5, G6.
+- **02:15** — Antigravity entregou A2 (27cb9fe, ~40% menos draw calls, número dele ainda não conferido); seguindo A3, G5, G6.
+- **02:25** — Antigravity entregou A3 (98c62f4, fachadas desobstruídas); seguindo G5 e G6.
+- **02:35** — Antigravity trabalhando em G5/G6 (muitas capturas novas, sem commit ainda).
+- **02:45** — Antigravity entregou G5 (8cc1fb2, mural e vagas por classe); falta G6.
