@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_zenith_flux_plus"
+display_name = "Zenith Flux"
+lore_tagline = "Protótipo de reta com carroceria baixa e tomada de ar central."
+car_class = "S"
+rarity = "lendario"
+is_plus = true
+body_style = 4
+max_speed = 100.0
+acceleration = 87.0
+handling = 82.0
+body_color = Color(0.22, 0.17, 0.33, 1)
+trim_color = Color(0.98, 0.55, 0.79, 1)

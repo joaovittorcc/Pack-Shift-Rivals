@@ -1,7 +1,7 @@
 class_name ContentCatalog
 extends RefCounted
 
-## Catálogo centralizado completo da V1: 12 carros, 6 cartas, 4 pistas, 5 pacotes (3 lojas) e 8 eventos/rivais.
+## Catálogo centralizado de carros, cartas, pistas, pacotes e desafios.
 
 const CAR_PATHS: Array[String] = [
 	"res://data/cars/car_breeze_c1.tres",
@@ -16,6 +16,14 @@ const CAR_PATHS: Array[String] = [
 	"res://data/cars/car_valkyrie_aero.tres",
 	"res://data/cars/car_aether_hyper.tres",
 	"res://data/cars/car_nova_specter.tres",
+	"res://data/cars/car_zenith_flux.tres",
+	"res://data/cars/car_nacre_vector.tres",
+	"res://data/cars/car_umbra_phase.tres",
+	"res://data/cars/car_quasar_spindle.tres",
+	"res://data/cars/car_breeze_c1_plus.tres",
+	"res://data/cars/car_apex_rs_plus.tres",
+	"res://data/cars/car_valkyrie_aero_plus.tres",
+	"res://data/cars/car_zenith_flux_plus.tres",
 ]
 
 const CARD_PATHS: Array[String] = [
@@ -40,17 +48,30 @@ const PACK_PATHS: Array[String] = [
 	"res://data/packs/pack_cars_turbo.tres",
 	"res://data/packs/pack_cards_pro.tres",
 	"res://data/packs/pack_collector_special.tres",
+	"res://data/packs/pack_cars_trio.tres",
+	"res://data/packs/pack_mixed_basic.tres",
 ]
 
 const RIVAL_PATHS: Array[String] = [
 	"res://data/challenges/rival_corner_01.tres",
 	"res://data/challenges/rival_port_02.tres",
 	"res://data/challenges/rival_tech_03.tres",
+	"res://data/challenges/rival_plaza_b_ivo.tres",
+	"res://data/challenges/rival_plaza_b_lia.tres",
+	"res://data/challenges/rival_plaza_a_nina.tres",
+	"res://data/challenges/rival_plaza_a_bento.tres",
+	"res://data/challenges/rival_plaza_a_iris.tres",
+	"res://data/challenges/rival_plaza_a_caetano.tres",
+	"res://data/challenges/rival_plaza_s_yara.tres",
+	"res://data/challenges/rival_plaza_s_tomas.tres",
+	"res://data/challenges/rival_plaza_s_maia.tres",
+	"res://data/challenges/rival_plaza_s_luiz.tres",
 	"res://data/challenges/rival_bar_class_c.tres",
 	"res://data/challenges/rival_bar_class_b.tres",
 	"res://data/challenges/rival_bar_class_a.tres",
 	"res://data/challenges/championship_plaza_b.tres",
 	"res://data/challenges/championship_plaza_a.tres",
+	"res://data/challenges/championship_plaza_s.tres",
 ]
 
 const CLASS_ORDER: Dictionary = {

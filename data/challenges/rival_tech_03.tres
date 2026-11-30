@@ -7,11 +7,14 @@ script = ExtResource("1_rival_script")
 id = "rival_tech_03"
 display_name = "Kaio da Praça"
 title_tagline = "\"Curva fechada separa colecionador de estrategista. Meu Sirocco GT não perdoa!\""
+location_tag = "Praça Central"
+roster_pool = "praca"
 max_class = "B"
 track_id = "track_plaza_technical"
 car_id = "car_sirocco_gt"
 card_ids = Array[String](["card_freeze", "card_shield", "card_recovery"])
 card_stocks = Array[int]([1, 1, 1])
+; [PROPOSTA] Prêmio inicial da rotação da praça.
 win_reward = 155
 participation_reward = 45
 accent_color = Color(0.76, 0.42, 1, 1)

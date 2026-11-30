@@ -3,9 +3,6 @@ extends RefCounted
 
 ## Lógica centralizada de compra e abertura de pacotes nas 3 lojas da cidade.
 
-const DUPLICATE_CAR_BONUS_COINS: int = 25
-
-
 static func buy_and_open_pack(
 	profile: PlayerProfile,
 	catalog: ContentCatalog,
@@ -22,6 +19,11 @@ static func buy_and_open_pack(
 			"items": [],
 		}
 
+	var car_count: int = pack.get_car_count()
+	var allowed_cars: Array[CarData] = catalog.get_cars_by_classes(pack.allowed_classes)
+	if (car_count > 0 and allowed_cars.is_empty()) or (pack.items_count > car_count and catalog.cards_list.is_empty()):
+		return {"ok": false, "reason": "Pacote sem itens disponíveis.", "items": []}
+
 	var local_rng: RandomNumberGenerator = rng
 	if local_rng == null:
 		local_rng = RandomNumberGenerator.new()
@@ -31,24 +33,20 @@ static func buy_and_open_pack(
 	profile.packs_opened += 1
 
 	var rolled_items: Array[Dictionary] = []
-	var total_bonus_coins: int = 0
 
-	for _i: int in range(pack.items_count):
-		var chosen_rarity: String = _roll_rarity(pack.rarity_weights, local_rng)
+	for i: int in range(pack.items_count):
+		var rolls_car: bool = i < car_count
+		var weights: Dictionary = pack.rarity_weights
+		if not rolls_car and pack.pack_kind == PackData.PackKind.MIXED:
+			weights = pack.mixed_card_rarity_weights
+		var chosen_rarity: String = _roll_rarity(weights, local_rng)
 
-		if pack.pack_kind == PackData.PackKind.CARS:
+		if rolls_car:
 			var pool: Array[CarData] = catalog.get_cars_by_rarity_and_classes(chosen_rarity, pack.allowed_classes)
 			if pool.is_empty():
-				pool = catalog.get_cars_by_classes(pack.allowed_classes)
-			if pool.is_empty():
-				pool = catalog.cars_list
+				pool = allowed_cars
 			var car: CarData = pool[local_rng.randi_range(0, pool.size() - 1)]
 			var is_new: bool = profile.add_car(car.id, 1)
-			var bonus: int = 0
-			if not is_new:
-				bonus = DUPLICATE_CAR_BONUS_COINS
-				profile.add_coins(bonus)
-				total_bonus_coins += bonus
 			rolled_items.append({
 				"kind": "car",
 				"id": car.id,
@@ -57,7 +55,6 @@ static func buy_and_open_pack(
 				"car_class": car.car_class,
 				"is_new": is_new,
 				"owned_count": profile.get_car_count(car.id),
-				"duplicate_bonus": bonus,
 				"color": car.body_color,
 				"resource": car,
 			})
@@ -84,7 +81,6 @@ static func buy_and_open_pack(
 		"reason": "",
 		"pack": pack,
 		"items": rolled_items,
-		"bonus_coins": total_bonus_coins,
 		"remaining_coins": profile.coins,
 	}
 
@@ -102,6 +98,6 @@ static func _roll_rarity(weights: Dictionary, rng: RandomNumberGenerator) -> Str
 	var acc: float = 0.0
 	for k: Variant in keys:
 		acc += maxf(float(weights[k]), 0.0)
-		if roll <= acc:
+		if roll < acc:
 			return str(k)
 	return str(keys[keys.size() - 1])

@@ -1115,7 +1115,7 @@ func _build_markers_and_npcs() -> void:
 	# Praça Central — Palco RIVALS CUP (Campeonatos de 8 carros)
 	var champ_pos: Vector3 = _plaza_v4_marker("PONTO_CAMPEONATO_V4", _marker_vec("PONTO_CAMPEONATO", Vector3(0.0, 0.32, 15.0)))
 	var champ_ring: MeshInstance3D = _add_interact_ring(champ_pos, Color(1.0, 0.86, 0.24, 1.0), 1.55)
-	_add_floating_label(self, "RIVALS CUP — CAMPEONATOS\n[E] Corridas com 8 Carrinhos · Troféus!", champ_pos + Vector3(0.0, 2.75, 0.0), Color(1.0, 0.9, 0.3, 1.0))
+	_add_floating_label(self, "RIVALS CUP — CAMPEONATOS\n[E] Classes B / A / S · 8 Carrinhos", champ_pos + Vector3(0.0, 2.75, 0.0), Color(1.0, 0.9, 0.3, 1.0))
 	_interactables.append({
 		"kind": "championship",
 		"label": "Inscrever-se no Rivals Cup (Campeonato 8 Carrinhos)",
@@ -1123,76 +1123,6 @@ func _build_markers_and_npcs() -> void:
 		"radius": 4.6,
 		"ring": champ_ring,
 	})
-
-	# 3 Rivais de Rua (Lucas, Marina, Kaio) com pedestais estilizados + miniaturas .glb girando
-	var street_rivals: Array[Dictionary] = [
-		{
-			"marker": "RIVAL_RUA_LUCAS",
-			"npc_id": "npc_lucas",
-			"rival_id": "rival_corner_01",
-			"yaw": 0.0,
-			"label": "LUCAS DA ESQUINA\n(Oval · Classe B)",
-			"prompt": "Desafiar Lucas (Circuito Oval)",
-			"color": Color(0.95, 0.28, 0.22, 1.0),
-		},
-		{
-			"marker": "RIVAL_RUA_MARINA",
-			"npc_id": "npc_marina",
-			"rival_id": "rival_port_02",
-			"yaw": -PI * 0.5,
-			"label": "MARINA DO PORTO\n(Velocidade · Classe B)",
-			"prompt": "Desafiar Marina (Avenida do Porto)",
-			"color": Color(0.16, 0.68, 1.0, 1.0),
-		},
-		{
-			"marker": "RIVAL_RUA_KAIO",
-			"npc_id": "npc_kaio",
-			"rival_id": "rival_tech_03",
-			"yaw": PI * 0.5,
-			"label": "KAIO DA PRAÇA\n(Curvas · Classe B)",
-			"prompt": "Desafiar Kaio (Circuito Técnico)",
-			"color": Color(0.68, 0.34, 1.0, 1.0),
-		},
-	]
-	# Praça V4: os 3 rivais ocupam as 3 bases da praça (vagas da futura rotação).
-	if _plaza_v4 != null:
-		for slot_i: int in range(street_rivals.size()):
-			var slot_marker: String = "RIVAL_PRACA_%d" % (slot_i + 1)
-			var slot_pos: Vector3 = _plaza_v4_marker(slot_marker, Vector3.INF)
-			if slot_pos == Vector3.INF:
-				continue
-			var pedestal_pos: Vector3 = _plaza_v4_marker("PEDESTAL_RIVAL_PRACA_%d" % (slot_i + 1), slot_pos)
-			var to_pedestal: Vector3 = pedestal_pos - slot_pos
-			street_rivals[slot_i]["pos_override"] = slot_pos
-			street_rivals[slot_i]["pedestal_override"] = pedestal_pos
-			# NPC de frente para quem chega, de costas para o pedestal
-			street_rivals[slot_i]["yaw"] = atan2(-to_pedestal.x, -to_pedestal.z)
-	for sr: Dictionary in street_rivals:
-		var rpos: Vector3 = sr.get("pos_override", _marker_vec(sr["marker"]))
-		_spawn_animated_npc(sr["npc_id"], rpos, float(sr["yaw"]), sr["color"], Color(0.15, 0.18, 0.26, 1.0), Color(1.0, 0.88, 0.24, 1.0), sr["color"].darkened(0.15))
-		_add_floating_label(self, sr["label"], rpos + Vector3(0.0, 2.55, 0.0), sr["color"])
-
-		# Pedestal estilizado com o carrinho .glb girando
-		if GameState != null and GameState.catalog != null:
-			var rdata: RivalData = GameState.catalog.get_rival(sr["rival_id"])
-			if rdata != null:
-				var rcar: CarData = GameState.catalog.get_car(rdata.car_id)
-				if rcar != null:
-					if sr.has("pedestal_override"):
-						_spawn_spinning_car(rcar, sr["pedestal_override"], 0.5)
-					else:
-						var stand_pos: Vector3 = rpos + Vector3(1.35, 0.0, 0.0)
-						_spawn_car_on_pedestal(rcar, stand_pos, 0.34)
-
-		var rring: MeshInstance3D = _add_interact_ring(rpos, sr["color"], 1.3)
-		_interactables.append({
-			"kind": "rival",
-			"rival_id": sr["rival_id"],
-			"label": sr["prompt"],
-			"pos": rpos,
-			"radius": 4.2,
-			"ring": rring,
-		})
 
 	# NPCs de ambiente (Praça e Posto Octane)
 	_spawn_animated_npc("npc_praca", _plaza_v4_marker("NPC_PRACA_V4", _marker_vec("NPC_PRACA", Vector3(-8.0, 0.31, 15.0))), 0.5, Color(0.24, 0.78, 0.42, 1.0), Color(0.2, 0.24, 0.32, 1.0), Color(1.0, 0.84, 0.22, 1.0), Color(0.18, 0.56, 0.3, 1.0))
@@ -1208,19 +1138,70 @@ func _build_markers_and_npcs() -> void:
 		{"name": "Bar Rota 88 (Rivais C/B/A)", "pos": _bar_v2_marker("PORTA_BAR_V2", _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5)), "yaw": PI},
 		# Praça V4: palco fica ao norte (-Z), então o jogador chega pelo sul olhando para ele.
 		{"name": "Praça Central / Rivals Cup", "pos": champ_pos + (Vector3(0.0, 0.0, 5.5) if _plaza_v4 != null else Vector3(0.0, 0.0, -5.5)), "yaw": 0.0 if _plaza_v4 != null else PI},
-		{"name": "Rival de Rua: Lucas (Oval)", "pos": _marker_vec("RIVAL_RUA_LUCAS") + Vector3(0.0, 0.0, 4.0), "yaw": 0.0},
-		{"name": "Rival de Rua: Marina (Porto)", "pos": _marker_vec("RIVAL_RUA_MARINA") + Vector3(-4.0, 0.0, 0.0), "yaw": -PI * 0.5},
-		{"name": "Rival de Rua: Kaio (Técnico)", "pos": _marker_vec("RIVAL_RUA_KAIO") + Vector3(4.0, 0.0, 0.0), "yaw": PI * 0.5},
 		{"name": "Posto Octane", "pos": _marker_vec("PONTO_POSTO", Vector3(72.0, 0.32, -51.0)) + Vector3(0.0, 0.0, 6.0), "yaw": 0.0},
 	]
-	# Rivais nas bases da Praça V4: o jogador para a 4 m do NPC, olhando para ele.
-	for gi: int in range(street_rivals.size()):
-		var gsr: Dictionary = street_rivals[gi]
-		if not gsr.has("pos_override"):
-			continue
-		var away := Vector3(sin(float(gsr["yaw"])), 0.0, cos(float(gsr["yaw"])))
-		_gps_destinations[6 + gi]["pos"] = (gsr["pos_override"] as Vector3) + away * 4.0
-		_gps_destinations[6 + gi]["yaw"] = atan2(away.x, away.z)
+	_build_rival_interactables(champ_pos)
+
+
+func _build_rival_interactables(champ_pos: Vector3) -> void:
+	var corner: RivalData = GameState.catalog.get_rival("rival_corner_01")
+	if corner != null:
+		var pos: Vector3 = _marker_vec("RIVAL_RUA_LUCAS")
+		_spawn_rival_challenge(corner, "npc_lucas", pos, 0.0, pos + Vector3(1.35, 0.0, 0.0), false)
+
+	var active: Array[RivalData] = GameState.get_active_plaza_rivals()
+	for i: int in range(active.size()):
+		var rival: RivalData = active[i]
+		var slot: int = i + 1
+		var fallback: Vector3 = champ_pos + Vector3((i - 1) * 10.0, 0.0, -8.0)
+		var pos: Vector3 = _plaza_v4_marker("RIVAL_PRACA_%d" % slot, fallback)
+		var pedestal: Vector3 = _plaza_v4_marker("PEDESTAL_RIVAL_PRACA_%d" % slot, Vector3.INF)
+		var has_pedestal: bool = pedestal != Vector3.INF
+		var yaw: float = PI
+		if has_pedestal:
+			var away: Vector3 = pos - pedestal
+			yaw = atan2(away.x, away.z)
+		else:
+			pedestal = pos + Vector3(1.35, 0.0, 0.0)
+
+		var npc_id: String = "npc_praca_rival_%d" % slot
+		match rival.id:
+			"rival_port_02":
+				npc_id = "npc_marina"
+			"rival_tech_03":
+				npc_id = "npc_kaio"
+		_spawn_rival_challenge(rival, npc_id, pos, yaw, pedestal, has_pedestal)
+
+
+func _spawn_rival_challenge(
+	rival: RivalData, npc_id: String, pos: Vector3, yaw: float, pedestal: Vector3, spins: bool
+) -> void:
+	var color: Color = rival.accent_color
+	_spawn_animated_npc(npc_id, pos, yaw, color, Color(0.15, 0.18, 0.26, 1.0), Color(1.0, 0.88, 0.24, 1.0), color.darkened(0.15))
+	var track: TrackData = GameState.catalog.get_track(rival.track_id)
+	var track_name: String = track.display_name if track != null else ""
+	_add_floating_label(self, "%s\n%s · Classe %s" % [rival.display_name.to_upper(), track_name, rival.max_class], pos + Vector3(0.0, 2.55, 0.0), color)
+
+	var car: CarData = GameState.catalog.get_car(rival.car_id)
+	if car != null:
+		if spins:
+			_spawn_spinning_car(car, pedestal, 0.5)
+		else:
+			_spawn_car_on_pedestal(car, pedestal, 0.34)
+
+	_interactables.append({
+		"kind": "rival",
+		"rival_id": rival.id,
+		"label": "Desafiar %s (%s)" % [rival.display_name, track_name],
+		"pos": pos,
+		"radius": 4.2,
+		"ring": _add_interact_ring(pos, color, 1.3),
+	})
+	_gps_destinations.append({
+		"name": "Rival: %s" % rival.display_name,
+		"pos": pos + Vector3(sin(yaw), 0.0, cos(yaw)) * 4.0,
+		"yaw": yaw,
+	})
 
 
 func refresh_home_shelf() -> void:

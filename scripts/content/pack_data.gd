@@ -6,6 +6,7 @@ extends Resource
 enum PackKind {
 	CARS,
 	CARDS,
+	MIXED,
 }
 
 @export var id: String = ""
@@ -24,18 +25,36 @@ enum PackKind {
 	"raro": 13,
 	"epico": 4,
 }
+@export var mixed_card_rarity_weights: Dictionary = {}
 @export var accent_color: Color = Color(0.25, 0.72, 1.0, 1.0)
 
 
+func get_car_count() -> int:
+	match pack_kind:
+		PackKind.CARS:
+			return items_count
+		PackKind.MIXED:
+			return 1
+		_:
+			return 0
+
+
 func get_rarity_probabilities_text() -> String:
+	var primary: String = _format_rarity_probabilities(rarity_weights)
+	if pack_kind == PackKind.MIXED:
+		return "Miniatura: %s\nCartas (por unidade): %s" % [primary, _format_rarity_probabilities(mixed_card_rarity_weights)]
+	return primary
+
+
+func _format_rarity_probabilities(weights: Dictionary) -> String:
 	var total: float = 0.0
-	for key: Variant in rarity_weights.keys():
-		total += float(rarity_weights[key])
+	for key: Variant in weights.keys():
+		total += maxf(float(weights[key]), 0.0)
 	if total <= 0.0:
 		return ""
 	var parts: Array[String] = []
-	for key: Variant in rarity_weights.keys():
-		var pct: float = (float(rarity_weights[key]) / total) * 100.0
+	for key: Variant in weights.keys():
+		var pct: float = (maxf(float(weights[key]), 0.0) / total) * 100.0
 		if pct > 0.0:
 			parts.append("%s %.0f%%" % [str(key).capitalize(), pct])
 	return " · ".join(parts)

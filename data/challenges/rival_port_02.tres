@@ -7,11 +7,14 @@ script = ExtResource("1_rival_script")
 id = "rival_port_02"
 display_name = "Marina do Porto"
 title_tagline = "\"Na Avenida do Porto quem manda é velocidade final. Traz escudo se não quiser levar míssil!\""
+location_tag = "Praça Central"
+roster_pool = "praca"
 max_class = "B"
 track_id = "track_port_highway"
 car_id = "car_vento_gt"
 card_ids = Array[String](["card_turbo", "card_missile", "card_shield"])
 card_stocks = Array[int]([2, 1, 1])
+; [PROPOSTA] Prêmio inicial da rotação da praça.
 win_reward = 140
 participation_reward = 40
 accent_color = Color(0.24, 0.74, 1, 1)

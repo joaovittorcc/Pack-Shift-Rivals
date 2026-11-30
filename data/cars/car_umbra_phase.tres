@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_umbra_phase"
+display_name = "Umbra Phase"
+lore_tagline = "Protótipo de entre-eixos curto para traçados técnicos."
+car_class = "S"
+rarity = "raro"
+body_style = 3
+max_speed = 94.0
+acceleration = 88.0
+handling = 97.0
+body_color = Color(0.35, 0.22, 0.53, 1)
+trim_color = Color(0.5, 0.86, 0.68, 1)

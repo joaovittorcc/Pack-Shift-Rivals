@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/car_data.gd" id="1_car_script"]
+
+[resource]
+script = ExtResource("1_car_script")
+id = "car_apex_rs_plus"
+display_name = "Apex RS"
+lore_tagline = "Chassis firme e boa aceleração — favorito dos duelos de esquina."
+car_class = "B"
+rarity = "epico"
+is_plus = true
+body_style = 2
+max_speed = 70.0
+acceleration = 76.0
+handling = 84.0
+body_color = Color(0.14, 0.28, 0.53, 1)
+trim_color = Color(0.32, 0.94, 0.87, 1)

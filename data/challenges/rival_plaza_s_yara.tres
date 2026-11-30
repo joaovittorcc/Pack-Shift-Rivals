@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_plaza_s_yara"
+display_name = "Yara do Box"
+title_tagline = "Cada retomada conta quando o pelotão vem junto."
+location_tag = "Praça Central"
+roster_pool = "praca"
+max_class = "S"
+track_id = "track_oval_greybox"
+personality = 0
+car_id = "car_nacre_vector"
+card_ids = Array[String](["card_turbo", "card_recovery", "card_final_surge"])
+card_stocks = Array[int]([1, 1, 1])
+; [PROPOSTA] Prêmio inicial da rotação da praça.
+win_reward = 320
+accent_color = Color(0.92, 0.50, 0.44, 1)

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RivalData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/content/rival_data.gd" id="1_rival_script"]
+
+[resource]
+script = ExtResource("1_rival_script")
+id = "rival_plaza_s_tomas"
+display_name = "Tomás da Linha"
+title_tagline = "No porto, espero a reta para atacar."
+location_tag = "Praça Central"
+roster_pool = "praca"
+max_class = "S"
+track_id = "track_port_highway"
+personality = 1
+car_id = "car_zenith_flux"
+card_ids = Array[String](["card_missile", "card_turbo", "card_freeze"])
+card_stocks = Array[int]([1, 1, 1])
+; [PROPOSTA] Prêmio inicial da rotação da praça.
+win_reward = 350
+accent_color = Color(0.28, 0.58, 0.90, 1)

@@ -37,12 +37,12 @@ func _assert_true(condition: bool, message: String) -> void:
 
 
 func _test_catalog_loaded(catalog: ContentCatalog) -> void:
-	print("- [1/6] Catálogo carrega 12 carros, 6 cartas, 4 pistas, 5 pacotes e 8 desafios...")
-	_assert_true(catalog.cars_list.size() == 12, "Esperado 12 carros, obtido %d." % catalog.cars_list.size())
+	print("- [1/6] Catálogo carrega 20 carros, 6 cartas, 4 pistas, 7 pacotes e 19 desafios...")
+	_assert_true(catalog.cars_list.size() == 20, "Esperado 20 carros, obtido %d." % catalog.cars_list.size())
 	_assert_true(catalog.cards_list.size() == 6, "Esperado 6 cartas, obtido %d." % catalog.cards_list.size())
 	_assert_true(catalog.tracks_by_id.size() == 4, "Esperado 4 pistas, obtido %d." % catalog.tracks_by_id.size())
-	_assert_true(catalog.packs_list.size() == 5, "Esperado 5 pacotes, obtido %d." % catalog.packs_list.size())
-	_assert_true(catalog.rivals_list.size() == 8, "Esperado 8 desafios/campeonatos, obtido %d." % catalog.rivals_list.size())
+	_assert_true(catalog.packs_list.size() == 7, "Esperado 7 pacotes, obtido %d." % catalog.packs_list.size())
+	_assert_true(catalog.rivals_list.size() == 19, "Esperado 19 desafios/campeonatos, obtido %d." % catalog.rivals_list.size())
 	print("  OK")
 
 
