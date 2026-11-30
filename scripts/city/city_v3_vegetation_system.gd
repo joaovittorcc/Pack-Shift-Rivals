@@ -137,30 +137,29 @@ static func populate(
 static func _populate_avenue_and_streets(ctx: Dictionary) -> void:
 	var rng: RandomNumberGenerator = ctx["rng"]
 
-	# Avenida Principal — Lado Sul (calçada em frente à Casa, Rivals Café, Bar Rota 88)
+	# Avenida Principal — Lado Sul (calçada em frente à Casa, Rivals Café e Bar Rota 88;
+	# nenhuma árvore cobre fachadas/letreiros das lojas ou o corredor visual da avenida)
 	var south_ave_trees: Array[Array] = [
 		["tree_oak", -93.0, 51.4, 0.94],
 		["tree_linden", -70.2, 51.3, 0.96],
-		["tree_maple", -54.0, 51.4, 0.90],
-		["tree_oak", -28.2, 51.4, 0.92],
-		["tree_cherry", -4.5, 51.3, 0.92],
-		["tree_linden", 12.5, 51.3, 0.96],
+		["tree_maple", -53.5, 51.4, 0.90],
+		["tree_cherry", -1.8, 51.3, 0.92],
+		["tree_linden", 13.5, 51.3, 0.96],
 		["tree_oak", 29.0, 51.3, 0.95],
-		["tree_maple", 44.5, 51.5, 0.88],
-		["tree_linden", 77.8, 51.4, 0.96],
-		["tree_oak", 92.5, 51.5, 0.94],
+		["tree_linden", 79.5, 51.4, 0.95],
+		["tree_oak", 93.0, 51.5, 0.94],
 	]
 	for t: Array in south_ave_trees:
 		_try_place_tree_with_base(ctx, str(t[0]), float(t[1]), float(t[2]), float(t[3]))
 
-	# Avenida Principal — Lado Norte (borda sul dos quarteirões centrais e da Praça, livres dos postes em ±25.5)
+	# Avenida Principal — Lado Norte (livres dos postes em ±25.5 e do rival Lucas em -12.0, 28.0)
 	var north_ave_trees: Array[Array] = [
 		["tree_linden", -91.0, 28.8, 0.96],
 		["tree_maple", -74.5, 28.8, 0.92],
 		["tree_oak", -52.5, 28.8, 0.95],
 		["tree_linden", -29.8, 28.9, 0.92],
-		["tree_cherry", -14.2, 28.9, 0.90],
-		["tree_cherry", 14.2, 28.9, 0.90],
+		["tree_cherry", -16.8, 28.9, 0.90],
+		["tree_cherry", 16.8, 28.9, 0.90],
 		["tree_linden", 29.8, 28.9, 0.92],
 		["tree_oak", 52.5, 28.8, 0.95],
 		["tree_maple", 74.5, 28.8, 0.92],
@@ -169,19 +168,19 @@ static func _populate_avenue_and_streets(ctx: Dictionary) -> void:
 	for t: Array in north_ave_trees:
 		_try_place_tree_with_base(ctx, str(t[0]), float(t[1]), float(t[2]), float(t[3]))
 
-	# Ruas Oeste e Leste da Praça (calçadas externas X = ±47.6 e internas X = ±32.6)
+	# Ruas Oeste e Leste da Praça (ciprestes afastados das fachadas da Turbo Pro e Boutique!)
 	var side_street_trees: Array[Array] = [
 		["tree_cypress", -47.6, 22.5, 0.92],
-		["tree_oak", -47.6, 8.0, 0.88],
-		["tree_cypress", -47.6, -2.2, 0.88],
-		["tree_cypress", -47.6, -22.2, 0.90],
-		["tree_maple", -47.6, -29.8, 0.88],
+		["tree_oak", -47.6, 8.5, 0.88],
+		["tree_cypress", -47.6, 0.8, 0.88],
+		["tree_cypress", -47.6, -24.5, 0.90],
+		["tree_maple", -47.6, -30.5, 0.88],
 
 		["tree_cypress", 47.6, 22.5, 0.92],
-		["tree_oak", 47.6, 8.0, 0.88],
-		["tree_cypress", 47.6, -2.2, 0.88],
-		["tree_cypress", 47.6, -22.2, 0.90],
-		["tree_cherry", 47.6, -29.8, 0.90],
+		["tree_oak", 47.6, 8.5, 0.88],
+		["tree_cypress", 47.6, 0.8, 0.88],
+		["tree_cypress", 47.6, -24.5, 0.90],
+		["tree_cherry", 47.6, -30.5, 0.90],
 
 		# Calçadas externas das ruas norte/sul em direção aos bairros
 		["tree_linden", -47.6, 66.0, 0.92],
@@ -210,9 +209,9 @@ static func _populate_avenue_and_streets(ctx: Dictionary) -> void:
 	for t: Array in north_street_trees:
 		_try_place_tree_with_base(ctx, str(t[0]), float(t[1]), float(t[2]), float(t[3]))
 
-	# Canteiros floridos e arbustos nos cantos verdes da avenida (livres de cruzamentos e placas)
+	# Canteiros floridos e arbustos nos cantos verdes da avenida (livres de cruzamentos, placas e fachadas)
 	var ave_beds: Array[Array] = [
-		[-88.5, 51.8], [-64.0, 51.6], [-49.5, 52.0],
+		[-88.5, 51.8], [-64.0, 51.6], [-49.5, 52.0], [-28.8, 52.4],
 		[-3.2, 51.8], [6.5, 51.8], [22.0, 51.8], [36.5, 52.0],
 		[84.5, 51.8], [-82.0, 28.4], [-62.0, 28.4], [62.0, 28.4], [82.0, 28.4],
 	]

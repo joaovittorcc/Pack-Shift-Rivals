@@ -54,6 +54,33 @@ const CAM_ANGLES: Array[Dictionary] = [
 	},
 ]
 
+const FACADE_ANGLES: Array[Dictionary] = [
+	{
+		"id": "07_fachada_rivals_cafe",
+		"pos": Vector3(-28.0, 2.6, 42.5),
+		"target": Vector3(-16.0, 2.8, 56.5),
+		"fov": 58.0,
+	},
+	{
+		"id": "08_fachada_turbo_pro",
+		"pos": Vector3(-36.5, 2.8, -5.0),
+		"target": Vector3(-52.5, 3.0, -12.0),
+		"fov": 58.0,
+	},
+	{
+		"id": "09_fachada_boutique",
+		"pos": Vector3(36.5, 2.8, -5.0),
+		"target": Vector3(53.5, 3.0, -12.0),
+		"fov": 58.0,
+	},
+	{
+		"id": "10_fachada_bar_rota88",
+		"pos": Vector3(48.0, 2.8, 41.0),
+		"target": Vector3(60.0, 3.2, 55.5),
+		"fov": 58.0,
+	},
+]
+
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -115,6 +142,11 @@ func _run() -> void:
 	metrics_lines.append("out_dir=%s" % out_rel)
 	metrics_lines.append("display_driver=%s" % DisplayServer.get_name())
 
+	var include_facades: bool = OS.get_cmdline_user_args().has("--facades")
+	var angles: Array[Dictionary] = CAM_ANGLES.duplicate()
+	if include_facades:
+		angles.append_array(FACADE_ANGLES)
+
 	for t_cfg: Dictionary in TIMES_OF_DAY:
 		var t_id: String = str(t_cfg["id"])
 		var hour: float = float(t_cfg["hour"])
@@ -123,7 +155,7 @@ func _run() -> void:
 		for _w: int in range(5):
 			await process_frame
 
-		for ang: Dictionary in CAM_ANGLES:
+		for ang: Dictionary in angles:
 			var a_id: String = str(ang["id"])
 			var pos: Vector3 = ang["pos"] as Vector3
 			var target: Vector3 = ang["target"] as Vector3

@@ -372,6 +372,10 @@ func _build_city_v3_geometry() -> void:
 	_rivals_cafe.rotation.y = RIVALS_CAFE_WORLD_YAW
 	_city_root.add_child(_rivals_cafe)
 	_apply_small_prop_culling(_rivals_cafe, 1.8, 48.0)
+	# Remove a árvore antiga da calçada (-18.5, 50.12) que tapava a fachada/letreiro do Rivals Café.
+	var cafe_furniture: MeshInstance3D = _city_root.find_child("Sector_11_Mobiliario", true, false) as MeshInstance3D
+	if cafe_furniture != null:
+		_strip_mesh_triangles_in_box(cafe_furniture, AABB(Vector3(-20.2, -0.5, 48.6), Vector3(3.4, 8.0, 3.0)))
 	var house: Node3D = HOUSE_FINISH.instantiate() as Node3D
 	_city_root.add_child(house)
 	_apply_small_prop_culling(house, 1.8, 48.0)

@@ -1,0 +1,5 @@
+out_dir=docs/noite/capturas/R2_A3_fachadas
+display_driver=Windows
+bench_01_praca_aerea: fps=143.8 avg_ms=6.95 draw_calls=1772 objects=1972 primitives=1378654
+bench_02_praca_entrada_sul: fps=144.1 avg_ms=6.94 draw_calls=1658 objects=1715 primitives=1506706
+bench_05_avenida_lojas: fps=127.1 avg_ms=7.87 draw_calls=3066 objects=3188 primitives=2238901
