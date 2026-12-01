@@ -80,6 +80,14 @@ static func populate(
 	skip_plaza_lot: bool,
 	skip_rects: Array[Rect2]
 ) -> Dictionary:
+	# Vegetação V2 (posições fixas por regra, modelos KayKit/MegaKit): substitui o sorteio antigo.
+	if CityV3VegetationV2.available():
+		if _wind_shader == null and ResourceLoader.exists(WIND_SHADER_PATH):
+			_wind_shader = load(WIND_SHADER_PATH) as Shader
+		var v2: Dictionary = CityV3VegetationV2.build(parent, ground_space)
+		_apply_wind_to_plaza_v4(city_root)
+		return v2
+
 	var veg_root := Node3D.new()
 	veg_root.name = "CityCozyVegetation"
 	parent.add_child(veg_root)
@@ -297,11 +305,7 @@ static func _populate_shop_and_building_facades(ctx: Dictionary, manifest: Dicti
 	_try_add(ctx, "pot_stone", -49.2, -16.8, 0.0, 0.86, 0.30, true)
 	_try_add(ctx, "pot_stone", -49.2, -7.2, 0.0, 0.86, 0.30, true)
 
-	# Fachada Loja 3 — Boutique Colecionador (porta em 53.1, -12.0 livre!)
-	_try_add(ctx, "pot_stone", 50.8, -17.2, 0.0, 0.92, 0.30, true)
-	_try_add(ctx, "pot_stone", 50.8, -6.8, 0.0, 0.92, 0.30, true)
-	_try_add(ctx, "pot_wood", 51.0, -19.6, PI * 0.5, 0.95, 0.35, true)
-	_try_add(ctx, "pot_wood", 51.0, -4.4, PI * 0.5, 0.95, 0.35, true)
+	# Fachada Loja 3 — a Rivals Shop traz floreiras e balizadores no próprio modelo (CityV3RivalsShop).
 
 	# Entorno do Bar Rota 88 (fora do BAR_V2_RECT, nas quinas da calçada)
 	_try_add(ctx, "pot_terra", 46.2, 53.5, 0.4, 0.96, 0.30)

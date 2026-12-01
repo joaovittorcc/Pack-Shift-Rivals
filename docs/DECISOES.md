@@ -83,3 +83,18 @@ Confirmado pelo criador:
 - **Progressão:** objetivo principal, tutorial e missões diárias.
 
 Aprovado em bloco junto com o plano noturno (`docs/PLANO_NOTURNO_2026-11-30.md`) e **sujeito a ajuste após playtest `[PROPOSTA]`:** preços, prêmios, preços de venda, remoção do bônus de +25 por duplicata, perder não troca o rival, vagas fixas B/A/S, dormir na cama avança o dia e objetivo "Chegar ao topo da praça".
+
+## 2026-11-30 — Visual cozy: beleza antes de otimização
+
+Confirmado pelo criador:
+
+- **Visual desejado:** confortável, cozy e relaxante, com sombras suaves e iluminação muito bem feita, principalmente à noite (LEDs).
+- **Prioridade atual:** deixar bonito. **A otimização fica para uma revisão posterior.**
+- O estilo Low-Poly continua em teste.
+
+## 2026-11-30 — Vegetação V2
+
+Aprovado pelo criador:
+
+- Trocar as árvores da cidade pelos pacotes **KayKit Forest Nature** e **Stylized Nature MegaKit** (CC0).
+- Posições fixas por regra, sem sorteio: árvores no meio-fio com espaçamento regular e uma espécie por tipo de rua (avenida: copa redonda; ruas da praça: copa quadrada; anel externo: pinheiro), 4 árvores vermelhas de destaque, canteiro com samambaias em cada árvore, vasos só em pares nas portas, sem grama solta. Praça, Bar e Rivals Shop mantêm o paisagismo próprio.

@@ -123,9 +123,8 @@ static func _build_vitrine_and_plaza_festoon_lights(holder: Node3D, sky: DayNigh
 		["Vitrine_TurboPro_Centro", Vector3(-49.6, 2.55, -12.0), Color(0.62, 0.88, 1.0), 10.5, 0.0, 2.15, 42.0],
 		["Vitrine_TurboPro_Sul", Vector3(-49.6, 2.30, -6.4), Color(1.0, 0.82, 0.56), 7.5, 0.0, 1.50, 36.0],
 
-		# Vitrines Loja 3 — Boutique Colecionador (brilho dourado-lavanda na calçada leste)
-		["Vitrine_Boutique_Centro", Vector3(51.4, 2.55, -12.0), Color(1.0, 0.82, 0.52), 10.5, 0.0, 2.25, 42.0],
-		["Vitrine_Boutique_Norte", Vector3(51.4, 2.30, -17.4), Color(0.88, 0.68, 1.0), 7.5, 0.0, 1.50, 36.0],
+		# Vitrines Loja 3 — Rivals Shop (derrame quente na calçada; o vermelho vem dos LEDs do modelo)
+		["Vitrine_Boutique_Centro", Vector3(51.4, 2.55, -12.0), Color(1.0, 0.78, 0.56), 10.5, 0.0, 1.6, 42.0],
 
 		# Fachada Bar Rota 88 (derrame âmbar acolhedor para a calçada da avenida)
 		["Vitrine_BarRota88_Oeste", Vector3(54.8, 2.50, 52.6), Color(1.0, 0.68, 0.34), 9.5, 0.0, 2.30, 44.0],

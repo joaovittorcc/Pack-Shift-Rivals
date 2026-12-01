@@ -51,6 +51,7 @@ var _city_root: Node3D
 var _plaza_v4: Node3D
 var _plaza_v4_mats: Dictionary = {}
 var _bar_v2: Node3D
+var _loja3: Node3D  ## Loja 3 — Boutique Rivals Shop (modelo próprio, ver CityV3RivalsShop)
 var _rivals_cafe: RivalsCafeWrapper
 var _garage_door: Node3D
 var _garage_door_open: bool = true
@@ -360,11 +361,21 @@ func _build_city_v3_geometry() -> void:
 	var use_bar_v2: bool = ResourceLoader.exists(BAR_V2_GLB_PATH)
 	if use_bar_v2:
 		trimesh_sectors.erase("Sector_08_BarRota88")
+	var use_loja3: bool = ResourceLoader.exists(CityV3RivalsShop.GLB_PATH)
+	if use_loja3:
+		trimesh_sectors.erase("Sector_07_Boutique")
 	_process_glb_node(_city_root, trimesh_sectors)
+	if CityV3VegetationV2.available():
+		_remove_legacy_street_trees()
 	if use_plaza_v4:
 		_build_plaza_v4()
 	if use_bar_v2:
 		_build_bar_v2()
+	if use_loja3:
+		var old_boutique: Node3D = _city_root.find_child("Sector_07_Boutique", true, false) as Node3D
+		if old_boutique != null:
+			old_boutique.hide()
+		_loja3 = CityV3RivalsShop.build(_city_root, _sky_controller)
 	_rivals_cafe = RIVALS_CAFE_SCENE.instantiate() as RivalsCafeWrapper
 	_rivals_cafe.name = "Loja1_RivalsCafe"
 	_rivals_cafe.show_optional_sidewalk = false
@@ -677,6 +688,25 @@ static func is_inside_plaza_lot(pos: Vector3) -> bool:
 	return PLAZA_LOT_RECT.has_point(Vector2(pos.x, pos.z))
 
 
+## A vegetação V2 substitui as árvores e canteiros antigos que vinham na malha única do mobiliário
+## (superfícies de terra, tronco e copas); postes, bancos e lixeiras continuam.
+func _remove_legacy_street_trees() -> void:
+	var furniture: MeshInstance3D = _city_root.find_child("Sector_11_Mobiliario", true, false) as MeshInstance3D
+	if furniture == null or not (furniture.mesh is ArrayMesh):
+		return
+	var src: ArrayMesh = furniture.mesh as ArrayMesh
+	var drop: Array[String] = ["PSR | soil", "PSR | wood", "PSR | leaf", "PSR | leaf2", "PSR | leaf3"]
+	var out := ArrayMesh.new()
+	for s: int in range(src.get_surface_count()):
+		var mat: Material = furniture.get_active_material(s)
+		var mname: String = src.surface_get_material(s).resource_name if src.surface_get_material(s) != null else ""
+		if mname in drop:
+			continue
+		out.add_surface_from_arrays(src.surface_get_primitive_type(s), src.surface_get_arrays(s))
+		out.surface_set_material(out.get_surface_count() - 1, mat)
+	furniture.mesh = out
+
+
 func _strip_mesh_triangles_in_box(mi: MeshInstance3D, box: AABB) -> void:
 	var src: ArrayMesh = mi.mesh as ArrayMesh
 	if src == null:
@@ -897,9 +927,10 @@ func _build_interior_lighting() -> void:
 	_add_omni(lights_root, "TurboProAccent", tp_pos + Vector3(0.5, 2.4, 0.0), Color(0.32, 0.72, 1.0), 1.3, 10.0)
 
 	# 11 — Boutique Colecionador (premium, spots quentes + acento roxo/dourado)
-	var bq_pos: Vector3 = _marker_vec("INTERACT_LOJA_BOUTIQUE_COLECIONADOR", Vector3(67.6, 0.32, -7.0))
-	_add_omni(lights_root, "BoutiqueWarmSpot", bq_pos + Vector3(-5.5, 2.7, -4.5), Color(1.0, 0.9, 0.74), 1.85, 14.0)
-	_add_omni(lights_root, "BoutiquePurpleAccent", bq_pos + Vector3(-0.5, 2.4, 0.0), Color(0.84, 0.62, 1.0), 1.4, 11.0)
+	if _loja3 == null:  # a Rivals Shop tem iluminação própria (CityV3RivalsShop)
+		var bq_pos: Vector3 = _marker_vec("INTERACT_LOJA_BOUTIQUE_COLECIONADOR", Vector3(67.6, 0.32, -7.0))
+		_add_omni(lights_root, "BoutiqueWarmSpot", bq_pos + Vector3(-5.5, 2.7, -4.5), Color(1.0, 0.9, 0.74), 1.85, 14.0)
+		_add_omni(lights_root, "BoutiquePurpleAccent", bq_pos + Vector3(-0.5, 2.4, 0.0), Color(0.84, 0.62, 1.0), 1.4, 11.0)
 
 	# 08 — Bar Rota 88 (madeira escura, luz âmbar quente + toque discreto de neon)
 	var bar_pos: Vector3 = _marker_vec("RIVAL_BAR_2", Vector3(60.0, 0.32, 62.45))
@@ -1032,6 +1063,13 @@ func _build_markers_and_npcs() -> void:
 			"door_marker": "PORTA_INTERACAO_BOUTIQUE_COLECIONADOR",
 		},
 	]
+	if _loja3 != null:  # balcão e treinador na posição da Rivals Shop
+		for sd: Dictionary in shop_defs:
+			if sd["shop_id"] == "shop_boutique":
+				sd["interact_pos"] = CityV3RivalsShop.marker(_loja3, "INTERACT_LJ3", _marker_vec(sd["interact_marker"]))
+				sd["npc_pos"] = CityV3RivalsShop.marker(_loja3, "NPC_LJ3", _marker_vec(sd["npc_marker"]))
+				sd["npc_offset"] = Vector3.ZERO
+				sd["npc_yaw"] = PI
 	var loja1_vendor_anim: AnimationPlayer = null
 	for sd: Dictionary in shop_defs:
 		var ipos: Vector3 = sd["interact_pos"] if sd.has("interact_pos") else _marker_vec(sd["interact_marker"])
@@ -1749,16 +1787,17 @@ func _build_concept_art_polish() -> void:
 		_spawn_car_on_pedestal(cars_list[5], Vector3(-62.2, 0.32, -14.8), 0.34)
 
 	# D) LOJA 3 — BOUTIQUE COLECIONADOR (toldo roxo + detalhes dourados + vitrines premium)
-	_add_sloped_awning(decor, Vector3(52.4, 3.65, -12.0), Vector3(11.6, 0.16, 1.5), -PI * 0.5, Color(0.58, 0.24, 0.88, 1.0))
-	_add_emissive_box(decor, "BoutiqueGlowSign", Vector3(52.75, 4.35, -12.0), Vector3(0.16, 0.22, 7.6), Color(1.0, 0.8, 0.24, 1.0), 1.8)
-	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(50.6, 0.27, -8.5), PI * 0.5 - 0.2, 1.05)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(52.5, 0.32, -14.6), 1.1, 1.1)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(52.5, 0.32, -9.4), 2.5, 1.1)
-	_build_shop_display_island(decor, Vector3(58.4, 0.32, -9.0), PI * 0.5, Color(0.76, 0.42, 1.0, 1.0))
-	if cars_list.size() >= 11:
-		_spawn_car_on_pedestal(cars_list[8], Vector3(59.4, 0.32, -13.0), 0.35)
-		_spawn_car_on_pedestal(cars_list[10], Vector3(63.2, 0.32, -14.6), 0.35)
-		_spawn_car_on_pedestal(cars_list[11], Vector3(63.2, 0.32, -9.4), 0.35)
+	if _loja3 == null:  # a Rivals Shop traz fachada, vitrines e floreiras no próprio modelo
+		_add_sloped_awning(decor, Vector3(52.4, 3.65, -12.0), Vector3(11.6, 0.16, 1.5), -PI * 0.5, Color(0.58, 0.24, 0.88, 1.0))
+		_add_emissive_box(decor, "BoutiqueGlowSign", Vector3(52.75, 4.35, -12.0), Vector3(0.16, 0.22, 7.6), Color(1.0, 0.8, 0.24, 1.0), 1.8)
+		_spawn_prop_glb(decor, PROP_AFRAME, Vector3(50.6, 0.27, -8.5), PI * 0.5 - 0.2, 1.05)
+		_spawn_prop_glb(decor, PROP_PLANT, Vector3(52.5, 0.32, -14.6), 1.1, 1.1)
+		_spawn_prop_glb(decor, PROP_PLANT, Vector3(52.5, 0.32, -9.4), 2.5, 1.1)
+		_build_shop_display_island(decor, Vector3(58.4, 0.32, -9.0), PI * 0.5, Color(0.76, 0.42, 1.0, 1.0))
+		if cars_list.size() >= 11:
+			_spawn_car_on_pedestal(cars_list[8], Vector3(59.4, 0.32, -13.0), 0.35)
+			_spawn_car_on_pedestal(cars_list[10], Vector3(63.2, 0.32, -14.6), 0.35)
+			_spawn_car_on_pedestal(cars_list[11], Vector3(63.2, 0.32, -9.4), 0.35)
 
 	# E) BAR ROTA 88 (terraço com mesas de bistrô + toldo vermelho quente + neon + plantas) — só no bar antigo
 	if _bar_v2 == null:
@@ -1781,6 +1820,8 @@ func _build_concept_art_polish() -> void:
 	CityV3LivingProps.skip_rects.clear()
 	if _bar_v2 != null:
 		CityV3LivingProps.skip_rects.append(BAR_V2_RECT)
+	if _loja3 != null:
+		CityV3LivingProps.skip_rects.append(CityV3RivalsShop.LOT_RECT)
 	var living_res: Dictionary = CityV3LivingProps.populate(living_root, _manifest)
 	_ambient_air_particles = living_res.get("air_particles") as GPUParticles3D
 
