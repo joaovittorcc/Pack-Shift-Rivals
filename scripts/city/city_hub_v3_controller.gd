@@ -106,6 +106,7 @@ func _ready() -> void:
 	_build_city_v3_geometry()
 	_build_interior_lighting()
 	_build_markers_and_npcs()
+	CitySkyCharactersStaging.attach_to(self)
 	_build_concept_art_polish()
 	_build_traffic_from_manifest()
 	_build_player_first_person()

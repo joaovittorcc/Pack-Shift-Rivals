@@ -7,6 +7,7 @@ extends RefCounted
 
 const DEFAULT_NPC_GLB: String = "res://assets/models/npcs/npc_stylized.glb"
 const CUSTOM_NPC_DIR: String = "res://assets/models/npcs/"
+const CHARACTER_TSCN_DIR: String = "res://assets/models/npcs/characters/"
 
 
 static func build_npc(
@@ -20,9 +21,16 @@ static func build_npc(
 	var root := Node3D.new()
 	root.name = "Npc_%s" % custom_id
 
+	var char_tscn_path: String = "%s%s.tscn" % [CHARACTER_TSCN_DIR, custom_id]
 	var custom_path: String = "%s%s.glb" % [CUSTOM_NPC_DIR, custom_id]
-	var chosen_path: String = custom_path if ResourceLoader.exists(custom_path) else DEFAULT_NPC_GLB
-	var is_custom: bool = (chosen_path == custom_path)
+	var chosen_path: String = DEFAULT_NPC_GLB
+	var is_custom: bool = false
+	if ResourceLoader.exists(char_tscn_path):
+		chosen_path = char_tscn_path
+		is_custom = true
+	elif ResourceLoader.exists(custom_path):
+		chosen_path = custom_path
+		is_custom = true
 
 	var anim_data: Dictionary = {
 		"root": root,

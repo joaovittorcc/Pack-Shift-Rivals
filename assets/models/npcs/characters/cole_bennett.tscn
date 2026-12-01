@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/city/character_ual_animator.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://assets/models/npcs/characters/cole_bennett.glb" id="2_model"]
+
+[node name="ColeBennett" type="Node3D"]
+script = ExtResource("1_script")
+character_id = "cole_bennett"
+display_name = "Cole Bennett"
+default_animation = "Idle"
+
+[node name="Model" parent="." instance=ExtResource("2_model")]

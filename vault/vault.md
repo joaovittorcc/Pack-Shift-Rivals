@@ -517,3 +517,29 @@ Novos campos: dia, tutorial, histórico por rival, estado da praça/Bar, missõe
 
 ### Testes
 12 suítes em `tests/unit/`, incluindo `test_night_core`, `test_night_content`, `test_night_round_2`, `test_night_round_3` e `test_full_cycle`.
+
+**NPCs, conceito visual (30/11/2026):** `docs/NPCS_20.md` tem 20 NPCs com nome e aparência (streetwear de corrida, low poly) para o criador gerar imagens e modelos 3D.
+
+---
+
+## 16. ELENCO DE 23 PERSONAGENS 3D ANIMADOS (01/12/2026 — branch `feat/npcs-23-animados`)
+
+### 16.1 Pipeline de Rigging e Animação Compartilhada (Blender 5.3 + Godot 4.7.2)
+- **Biblioteca de Animações (`assets/animations/ual/`):** `UAL1_Standard.glb` (Quaternius, licença **CC0 1.0 Public Domain**, 43 animações sem root motion) reimportada com `ual_bonemap.tres` (`SkeletonProfileHumanoid`, `GeneralSkeleton`) e extraída para a `AnimationLibrary` compartilhada `assets/animations/ual/ual_humanoid_library.res` via `tools/extract_ual_library.gd`.
+- **Pipeline de Rigging (`tools/rig_character_ual.py` e `tools/create_character_assets.py`):** Os 23 modelos estáticos de `NOVOS MODELOS 3D/` foram normalizados com altura humana fiel à ficha (`1,60 m` a `1,85 m`), riggados no Blender 5.3 com 23 ossos compatíveis com `ual_bonemap.tres` + limpeza anatômica anti-bleed (braços/pernas/cintas), e importados na Godot 4.7.2 com `retarget/rest_fixer/fix_silhouette/enable = true` (compensando automaticamente A-pose → T-pose da UAL).
+- **Controlador e Fábrica:**
+  - `scripts/city/character_ual_animator.gd` (`CharacterUalAnimator`): anexa `ual_humanoid_library.res` em cada cena individual `assets/models/npcs/characters/<id>.tscn`, inicia `Idle` com fase variada e permite alternar entre todas as 43 animações (`Idle`, `Idle_Talking`, `Walk`, `Walk_Formal`, `Jog_Fwd`, `Sitting_Idle`, `Sitting_Talking`, `Interact`, `Dance`, etc.).
+  - `scripts/city/npc_character_factory.gd` (`NpcCharacterFactory`): atualizado para carregar automaticamente `assets/models/npcs/characters/<custom_id>.tscn` quando existir, facilitando a alocação futura nos prédios e lojas.
+  - `scripts/city/character_roster_catalog.gd` (`CharacterRosterCatalog`): catálogo central dos 23 personagens e seus grupos narrativos.
+
+### 16.2 Classificação Narrativa do Elenco (23 Personagens — Staging Provisório)
+- **Vilões (4):** Ethan Graves (`ethan`, chefe), Noah Walker (`noah`), Roxy Blake (`roxy`), Andre Cole (`andre`).
+- **Rivais Amigos (8 — com interações futuras na história):** Ayana Brooks (`ayana`, casal c/ Dante), Mika Sakamoto (`mika`), Kiara Vance (`kiara`), Marcus Reed (`marcus_reed`), Haruki Nakamura (`haruki`, casal c/ Yuki), Yuki Tanaka (`yuki`, casal c/ Haruki), Hana Mori (`hana`), Jade Parker (`jade`).
+- **Rivais Inimigos (7 — presentes em lojas, bar e campeonatos, sem interação direta de história):** Dante Rocha (`dante`, casal c/ Ayana), Tyler Frost (`tyler`), Ruby Sinclair (`ruby`), Jay Rivera (`jay`), Aisha Karim (`aisha`), Juno Kim (`juno`), Leo Vega (`leo`).
+- **Cole (1 — caso especial):** Cole Bennett (`cole_bennett`) — falastrão insuportável que se acha o melhor mas não ganha corridas.
+- **Equipe & Lojas (3 — fora da divisão de rivais):** Treinador (`treinador`), Vendedor da Loja 1 (`vendedor_loja_1`), Geisla (`geisla`, Vendedora Loja 2 — papel futuro na história).
+
+### 16.3 Cenas de Staging / Sandbox e Validação
+- **Sandbox dedicada (`scenes/sandbox/characters_sandbox.tscn` + `scripts/city/characters_sandbox.gd`):** Exibe os 23 personagens agrupados por facção com câmera livre (`WASD`/`Q`/`E` + botão direito do mouse) e troca em tempo real de 9 animações via teclas `1`–`9` ou botões na HUD.
+- **Plataforma temporária no céu da cidade (`scripts/city/city_sky_characters_staging.gd`):** Acoplada em `city_hub_v3_controller.gd` (`y = 14 m` acima da Praça Central) para visualizar o elenco completo animado dentro da cidade até a alocação definitiva de cada NPC.
+- **Testes:** `tests/unit/test_characters_23_animated.gd` (103 verificações headless cobrindo catálogo, biblioteca UAL, os 23 `.tscn`, `GeneralSkeleton`, reprodução de `Idle`/`Idle_Talking` e carregamento da sandbox).
