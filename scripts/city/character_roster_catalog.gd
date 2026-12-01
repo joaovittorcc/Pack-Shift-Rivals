@@ -18,12 +18,13 @@ const PREVIEW_ANIMATIONS: Array[Dictionary] = [
 	{"key": "1", "anim": "Idle", "label": "Idle"},
 	{"key": "2", "anim": "Idle_Talking", "label": "Conversando"},
 	{"key": "3", "anim": "Walk", "label": "Andando"},
-	{"key": "4", "anim": "Walk_Formal", "label": "Andando Formal"},
-	{"key": "5", "anim": "Jog_Fwd", "label": "Correndo"},
+	{"key": "4", "anim": "Walk_Formal", "label": "Formal"},
+	{"key": "5", "anim": "Jog_Fwd", "label": "Corrida"},
 	{"key": "6", "anim": "Sitting_Idle", "label": "Sentado"},
-	{"key": "7", "anim": "Sitting_Talking", "label": "Sentado Falando"},
-	{"key": "8", "anim": "Interact", "label": "Interagindo"},
+	{"key": "7", "anim": "Sitting_Talking", "label": "Sent. Falando"},
+	{"key": "8", "anim": "Interact", "label": "Interagir"},
 	{"key": "9", "anim": "Dance", "label": "Dançando"},
+	{"key": "0", "anim": "Fixing_Kneeling", "label": "Mecânica"},
 ]
 
 

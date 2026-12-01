@@ -33,6 +33,7 @@ def parse_args():
     parser.add_argument("--height", type=float, default=1.75, help="Target character height in meters")
     parser.add_argument("--symmetrize-arms", action="store_true", help="Mirror narrower arm side to avoid waist prop skew")
     parser.add_argument("--strict-hand-cutoff", action="store_true", help="Tighten arm-to-leg/strap anti-bleed below wrists")
+    parser.add_argument("--cut-arm-bridges", action="store_true", help="Remove AI-fused bridge faces directly linking hands/forearms to thighs/hips")
     return parser.parse_args(argv)
 
 
@@ -616,7 +617,84 @@ def cleanup_weights_antibleed(mesh_obj, arm_obj, lm):
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 
 
-def rig_character(input_path: str, output_path: str, target_height: float, symmetrize_arms: bool = False, strict_hand_cutoff: bool = False):
+def cut_fused_arm_leg_bridges(mesh_obj):
+    """
+    Removes tiny AI-scan fusion faces that directly connect hand/forearm vertices
+    to thigh/pelvis/calf vertices, preventing chewing-gum stretching when arms lift.
+    Also detaches any tiny isolated strap island left attached to a hand.
+    """
+    vg_by_idx = {vg.index: vg.name for vg in mesh_obj.vertex_groups}
+    arm_distal = {"lowerarm_l", "hand_l", "lowerarm_r", "hand_r"}
+    lower_body = {"pelvis", "spine_01", "thigh_l", "calf_l", "thigh_r", "calf_r"}
+
+    v_arm_w = {}
+    v_low_w = {}
+    for v in mesh_obj.data.vertices:
+        aw = 0.0
+        lw = 0.0
+        for g in v.groups:
+            gname = vg_by_idx.get(g.group, "")
+            if gname in arm_distal:
+                aw += g.weight
+            elif gname in lower_body:
+                lw += g.weight
+        v_arm_w[v.index] = aw
+        v_low_w[v.index] = lw
+
+    # Collect faces that span between distal arm and lower body (directly or via 1-ring transition)
+    bpy.ops.object.select_all(action="DESELECT")
+    mesh_obj.select_set(True)
+    bpy.context.view_layer.objects.active = mesh_obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    bm = bmesh.from_edit_mesh(mesh_obj.data)
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+
+    bridge_faces = []
+    for f in bm.faces:
+        has_arm = any(v_arm_w.get(v.index, 0.0) > 0.45 for v in f.verts)
+        has_low = any(v_low_w.get(v.index, 0.0) > 0.45 for v in f.verts)
+        if has_arm and has_low:
+            bridge_faces.append(f)
+
+    # Also expand by 1 face ring ONLY where a face touches both a bridge edge and a high-contrast vertex
+    if bridge_faces:
+        bmesh.ops.delete(bm, geom=bridge_faces, context="FACES_ONLY")
+        # Remove tiny orphaned floating shards (< 80 verts) left by severing AI bridges
+        visited = set()
+        orphan_verts = []
+        for v in bm.verts:
+            if v in visited:
+                continue
+            comp = []
+            stack = [v]
+            visited.add(v)
+            while stack:
+                cur = stack.pop()
+                comp.append(cur)
+                for e in cur.link_edges:
+                    nxt = e.other_vert(cur)
+                    if nxt not in visited:
+                        visited.add(nxt)
+                        stack.append(nxt)
+            if len(comp) < 80:
+                orphan_verts.extend(comp)
+        if orphan_verts:
+            bmesh.ops.delete(bm, geom=orphan_verts, context="VERTS")
+            print(f"  Removed {len(orphan_verts)} tiny orphaned bridge shard vertices")
+        bmesh.update_edit_mesh(mesh_obj.data)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    print(f"  Cut {len(bridge_faces)} AI-fused arm-to-leg bridge faces")
+
+
+def rig_character(
+    input_path: str,
+    output_path: str,
+    target_height: float,
+    symmetrize_arms: bool = False,
+    strict_hand_cutoff: bool = False,
+    cut_arm_bridges: bool = False,
+):
     print(f"=== RIGGING {os.path.basename(input_path)} -> {os.path.basename(output_path)} (H={target_height:.2f}m) ===")
     clear_scene()
     mesh_obj = import_and_normalize_mesh(input_path, target_height)
@@ -663,6 +741,8 @@ def rig_character(input_path: str, output_path: str, target_height: float, symme
         assign_fallback_weights(mesh_obj, arm_obj, lm)
 
     cleanup_weights_antibleed(mesh_obj, arm_obj, lm)
+    if cut_arm_bridges:
+        cut_fused_arm_leg_bridges(mesh_obj)
 
     # Export clean rigged GLB
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
@@ -690,4 +770,4 @@ def rig_character(input_path: str, output_path: str, target_height: float, symme
 
 if __name__ == "__main__":
     args = parse_args()
-    rig_character(args.input, args.output, args.height, args.symmetrize_arms, args.strict_hand_cutoff)
+    rig_character(args.input, args.output, args.height, args.symmetrize_arms, args.strict_hand_cutoff, args.cut_arm_bridges)
