@@ -98,3 +98,7 @@ Aprovado pelo criador:
 
 - Trocar as árvores da cidade pelos pacotes **KayKit Forest Nature** e **Stylized Nature MegaKit** (CC0).
 - Posições fixas por regra, sem sorteio: árvores no meio-fio com espaçamento regular e uma espécie por tipo de rua (avenida: copa redonda; ruas da praça: copa quadrada; anel externo: pinheiro), 4 árvores vermelhas de destaque, canteiro com samambaias em cada árvore, vasos só em pares nas portas, sem grama solta. Praça, Bar e Rivals Shop mantêm o paisagismo próprio.
+
+## 2026-12-01 — Loja 2 Garagem Turbo Pro (visual novo)
+
+- **Criador aprovou as 15 pranchas** da Garagem Turbo Pro (fachada versão 4 e interior simplificado) e pediu o modelo igual à referência. Identidade da loja muda de azul/ciano para **grafite, roxo e amarelo** com o logo "R". Prédio 20 × 16 × 10 m no mesmo lote.

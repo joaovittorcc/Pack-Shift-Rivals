@@ -119,8 +119,8 @@ static func _build_vitrine_and_plaza_festoon_lights(holder: Node3D, sky: DayNigh
 		["Vitrine_RivalsCafe_Oeste", Vector3(-21.2, 2.25, 54.2), Color(1.0, 0.74, 0.40), 7.5, 0.0, 1.75, 38.0],
 		["Vitrine_RivalsCafe_Leste", Vector3(-10.8, 2.25, 54.2), Color(1.0, 0.74, 0.40), 7.5, 0.0, 1.75, 38.0],
 
-		# Vitrines Loja 2 — Garagem Turbo Pro (brilho ciano-quente esportivo na calçada oeste)
-		["Vitrine_TurboPro_Centro", Vector3(-49.6, 2.55, -12.0), Color(0.62, 0.88, 1.0), 10.5, 0.0, 2.15, 42.0],
+		# Vitrines Loja 2 — Garagem Turbo Pro (derrame roxo do neon e quente das vitrines na calçada)
+		["Vitrine_TurboPro_Centro", Vector3(-49.6, 2.55, -12.0), Color(0.72, 0.48, 1.0), 10.5, 0.0, 2.0, 42.0],
 		["Vitrine_TurboPro_Sul", Vector3(-49.6, 2.30, -6.4), Color(1.0, 0.82, 0.56), 7.5, 0.0, 1.50, 36.0],
 
 		# Vitrines Loja 3 — Rivals Shop (derrame quente na calçada; o vermelho vem dos LEDs do modelo)

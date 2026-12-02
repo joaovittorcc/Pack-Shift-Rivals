@@ -52,6 +52,7 @@ var _plaza_v4: Node3D
 var _plaza_v4_mats: Dictionary = {}
 var _bar_v2: Node3D
 var _loja3: Node3D  ## Loja 3 — Boutique Rivals Shop (modelo próprio, ver CityV3RivalsShop)
+var _loja2: Node3D  ## Loja 2 — Garagem Turbo Pro (modelo próprio, ver CityV3TurboPro)
 var _rivals_cafe: RivalsCafeWrapper
 var _garage_door: Node3D
 var _garage_door_open: bool = true
@@ -371,6 +372,9 @@ func _build_city_v3_geometry() -> void:
 	var use_loja3: bool = ResourceLoader.exists(CityV3RivalsShop.GLB_PATH)
 	if use_loja3:
 		trimesh_sectors.erase("Sector_07_Boutique")
+	var use_loja2: bool = ResourceLoader.exists(CityV3TurboPro.GLB_PATH)
+	if use_loja2:
+		trimesh_sectors.erase("Sector_06_TurboPro")
 	_process_glb_node(_city_root, trimesh_sectors)
 	if CityV3VegetationV2.available():
 		_remove_legacy_street_trees()
@@ -383,6 +387,11 @@ func _build_city_v3_geometry() -> void:
 		if old_boutique != null:
 			old_boutique.hide()
 		_loja3 = CityV3RivalsShop.build(_city_root, _sky_controller)
+	if use_loja2:
+		var old_turbo: Node3D = _city_root.find_child("Sector_06_TurboPro", true, false) as Node3D
+		if old_turbo != null:
+			old_turbo.hide()
+		_loja2 = CityV3TurboPro.build(_city_root, _sky_controller)
 	_rivals_cafe = RIVALS_CAFE_SCENE.instantiate() as RivalsCafeWrapper
 	_rivals_cafe.name = "Loja1_RivalsCafe"
 	_rivals_cafe.show_optional_sidewalk = false
@@ -929,9 +938,10 @@ func _build_interior_lighting() -> void:
 	# 09 — Loja 1 (RIVALS — Café & Coleções): iluminação quente, arandelas e ReflectionProbe próprios no RivalsCafeWrapper.
 
 	# 10 — Loja Garagem Turbo Pro (técnica, moderna, azulada)
-	var tp_pos: Vector3 = _marker_vec("INTERACT_LOJA_TURBO_PRO", Vector3(-65.6, 0.32, -17.0))
-	_add_omni(lights_root, "TurboProLightA", tp_pos + Vector3(5.5, 2.7, 4.5), Color(0.82, 0.93, 1.0), 1.9, 15.0)
-	_add_omni(lights_root, "TurboProAccent", tp_pos + Vector3(0.5, 2.4, 0.0), Color(0.32, 0.72, 1.0), 1.3, 10.0)
+	if _loja2 == null:  # a Turbo Pro nova tem iluminação própria (CityV3TurboPro)
+		var tp_pos: Vector3 = _marker_vec("INTERACT_LOJA_TURBO_PRO", Vector3(-65.6, 0.32, -17.0))
+		_add_omni(lights_root, "TurboProLightA", tp_pos + Vector3(5.5, 2.7, 4.5), Color(0.82, 0.93, 1.0), 1.9, 15.0)
+		_add_omni(lights_root, "TurboProAccent", tp_pos + Vector3(0.5, 2.4, 0.0), Color(0.32, 0.72, 1.0), 1.3, 10.0)
 
 	# 11 — Boutique Colecionador (premium, spots quentes + acento roxo/dourado)
 	if _loja3 == null:  # a Rivals Shop tem iluminação própria (CityV3RivalsShop)
@@ -1070,6 +1080,14 @@ func _build_markers_and_npcs() -> void:
 			"door_marker": "PORTA_INTERACAO_BOUTIQUE_COLECIONADOR",
 		},
 	]
+	if _loja2 != null:  # balcão e vendedora na posição da Turbo Pro nova
+		for sd: Dictionary in shop_defs:
+			if sd["shop_id"] == "shop_garagem":
+				sd["interact_pos"] = CityV3TurboPro.marker(_loja2, "INTERACT_LJ2", _marker_vec(sd["interact_marker"]))
+				sd["npc_pos"] = CityV3TurboPro.marker(_loja2, "NPC_LJ2", _marker_vec(sd["npc_marker"]))
+				sd["npc_offset"] = Vector3.ZERO
+				sd["npc_yaw"] = CityV3TurboPro.marker_yaw(_loja2, "NPC_LJ2", PI * 0.5)
+				sd["color"] = Color(0.78, 0.5, 1.0, 1.0)  # roxo da marca nova (antes ciano)
 	if _loja3 != null:  # balcão e treinador na posição da Rivals Shop
 		for sd: Dictionary in shop_defs:
 			if sd["shop_id"] == "shop_boutique":
@@ -1204,7 +1222,7 @@ func _build_markers_and_npcs() -> void:
 	_gps_destinations = [
 		{"name": "Minha Casa / Garagem-Hub", "pos": _marker_vec("SPAWN_JOGADOR", Vector3(-79.5, 0.36, 68.5)), "yaw": PI},
 		{"name": "Loja 1: Rivals Café (MiniBox)", "pos": loja1_gps_pos, "yaw": PI},
-		{"name": "Loja 2: Garagem Turbo Pro", "pos": _marker_vec("PORTA_INTERACAO_TURBO_PRO", Vector3(-51.1, 0.32, -12.0)) + Vector3(3.5, 0.0, 0.0), "yaw": PI * 0.5},
+		{"name": "Loja 2: Garagem Turbo Pro", "pos": CityV3TurboPro.marker(_loja2, "PORTA_LJ2", _marker_vec("PORTA_INTERACAO_TURBO_PRO", Vector3(-51.1, 0.32, -12.0)) + Vector3(3.5, 0.0, 0.0)), "yaw": PI * 0.5},
 		{"name": "Loja 3: Boutique Colecionador", "pos": _marker_vec("PORTA_INTERACAO_BOUTIQUE_COLECIONADOR", Vector3(53.1, 0.32, -12.0)) + Vector3(-3.5, 0.0, 0.0), "yaw": -PI * 0.5},
 		{"name": "Bar Rota 88 (Rivais C/B/A/S)", "pos": _bar_v2_marker("PORTA_BAR_V2", _marker_vec("PORTA_INTERACAO_BAR_ROTA_88", Vector3(60.0, 0.32, 57.6)) + Vector3(0.0, 0.0, -3.5)), "yaw": PI},
 		# Praça V4: palco fica ao norte (-Z), então o jogador chega pelo sul olhando para ele.
@@ -1816,17 +1834,18 @@ func _build_concept_art_polish() -> void:
 	# B) LOJA 1 — RIVALS CAFÉ & COLEÇÕES (toldos, letreiro, floreiras, bancos e interiores já integrados no RivalsCafeWrapper)
 	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-10.8, 0.27, 55.3), PI + 0.22, 0.98)
 
-	# C) LOJA 2 — GARAGEM TURBO PRO (toldo azul esportivo + ilhas + carros classe B/A girando)
-	_add_sloped_awning(decor, Vector3(-50.4, 3.65, -12.0), Vector3(11.6, 0.16, 1.5), PI * 0.5, Color(0.12, 0.54, 0.98, 1.0))
-	_add_emissive_box(decor, "TurboProGlowSign", Vector3(-50.75, 4.35, -12.0), Vector3(0.16, 0.22, 7.6), Color(0.24, 0.82, 1.0, 1.0), 1.8)
-	_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-48.6, 0.27, -8.5), -PI * 0.5 + 0.2, 1.05)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-50.5, 0.32, -14.6), 0.6, 1.1)
-	_spawn_prop_glb(decor, PROP_PLANT, Vector3(-50.5, 0.32, -9.4), 2.2, 1.1)
-	_build_shop_display_island(decor, Vector3(-57.6, 0.32, -10.8), PI * 0.5, Color(0.18, 0.64, 1.0, 1.0))
-	_build_shop_display_island(decor, Vector3(-61.8, 0.32, -10.8), PI * 0.5, Color(0.96, 0.36, 0.2, 1.0))
-	if cars_list.size() >= 6:
-		_spawn_car_on_pedestal(cars_list[4], Vector3(-58.2, 0.32, -15.6), 0.34)
-		_spawn_car_on_pedestal(cars_list[5], Vector3(-62.2, 0.32, -14.8), 0.34)
+	# C) LOJA 2 — GARAGEM TURBO PRO (toldo azul esportivo + ilhas + carros classe B/A girando) — só sem o modelo novo
+	if _loja2 == null:  # a Turbo Pro nova traz fachada, vitrines e floreiras no próprio modelo
+		_add_sloped_awning(decor, Vector3(-50.4, 3.65, -12.0), Vector3(11.6, 0.16, 1.5), PI * 0.5, Color(0.12, 0.54, 0.98, 1.0))
+		_add_emissive_box(decor, "TurboProGlowSign", Vector3(-50.75, 4.35, -12.0), Vector3(0.16, 0.22, 7.6), Color(0.24, 0.82, 1.0, 1.0), 1.8)
+		_spawn_prop_glb(decor, PROP_AFRAME, Vector3(-48.6, 0.27, -8.5), -PI * 0.5 + 0.2, 1.05)
+		_spawn_prop_glb(decor, PROP_PLANT, Vector3(-50.5, 0.32, -14.6), 0.6, 1.1)
+		_spawn_prop_glb(decor, PROP_PLANT, Vector3(-50.5, 0.32, -9.4), 2.2, 1.1)
+		_build_shop_display_island(decor, Vector3(-57.6, 0.32, -10.8), PI * 0.5, Color(0.18, 0.64, 1.0, 1.0))
+		_build_shop_display_island(decor, Vector3(-61.8, 0.32, -10.8), PI * 0.5, Color(0.96, 0.36, 0.2, 1.0))
+		if cars_list.size() >= 6:
+			_spawn_car_on_pedestal(cars_list[4], Vector3(-58.2, 0.32, -15.6), 0.34)
+			_spawn_car_on_pedestal(cars_list[5], Vector3(-62.2, 0.32, -14.8), 0.34)
 
 	# D) LOJA 3 — BOUTIQUE COLECIONADOR (toldo roxo + detalhes dourados + vitrines premium)
 	if _loja3 == null:  # a Rivals Shop traz fachada, vitrines e floreiras no próprio modelo
@@ -1864,6 +1883,8 @@ func _build_concept_art_polish() -> void:
 		CityV3LivingProps.skip_rects.append(BAR_V2_RECT)
 	if _loja3 != null:
 		CityV3LivingProps.skip_rects.append(CityV3RivalsShop.LOT_RECT)
+	if _loja2 != null:
+		CityV3LivingProps.skip_rects.append(CityV3TurboPro.LOT_RECT)
 	var living_res: Dictionary = CityV3LivingProps.populate(living_root, _manifest)
 	_ambient_air_particles = living_res.get("air_particles") as GPUParticles3D
 

@@ -83,3 +83,7 @@ Confirmado pelo criador:
 - **Progressão:** objetivo principal, tutorial e missões diárias.
 
 Aprovado em bloco junto com o plano noturno (`docs/PLANO_NOTURNO_2026-11-30.md`) e **sujeito a ajuste após playtest `[PROPOSTA]`:** preços, prêmios, preços de venda, remoção do bônus de +25 por duplicata, perder não troca o rival, vagas fixas B/A/S, dormir na cama avança o dia e objetivo "Chegar ao topo da praça".
+
+## 2026-12-01 — Loja 2 Garagem Turbo Pro (visual novo)
+
+- **Criador aprovou as 15 pranchas** da Garagem Turbo Pro (fachada versão 4 e interior simplificado) e pediu o modelo igual à referência. Identidade da loja muda de azul/ciano para **grafite, roxo e amarelo** com o logo "R". Prédio 20 × 16 × 10 m no mesmo lote.
