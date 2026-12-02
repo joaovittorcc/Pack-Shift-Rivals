@@ -63,6 +63,7 @@ var _front_door_open_yaw: float = 0.0
 var _front_door_tween: Tween
 
 var _player: CharacterBody3D
+var _noclip: bool = false  # debug: F2 liga/desliga voo atravessando paredes (só build de desenvolvimento)
 var _camera: Camera3D
 var _shelf_root: Node3D
 var _trophy_root: Node3D
@@ -168,6 +169,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_F2:
+		_set_noclip(not _noclip)
+		get_viewport().set_input_as_handled()
+		return
+
 	if _gps_open:
 		if event is InputEventKey and event.pressed and not event.echo:
 			var k: Key = (event as InputEventKey).keycode
@@ -1446,8 +1452,43 @@ func _build_player_first_person() -> void:
 	_apply_look_rotation()
 
 
+func _set_noclip(on: bool) -> void:
+	if _player == null:
+		return
+	_noclip = on
+	for c: Node in _player.get_children():
+		if c is CollisionShape3D:
+			(c as CollisionShape3D).disabled = on
+	_player.velocity = Vector3.ZERO
+	print("[DEBUG] noclip ", "LIGADO (WASD voa, Espaço sobe, Ctrl desce, Shift acelera)" if on else "desligado")
+
+
+func _update_noclip_movement(delta: float) -> void:
+	var cam_basis: Basis = _camera.global_transform.basis if _camera != null else _player.global_transform.basis
+	var dir := Vector3.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		dir -= cam_basis.z
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		dir += cam_basis.z
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		dir += cam_basis.x
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		dir -= cam_basis.x
+	if Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E):
+		dir += Vector3.UP
+	if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_Q):
+		dir += Vector3.DOWN
+	if dir.length_squared() > 0.001:
+		dir = dir.normalized()
+	var speed: float = 40.0 if Input.is_key_pressed(KEY_SHIFT) else 12.0
+	_player.global_position += dir * speed * delta
+
+
 func _update_first_person_movement(delta: float) -> void:
 	if _player == null:
+		return
+	if _noclip:
+		_update_noclip_movement(delta)
 		return
 
 	var input_x: float = 0.0

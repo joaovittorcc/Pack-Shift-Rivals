@@ -33,6 +33,7 @@ def parse_args():
     parser.add_argument("--height", type=float, default=1.75, help="Target character height in meters")
     parser.add_argument("--symmetrize-arms", action="store_true", help="Mirror narrower arm side to avoid waist prop skew")
     parser.add_argument("--strict-hand-cutoff", action="store_true", help="Tighten arm-to-leg/strap anti-bleed below wrists")
+    parser.add_argument("--mirror-arm-from", choices=["l", "r"], default=None, help="Mirror arm landmarks from this side (use when hair/props confuse one side)")
     parser.add_argument("--cut-arm-bridges", action="store_true", help="Remove AI-fused bridge faces directly linking hands/forearms to thighs/hips")
     return parser.parse_args(argv)
 
@@ -694,13 +695,21 @@ def rig_character(
     symmetrize_arms: bool = False,
     strict_hand_cutoff: bool = False,
     cut_arm_bridges: bool = False,
+    mirror_arm_from: str = None,
 ):
     print(f"=== RIGGING {os.path.basename(input_path)} -> {os.path.basename(output_path)} (H={target_height:.2f}m) ===")
     clear_scene()
     mesh_obj = import_and_normalize_mesh(input_path, target_height)
     lm = detect_landmarks(mesh_obj, target_height)
     lm["strict_hand_cutoff"] = strict_hand_cutoff
-    if symmetrize_arms:
+    if mirror_arm_from:
+        a_src = lm["arm_l"] if mirror_arm_from == "l" else lm["arm_r"]
+        a_dst = lm["arm_r"] if mirror_arm_from == "l" else lm["arm_l"]
+        for k in ("shoulder", "elbow", "wrist", "hand_tip"):
+            a_dst[k] = Vector((-a_src[k].x, a_src[k].y, a_src[k].z))
+        a_dst["torso_boundary_x"] = a_src["torso_boundary_x"]
+        print(f"  Mirrored arm landmarks from side {mirror_arm_from}")
+    elif symmetrize_arms:
         # Mirror the tighter (less prop-skewed) arm onto the wider side
         al, ar = lm["arm_l"], lm["arm_r"]
         if abs(al["wrist"].x) > abs(ar["wrist"].x):
@@ -770,4 +779,4 @@ def rig_character(
 
 if __name__ == "__main__":
     args = parse_args()
-    rig_character(args.input, args.output, args.height, args.symmetrize_arms, args.strict_hand_cutoff, args.cut_arm_bridges)
+    rig_character(args.input, args.output, args.height, args.symmetrize_arms, args.strict_hand_cutoff, args.cut_arm_bridges, args.mirror_arm_from)

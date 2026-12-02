@@ -1,11 +1,16 @@
 class_name CharacterUalAnimator
 extends Node3D
 
-## Controlador reutilizável para personagens riggados com SkeletonProfileHumanoid + UAL1_Standard.
-## Anexa automaticamente a biblioteca compartilhada ual_humanoid_library.res, toca Idle em loop
-## com fase inicial variada e permite alternar entre qualquer uma das 43 animações da UAL.
+## Controlador reutilizável para os personagens riggados.
+## Usa as animações embutidas no GLB de cada personagem (retarget próprio feito no Blender por
+## tools/retarget_ual_blender.py, que mantém braços e pernas na direção certa para cada corpo).
+## Só se o GLB não trouxer animações cai na biblioteca compartilhada ual_humanoid_library.res.
 
 const UAL_LIBRARY_PATH: String = "res://assets/animations/ual/ual_humanoid_library.res"
+const LOOPING: PackedStringArray = [
+	"Idle", "Idle_Talking", "Walk", "Walk_Formal", "Jog_Fwd", "Sprint", "Sitting_Idle", "Sitting_Talking",
+	"Dance", "Driving", "Crouch_Idle", "Push",
+]
 
 @export var character_id: String = ""
 @export var display_name: String = ""
@@ -36,11 +41,14 @@ func _ensure_animation_player() -> AnimationPlayer:
 		existing.name = "AnimationPlayer"
 		model_root.add_child(existing)
 
-	if not existing.has_animation_library(""):
+	if existing.get_animation_list().is_empty() and not existing.has_animation_library(""):
 		var lib: AnimationLibrary = load(UAL_LIBRARY_PATH) as AnimationLibrary
 		if lib != null:
 			existing.add_animation_library("", lib)
 
+	for anim_name: String in LOOPING:
+		if existing.has_animation(anim_name):
+			existing.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
 	_anim_player = existing
 	return _anim_player
 

@@ -545,3 +545,19 @@ Novos campos: dia, tutorial, histórico por rival, estado da praça/Bar, missõe
 - **Auditoria visual e correções de malha (`rig_character_ual.py`):** Todos os 23 personagens foram inspecionados visualmente em Godot Forward+ nas poses `Idle_Talking`, `Walk`, `Sitting_Idle` e `Dance`. Quatro ajustes cirúrgicos foram aplicados e revalidados: simetria de braços em `ruby` e `leo` (`--symmetrize-arms`) e remoção automática de faces-ponte fundidas pela IA entre dedos e alças/mangas em `dante`, `marcus_reed`, `ruby` e `leo` (`--cut-arm-bridges`).
 - **Pacote de capturas para revisão:** `exports/previews/characters_23/` contém os 4 lotes finais (`Idle_Talking` e `Walk`), capturas da sandbox (Dia, Noite Neon e close-up) e capturas da plataforma flutuante em `city_hub_v3.tscn`.
 - **Testes:** **13/13 suítes headless aprovadas (0 falhas)**, incluindo `tests/unit/test_characters_23_animated.gd` (103 verificações cobrindo catálogo, biblioteca UAL, os 23 `.tscn`, `GeneralSkeleton`, reprodução de animações e carregamento da sandbox).
+
+---
+
+## 17. NOCLIP DE DEBUG (01/12/2026)
+- `city_hub_v3_controller.gd`: tecla **F2** liga/desliga voo atravessando paredes (só em build de desenvolvimento, `OS.is_debug_build()`). WASD voa na direção da câmera, Espaço/E sobe, Ctrl/Q desce, Shift acelera (40 m/s; normal 12 m/s). Desliga a colisão da cápsula do jogador; ao desligar, volta a andar normal. Testes: nenhum erro de script nas suítes rodadas.
+
+---
+
+## 18. ANIMAÇÃO DOS NPCs REFEITA COM RETARGET PRÓPRIO (01/12/2026)
+- Problema: o retarget automático da Godot (bone map humanoide + rest fixer) aplicava a UAL (feita em pose T) sobre os nossos rigs em pose A; braços entravam no corpo, iam para trás das costas, ombros caíam. Ajustes manuais de pose (tentativa anterior) não resolviam.
+- Solução: `tools/retarget_ual_blender.py` faz o retarget no Blender osso a osso pela DIREÇÃO de cada segmento em espaço de mundo (alvo = fonte(t) · fonte_repouso⁻¹ · C · alvo_repouso, C alinha as direções de repouso), com translação da pelve escalada pela altura do quadril. Gera 19 animações embutidas em cada GLB (Idle, Idle_Talking, Walk, Walk_Formal, Jog_Fwd, Sprint, Sitting_Enter/Idle/Talking/Exit, Interact, PickUp_Table, Dance, Driving, Fixing_Kneeling, Crouch_Idle, Push, Hit_Chest, Jump_Start). Também corta faces-ponte finas entre as pernas (fios de calça da geração por IA).
+- Rigs-fonte sem animação movidos para `assets/models/npcs/characters/_rig_src/` (com `.gdignore`); `tools/retarget_todos.sh` regera os 23.
+- Import na Godot: mantém o renomeador para `GeneralSkeleton`, desliga o rest fixer e importa as animações do GLB. `CharacterUalAnimator` usa as animações do próprio GLB (biblioteca compartilhada só como reserva) e liga o loop das animações cíclicas.
+- Clavículas ficam na pose de repouso (KEEP_REST) para o tronco não deformar; o peso da clavícula nos vértices além do ombro passa para o braço (pele acompanha o braço ao descer).
+- Ruby refeita: novo modelo do criador (Tripo, pose A) rigado com `--mirror-arm-from l` (novo flag em `rig_character_ual.py`, espelha os pontos do braço de um lado para o outro quando o cabelo atrapalha a detecção) e textura nova `ruby_04ee18ff-..._basecolor.jpg`.
+- Validação: capturas frente/lado/andando dos 23 em `exports/previews/npc_postura/` (postura humana natural, braços ao lado do corpo); 13/13 suítes de teste aprovadas (0 falhas).

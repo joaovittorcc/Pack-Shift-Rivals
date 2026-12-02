@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d26qdq0dsxynw"
-path="res://.godot/imported/ruby_77a41819-25b8-49a2-86b8-e6101815b6b8_rm.jpg-8a5cabaf2cf28ffedc02443d6a8a571e.ctex"
+uid="uid://cn4qxqu7lbj66"
+path="res://.godot/imported/ruby_04ee18ff-656e-4c5b-abe5-8dd4d06a1b20_basecolor.jpg-3b1e5e53c67eb7c3739ce554f6ce242f.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "5d6467a96494f4a46e4a6760766f7a72"
+"md5": "e25a4340b81389e3c3ac319022f8887a"
 }
 
 [deps]
 
-source_file="res://assets/models/npcs/characters/ruby_77a41819-25b8-49a2-86b8-e6101815b6b8_rm.jpg"
-dest_files=["res://.godot/imported/ruby_77a41819-25b8-49a2-86b8-e6101815b6b8_rm.jpg-8a5cabaf2cf28ffedc02443d6a8a571e.ctex"]
+source_file="res://assets/models/npcs/characters/ruby_04ee18ff-656e-4c5b-abe5-8dd4d06a1b20_basecolor.jpg"
+dest_files=["res://.godot/imported/ruby_04ee18ff-656e-4c5b-abe5-8dd4d06a1b20_basecolor.jpg-3b1e5e53c67eb7c3739ce554f6ce242f.ctex"]
 
 [params]
 
