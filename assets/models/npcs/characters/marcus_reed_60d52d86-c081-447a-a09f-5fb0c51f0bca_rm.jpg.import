@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b0g8e3e8lr760"
-path="res://.godot/imported/marcus_reed_60d52d86-c081-447a-a09f-5fb0c51f0bca_rm.jpg-1ae99228a9cb40ac9c86c677bc64745b.ctex"
+path.s3tc="res://.godot/imported/marcus_reed_60d52d86-c081-447a-a09f-5fb0c51f0bca_rm.jpg-1ae99228a9cb40ac9c86c677bc64745b.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "f6cf641df7003d3c9b165455b6b19087"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/npcs/characters/marcus_reed_60d52d86-c081-447a-a09f-5fb0c51f0bca_rm.jpg"
-dest_files=["res://.godot/imported/marcus_reed_60d52d86-c081-447a-a09f-5fb0c51f0bca_rm.jpg-1ae99228a9cb40ac9c86c677bc64745b.ctex"]
+dest_files=["res://.godot/imported/marcus_reed_60d52d86-c081-447a-a09f-5fb0c51f0bca_rm.jpg-1ae99228a9cb40ac9c86c677bc64745b.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

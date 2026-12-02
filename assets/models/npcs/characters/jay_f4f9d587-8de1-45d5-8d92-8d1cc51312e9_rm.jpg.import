@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://skn05wxahs58"
-path="res://.godot/imported/jay_f4f9d587-8de1-45d5-8d92-8d1cc51312e9_rm.jpg-db89ef3e0cb3541c5d3953f86d0f2e40.ctex"
+path.s3tc="res://.godot/imported/jay_f4f9d587-8de1-45d5-8d92-8d1cc51312e9_rm.jpg-db89ef3e0cb3541c5d3953f86d0f2e40.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "cca5fc7694719865b1ebc913fcfac0a1"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/npcs/characters/jay_f4f9d587-8de1-45d5-8d92-8d1cc51312e9_rm.jpg"
-dest_files=["res://.godot/imported/jay_f4f9d587-8de1-45d5-8d92-8d1cc51312e9_rm.jpg-db89ef3e0cb3541c5d3953f86d0f2e40.ctex"]
+dest_files=["res://.godot/imported/jay_f4f9d587-8de1-45d5-8d92-8d1cc51312e9_rm.jpg-db89ef3e0cb3541c5d3953f86d0f2e40.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

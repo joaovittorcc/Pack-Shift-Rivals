@@ -66,6 +66,75 @@ def rot_of(m: Matrix) -> Quaternion:
     return m.to_3x3().normalized().to_quaternion()
 
 
+def split_armpit(mesh, arm, band_deg: float = 7.0) -> None:
+    """Separa braço e tronco na axila. Os modelos vêm em pose A com o braço quase colado no corpo;
+    o rig automático divide os vértices da lateral entre braço e coluna e a pele estica quando o
+    braço desce ou balança. Aqui cada vértice perto do ombro vira braço ou tronco conforme o lado do
+    plano que divide ao meio o ângulo entre o braço e a lateral do tronco (vista de frente),
+    com uma faixa curta de transição suave."""
+    import math
+    vg = {g.name: g for g in mesh.vertex_groups}
+    torso_names = ["spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r", "neck_01", "pelvis"]
+    changed = 0
+    for side in ("l", "r"):
+        ua = arm.data.bones.get("upperarm_" + side)
+        if ua is None or ("upperarm_" + side) not in vg:
+            continue
+        arm_names = ["upperarm_" + side, "lowerarm_" + side, "hand_" + side]
+        sh = arm.matrix_world @ ua.head_local
+        el = arm.matrix_world @ ua.tail_local
+        sgn = 1.0 if sh.x > 0 else -1.0
+        arm_ang = math.degrees(math.atan2(el.z - sh.z, (el.x - sh.x) * sgn))
+        bis = (arm_ang + -90.0) / 2.0
+        radius = (el - sh).length * 1.05
+        idx_arm = {vg[n].index for n in arm_names if n in vg}
+        idx_torso = {vg[n].index for n in torso_names if n in vg}
+        spine3 = vg.get("spine_03")
+        for v in mesh.data.vertices:
+            co = mesh.matrix_world @ v.co
+            if (co.x - 0.0) * sgn < 0.0:
+                continue
+            dx, dz = (co.x - sh.x) * sgn, co.z - sh.z
+            if dz > 0.0 or math.hypot(dx, dz) > radius:
+                continue
+            ang = math.degrees(math.atan2(dz, dx))
+            if ang > 0:
+                continue
+            t = (ang - bis) / band_deg  # >0 lado do braço
+            w_arm = min(1.0, max(0.0, 0.5 + 0.5 * t))
+            w_arm = w_arm * w_arm * (3 - 2 * w_arm)
+            a_tot = sum(g.weight for g in v.groups if g.group in idx_arm)
+            t_tot = sum(g.weight for g in v.groups if g.group in idx_torso)
+            if a_tot + t_tot <= 1e-6:
+                continue
+            if a_tot <= 1e-6 and w_arm > 0.0:
+                vg["upperarm_" + side].add([v.index], 1e-3, "REPLACE"); a_tot = 1e-3
+            if t_tot <= 1e-6 and w_arm < 1.0:
+                tgt_g = spine3 if spine3 is not None else vg["clavicle_" + side]
+                tgt_g.add([v.index], 1e-3, "REPLACE"); t_tot = 1e-3
+            for g in list(v.groups):
+                name = mesh.vertex_groups[g.group].name
+                if g.group in idx_arm:
+                    nw = g.weight / a_tot * w_arm
+                elif g.group in idx_torso:
+                    nw = g.weight / t_tot * (1.0 - w_arm)
+                else:
+                    continue
+                if nw < 1e-4:
+                    vg[name].remove([v.index])
+                else:
+                    vg[name].add([v.index], nw, "REPLACE")
+            changed += 1
+        print("AXILA", side, "angulo_braco %.1f bissetor %.1f" % (arm_ang, bis))
+    # normaliza (vértices podem ter outros grupos, ex. perna)
+    for v in mesh.data.vertices:
+        tot = sum(g.weight for g in v.groups)
+        if tot > 1e-6 and abs(tot - 1.0) > 1e-4:
+            for g in v.groups:
+                g.weight /= tot
+    print("AXILA_VERTICES", changed)
+
+
 def clavicle_to_upperarm(mesh, arm) -> None:
     """Como a clavícula fica parada, a pele que ela puxava além do ombro ficaria para trás quando o braço desce.
     Passa o peso da clavícula para o braço em todo vértice que já está do lado de fora da articulação do ombro."""
@@ -248,6 +317,8 @@ def main() -> None:
     tgt.animation_data.action = bpy.data.actions.get("Idle")
     cut_leg_bridges(tgt_mesh, head_w(tgt, tbones["pelvis"]).z)
     clavicle_to_upperarm(tgt_mesh, tgt)
+    if "--no-axila" not in sys.argv:
+        split_armpit(tgt_mesh, tgt)
     for pb in tgt.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
 

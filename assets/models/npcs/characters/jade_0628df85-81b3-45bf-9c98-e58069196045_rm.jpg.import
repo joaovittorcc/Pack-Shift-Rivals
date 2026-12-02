@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bd65yethuni2c"
-path="res://.godot/imported/jade_0628df85-81b3-45bf-9c98-e58069196045_rm.jpg-bdb7d344254879cfc8404d9c50646c14.ctex"
+path.s3tc="res://.godot/imported/jade_0628df85-81b3-45bf-9c98-e58069196045_rm.jpg-bdb7d344254879cfc8404d9c50646c14.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "0a2f260923bf2e4d246fa98b40123cee"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/npcs/characters/jade_0628df85-81b3-45bf-9c98-e58069196045_rm.jpg"
-dest_files=["res://.godot/imported/jade_0628df85-81b3-45bf-9c98-e58069196045_rm.jpg-bdb7d344254879cfc8404d9c50646c14.ctex"]
+dest_files=["res://.godot/imported/jade_0628df85-81b3-45bf-9c98-e58069196045_rm.jpg-bdb7d344254879cfc8404d9c50646c14.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ck0didrp1c8ra"
-path="res://.godot/imported/vendedor_loja_1_fc653088-b27a-4618-a9c8-65c8684353db_rm.jpg-57989fe87384c868c16403ad0dcc5c92.ctex"
+path.s3tc="res://.godot/imported/vendedor_loja_1_fc653088-b27a-4618-a9c8-65c8684353db_rm.jpg-57989fe87384c868c16403ad0dcc5c92.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "aa9e2a522dedb323148fc45426b66200"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/npcs/characters/vendedor_loja_1_fc653088-b27a-4618-a9c8-65c8684353db_rm.jpg"
-dest_files=["res://.godot/imported/vendedor_loja_1_fc653088-b27a-4618-a9c8-65c8684353db_rm.jpg-57989fe87384c868c16403ad0dcc5c92.ctex"]
+dest_files=["res://.godot/imported/vendedor_loja_1_fc653088-b27a-4618-a9c8-65c8684353db_rm.jpg-57989fe87384c868c16403ad0dcc5c92.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

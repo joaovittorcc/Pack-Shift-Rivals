@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dhhkxyh5b3ppi"
-path="res://.godot/imported/hana_558bcc8e-848a-41c3-9778-07c98e5b003d_rm.jpg-3067c8962a61f06838b7c7c394e3a0b6.ctex"
+path.s3tc="res://.godot/imported/hana_558bcc8e-848a-41c3-9778-07c98e5b003d_rm.jpg-3067c8962a61f06838b7c7c394e3a0b6.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "61640c1122574a0fa2ebe67ee6996add"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/npcs/characters/hana_558bcc8e-848a-41c3-9778-07c98e5b003d_rm.jpg"
-dest_files=["res://.godot/imported/hana_558bcc8e-848a-41c3-9778-07c98e5b003d_rm.jpg-3067c8962a61f06838b7c7c394e3a0b6.ctex"]
+dest_files=["res://.godot/imported/hana_558bcc8e-848a-41c3-9778-07c98e5b003d_rm.jpg-3067c8962a61f06838b7c7c394e3a0b6.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccbeu4p4kodsx"
-path="res://.godot/imported/yuki_fe4891f8-8d51-4013-a50f-a23622679386_basecolor.jpg-fc35d2aaf2869496ff1e353e59842531.ctex"
+path.s3tc="res://.godot/imported/yuki_fe4891f8-8d51-4013-a50f-a23622679386_basecolor.jpg-fc35d2aaf2869496ff1e353e59842531.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d8f4b69061f302fc499725d4caad6395"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/npcs/characters/yuki_fe4891f8-8d51-4013-a50f-a23622679386_basecolor.jpg"
-dest_files=["res://.godot/imported/yuki_fe4891f8-8d51-4013-a50f-a23622679386_basecolor.jpg-fc35d2aaf2869496ff1e353e59842531.ctex"]
+dest_files=["res://.godot/imported/yuki_fe4891f8-8d51-4013-a50f-a23622679386_basecolor.jpg-fc35d2aaf2869496ff1e353e59842531.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
