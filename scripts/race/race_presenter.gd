@@ -1407,91 +1407,142 @@ func _build_hud() -> void:
 	hud_root.theme = UIThemeFactory.create_game_theme()
 	canvas.add_child(hud_root)
 
-	# 1. Barra superior
+	# 1. Barra superior de telemetria Street Rivals
 	var top_panel := PanelContainer.new()
 	top_panel.anchor_left = 0.0
 	top_panel.anchor_right = 1.0
 	top_panel.offset_left = 16.0
-	top_panel.offset_top = 10.0
+	top_panel.offset_top = 12.0
 	top_panel.offset_right = -16.0
-	top_panel.offset_bottom = 54.0
+	top_panel.offset_bottom = 60.0
+	top_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_hud_plate_style(20.0, 6.0))
 	hud_root.add_child(top_panel)
 
 	var top_bar := HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 24)
+	top_bar.add_theme_constant_override("separation", 16)
+	top_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_panel.add_child(top_bar)
+
+	var lap_group := HBoxContainer.new()
+	lap_group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lap_group.add_theme_constant_override("separation", 8)
+	lap_group.alignment = BoxContainer.ALIGNMENT_BEGIN
+	top_bar.add_child(lap_group)
+	lap_group.add_child(StreetRivalsTheme.make_icon("icon_missions.png", Vector2(24.0, 24.0)))
 
 	_lbl_lap = Label.new()
 	_lbl_lap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_bar.add_child(_lbl_lap)
+	StreetRivalsTheme.apply_title_style(_lbl_lap, 21, Color.WHITE)
+	lap_group.add_child(_lbl_lap)
 
 	_lbl_pos = Label.new()
 	_lbl_pos.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_pos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	StreetRivalsTheme.apply_title_style(_lbl_pos, 26, StreetRivalsTheme.GOLD)
 	top_bar.add_child(_lbl_pos)
+
+	var timer_group := HBoxContainer.new()
+	timer_group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	timer_group.add_theme_constant_override("separation", 8)
+	timer_group.alignment = BoxContainer.ALIGNMENT_END
+	top_bar.add_child(timer_group)
+	timer_group.add_child(StreetRivalsTheme.make_icon("icon_clock.png", Vector2(22.0, 22.0)))
 
 	_lbl_timer = Label.new()
 	_lbl_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_lbl_timer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_bar.add_child(_lbl_timer)
+	StreetRivalsTheme.apply_title_style(_lbl_timer, 22, StreetRivalsTheme.CREAM)
+	timer_group.add_child(_lbl_timer)
 
-	# 2. Banner de eventos
+	# 2. Banner de eventos ao vivo
 	_toast_panel = PanelContainer.new()
 	_toast_panel.anchor_left = 0.5
 	_toast_panel.anchor_right = 0.5
-	_toast_panel.offset_left = -280.0
-	_toast_panel.offset_right = 280.0
-	_toast_panel.offset_top = 62.0
-	_toast_panel.offset_bottom = 100.0
+	_toast_panel.offset_left = -290.0
+	_toast_panel.offset_right = 290.0
+	_toast_panel.offset_top = 68.0
+	_toast_panel.offset_bottom = 110.0
+	_toast_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_hud_plate_style(18.0, 6.0))
 	_toast_panel.visible = false
 	hud_root.add_child(_toast_panel)
 
 	_lbl_toast = Label.new()
 	_lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lbl_toast.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	_lbl_toast.add_theme_font_size_override("font_size", 18)
 	_toast_panel.add_child(_lbl_toast)
 
 	# 3. Classificação ao vivo (adapta altura para 8 carros)
 	var info_panel := PanelContainer.new()
 	info_panel.offset_left = 16.0
-	info_panel.offset_top = 64.0
-	info_panel.offset_right = 410.0
-	info_panel.offset_bottom = 310.0 if is_championship else 188.0
+	info_panel.offset_top = 70.0
+	info_panel.offset_right = 396.0
+	info_panel.offset_bottom = 322.0 if is_championship else 188.0
+	info_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 16.0, 10.0))
 	hud_root.add_child(info_panel)
+
+	var info_col := VBoxContainer.new()
+	info_col.add_theme_constant_override("separation", 6)
+	info_panel.add_child(info_col)
+
+	var stand_hdr := Label.new()
+	stand_hdr.text = "CLASSIFICAÇÃO AO VIVO"
+	stand_hdr.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	stand_hdr.add_theme_font_size_override("font_size", 16)
+	stand_hdr.add_theme_color_override("font_color", StreetRivalsTheme.RED_LT)
+	info_col.add_child(stand_hdr)
+	info_col.add_child(HSeparator.new())
 
 	_lbl_standings = Label.new()
 	_lbl_standings.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info_panel.add_child(_lbl_standings)
+	_lbl_standings.add_theme_font_size_override("font_size", 14)
+	info_col.add_child(_lbl_standings)
 
 	# 4. Painel superior-direito (cartas do rival ou alvo do campeonato)
 	var rival_panel := PanelContainer.new()
 	rival_panel.anchor_left = 1.0
 	rival_panel.anchor_right = 1.0
 	rival_panel.offset_left = -310.0
-	rival_panel.offset_top = 64.0
+	rival_panel.offset_top = 70.0
 	rival_panel.offset_right = -16.0
-	rival_panel.offset_bottom = 196.0
+	rival_panel.offset_bottom = 198.0
+	rival_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 16.0, 10.0))
 	hud_root.add_child(rival_panel)
 
 	_lbl_rival_cards = Label.new()
 	_lbl_rival_cards.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_rival_cards.add_theme_font_size_override("font_size", 14)
 	rival_panel.add_child(_lbl_rival_cards)
 
 	# 4b. Minimapa 2D da Pista (canto direito abaixo do painel de rival)
 	var minimap_panel := PanelContainer.new()
 	minimap_panel.anchor_left = 1.0
 	minimap_panel.anchor_right = 1.0
-	minimap_panel.offset_left = -216.0
-	minimap_panel.offset_top = 206.0
+	minimap_panel.offset_left = -222.0
+	minimap_panel.offset_top = 208.0
 	minimap_panel.offset_right = -16.0
-	minimap_panel.offset_bottom = 342.0
+	minimap_panel.offset_bottom = 352.0
+	minimap_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 10.0, 8.0))
 	hud_root.add_child(minimap_panel)
 
+	var mm_col := VBoxContainer.new()
+	mm_col.add_theme_constant_override("separation", 2)
+	minimap_panel.add_child(mm_col)
+
+	var mm_hdr := Label.new()
+	mm_hdr.text = "TRAÇADO"
+	mm_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mm_hdr.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	mm_hdr.add_theme_font_size_override("font_size", 13)
+	mm_hdr.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
+	mm_col.add_child(mm_hdr)
+
 	_minimap = RaceMinimap.new()
-	_minimap.custom_minimum_size = Vector2(176.0, 114.0)
+	_minimap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_minimap.custom_minimum_size = Vector2(180.0, 106.0)
 	if _track_path != null and _track_path.curve != null:
 		_minimap.configure_from_curve(_track_path.curve)
-	minimap_panel.add_child(_minimap)
+	mm_col.add_child(_minimap)
 
 	# 5. Contagem regressiva central (3... 2... 1... VAI!)
 	_lbl_countdown = Label.new()
@@ -1499,27 +1550,35 @@ func _build_hud() -> void:
 	_lbl_countdown.anchor_right = 0.5
 	_lbl_countdown.anchor_top = 0.5
 	_lbl_countdown.anchor_bottom = 0.5
-	_lbl_countdown.offset_left = -120.0
-	_lbl_countdown.offset_right = 120.0
-	_lbl_countdown.offset_top = -60.0
-	_lbl_countdown.offset_bottom = 60.0
+	_lbl_countdown.offset_left = -160.0
+	_lbl_countdown.offset_right = 160.0
+	_lbl_countdown.offset_top = -80.0
+	_lbl_countdown.offset_bottom = 80.0
 	_lbl_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl_countdown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lbl_countdown.add_theme_font_size_override("font_size", 76)
-	_lbl_countdown.modulate = Color(1.0, 0.88, 0.28, 1.0)
+	_lbl_countdown.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	_lbl_countdown.add_theme_font_size_override("font_size", 104)
+	_lbl_countdown.add_theme_color_override("font_color", StreetRivalsTheme.GOLD)
+	_lbl_countdown.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.06, 1.0))
+	_lbl_countdown.add_theme_constant_override("outline_size", 10)
+	_lbl_countdown.add_theme_color_override("font_shadow_color", StreetRivalsTheme.RED_DK)
+	_lbl_countdown.add_theme_constant_override("shadow_offset_x", 0)
+	_lbl_countdown.add_theme_constant_override("shadow_offset_y", 5)
 	_lbl_countdown.visible = false
 	hud_root.add_child(_lbl_countdown)
 
 	# 6. Painel de Pausa Offline (Esc)
 	_pause_panel = PanelContainer.new()
+	_pause_panel.z_index = 12
 	_pause_panel.anchor_left = 0.5
 	_pause_panel.anchor_right = 0.5
 	_pause_panel.anchor_top = 0.5
 	_pause_panel.anchor_bottom = 0.5
-	_pause_panel.offset_left = -210.0
-	_pause_panel.offset_right = 210.0
-	_pause_panel.offset_top = -120.0
-	_pause_panel.offset_bottom = 120.0
+	_pause_panel.offset_left = -230.0
+	_pause_panel.offset_right = 230.0
+	_pause_panel.offset_top = -135.0
+	_pause_panel.offset_bottom = 135.0
+	_pause_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_modal_style(26.0, 22.0))
 	_pause_panel.visible = false
 	hud_root.add_child(_pause_panel)
 
@@ -1531,16 +1590,21 @@ func _build_hud() -> void:
 	var pause_title := Label.new()
 	pause_title.text = "CORRIDA PAUSADA"
 	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pause_title.add_theme_font_size_override("font_size", 22)
+	StreetRivalsTheme.apply_title_style(pause_title, 28, StreetRivalsTheme.GOLD)
 	pause_box.add_child(pause_title)
+	pause_box.add_child(HSeparator.new())
 
 	var btn_resume := Button.new()
 	btn_resume.text = "Retomar Corrida (Esc)"
+	btn_resume.custom_minimum_size = Vector2(280.0, 46.0)
+	btn_resume.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn_resume.pressed.connect(func() -> void: _set_race_paused(false))
 	pause_box.add_child(btn_resume)
 
 	var btn_leave := Button.new()
 	btn_leave.text = "Voltar para a Cidade" if campaign_mode else "Reiniciar Corrida"
+	btn_leave.custom_minimum_size = Vector2(280.0, 46.0)
+	btn_leave.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn_leave.pressed.connect(func() -> void:
 		if campaign_mode:
 			GameState.go_to_city()
@@ -1551,24 +1615,36 @@ func _build_hud() -> void:
 
 	# 7. Painel central de resultado
 	_result_panel = PanelContainer.new()
+	_result_panel.z_index = 12
 	_result_panel.anchor_left = 0.5
 	_result_panel.anchor_right = 0.5
 	_result_panel.anchor_top = 0.5
 	_result_panel.anchor_bottom = 0.5
-	_result_panel.offset_left = -310.0
-	_result_panel.offset_right = 310.0
-	_result_panel.offset_top = -195.0
-	_result_panel.offset_bottom = 195.0
+	_result_panel.offset_left = -330.0
+	_result_panel.offset_right = 330.0
+	_result_panel.offset_top = -205.0
+	_result_panel.offset_bottom = 205.0
+	_result_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_modal_style(26.0, 22.0))
 	_result_panel.visible = false
 	hud_root.add_child(_result_panel)
 
 	var result_box := VBoxContainer.new()
 	result_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	result_box.add_theme_constant_override("separation", 10)
+	result_box.add_theme_constant_override("separation", 12)
 	_result_panel.add_child(result_box)
 
+	var res_hdr := Label.new()
+	res_hdr.text = "RESULTADO DA CORRIDA"
+	res_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	StreetRivalsTheme.apply_title_style(res_hdr, 26, StreetRivalsTheme.GOLD)
+	result_box.add_child(res_hdr)
+	result_box.add_child(HSeparator.new())
+
 	_lbl_result = Label.new()
+	_lbl_result.text = "Corrida em andamento..."
 	_lbl_result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_result.add_theme_font_size_override("font_size", 16)
 	result_box.add_child(_lbl_result)
 
 	var result_btns := HBoxContainer.new()
@@ -1579,21 +1655,23 @@ func _build_hud() -> void:
 	if campaign_mode:
 		var btn_city := Button.new()
 		btn_city.text = "Voltar para a Cidade"
-		btn_city.custom_minimum_size = Vector2(220.0, 44.0)
+		btn_city.custom_minimum_size = Vector2(230.0, 46.0)
 		btn_city.pressed.connect(func() -> void: GameState.go_to_city())
 		result_btns.add_child(btn_city)
 	else:
 		var btn_restart_result := Button.new()
 		btn_restart_result.text = "Correr Novamente (R)"
+		btn_restart_result.custom_minimum_size = Vector2(210.0, 46.0)
 		btn_restart_result.pressed.connect(start_new_race)
 		result_btns.add_child(btn_restart_result)
 
 		var btn_refill_result := Button.new()
 		btn_refill_result.text = "Repor Estoque e Correr"
+		btn_refill_result.custom_minimum_size = Vector2(220.0, 46.0)
 		btn_refill_result.pressed.connect(_refill_stocks_and_restart)
 		result_btns.add_child(btn_refill_result)
 
-	# 8. Área inferior: 3 botões de cartas + utilidades
+	# 8. Área inferior: 3 cartas táticas + barra de controles
 	var bottom_vbox := VBoxContainer.new()
 	bottom_vbox.anchor_left = 0.0
 	bottom_vbox.anchor_right = 1.0
@@ -1601,9 +1679,9 @@ func _build_hud() -> void:
 	bottom_vbox.anchor_bottom = 1.0
 	bottom_vbox.offset_left = 16.0
 	bottom_vbox.offset_right = -16.0
-	bottom_vbox.offset_top = -132.0
-	bottom_vbox.offset_bottom = -10.0
-	bottom_vbox.add_theme_constant_override("separation", 6)
+	bottom_vbox.offset_top = -140.0
+	bottom_vbox.offset_bottom = -12.0
+	bottom_vbox.add_theme_constant_override("separation", 8)
 	hud_root.add_child(bottom_vbox)
 
 	var cards_row := HBoxContainer.new()
@@ -1614,17 +1692,24 @@ func _build_hud() -> void:
 	_card_buttons.clear()
 	for idx: int in range(3):
 		var cbtn := Button.new()
-		cbtn.custom_minimum_size = Vector2(235.0, 62.0)
+		cbtn.custom_minimum_size = Vector2(246.0, 68.0)
+		cbtn.add_theme_stylebox_override("normal", StreetRivalsTheme.make_agenda_style(14.0, 8.0))
+		cbtn.add_theme_stylebox_override("hover", StreetRivalsTheme.make_card_style(true, 14.0, 8.0))
+		cbtn.add_theme_stylebox_override("pressed", StreetRivalsTheme.make_ninepatch_box("btn_pressed_9patch.png", 20.0, 14.0, 8.0))
+		cbtn.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+		cbtn.add_theme_font_size_override("font_size", 18)
 		var captured_idx: int = idx
 		cbtn.pressed.connect(func() -> void: _try_use_player_card(captured_idx))
 		cards_row.add_child(cbtn)
 		_card_buttons.append(cbtn)
 
 	var bottom_panel := PanelContainer.new()
+	bottom_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_hud_plate_style(14.0, 6.0))
 	bottom_vbox.add_child(bottom_panel)
 
 	var bottom_bar := HBoxContainer.new()
 	bottom_bar.add_theme_constant_override("separation", 10)
+	bottom_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom_panel.add_child(bottom_bar)
 
 	if not campaign_mode:
@@ -1667,6 +1752,9 @@ func _build_hud() -> void:
 	_lbl_camera = Label.new()
 	_lbl_camera.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lbl_camera.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_lbl_camera.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	_lbl_camera.add_theme_font_size_override("font_size", 15)
+	_lbl_camera.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
 	bottom_bar.add_child(_lbl_camera)
 
 	_update_camera_label()
