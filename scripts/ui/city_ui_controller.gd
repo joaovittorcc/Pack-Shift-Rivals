@@ -220,7 +220,7 @@ func open_shop(shop_id: String = "shop_minibox", shop_title: String = "LOJA MINI
 		row.add_child(info)
 
 		var name_lbl := Label.new()
-		name_lbl.text = "%s  —  %d MOEDAS" % [pack.display_name.to_upper(), pack.price]
+		name_lbl.text = "%s — %d moedas" % [pack.display_name, pack.price]
 		name_lbl.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
 		name_lbl.add_theme_font_size_override("font_size", 20)
 		name_lbl.add_theme_color_override("font_color", pack.accent_color.lightened(0.15))
@@ -820,7 +820,7 @@ func open_championships() -> void:
 		row.add_child(info_v)
 
 		var ev_title := Label.new()
-		ev_title.text = "%s%s" % ["★ " if has_trophy else "", event.display_name.to_upper()]
+		ev_title.text = "%s%s" % ["★ " if has_trophy else "", event.display_name]
 		ev_title.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
 		ev_title.add_theme_font_size_override("font_size", 21)
 		ev_title.add_theme_color_override("font_color", StreetRivalsTheme.GOLD if has_trophy else event.accent_color.lightened(0.2))

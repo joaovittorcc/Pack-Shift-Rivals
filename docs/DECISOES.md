@@ -102,3 +102,17 @@ Aprovado pelo criador:
 ## 2026-12-01 — Loja 2 Garagem Turbo Pro (visual novo)
 
 - **Criador aprovou as 15 pranchas** da Garagem Turbo Pro (fachada versão 4 e interior simplificado) e pediu o modelo igual à referência. Identidade da loja muda de azul/ciano para **grafite, roxo e amarelo** com o logo "R". Prédio 20 × 16 × 10 m no mesmo lote.
+
+## 2026-12-02 — Pistas
+
+- Estilo das pistas: **low poly em diorama** (imagem de referência em `docs/pistas_ref/referencias/`).
+- 10 pistas iniciais: 3 para 2 corredores, 4 para 4, 3 entre 6 e 8; máximo de 8 corredores por pista.
+- As 10 pistas iniciais seguem **um único tema**: campo/fazenda no estilo da referência. Outras artes ficam para depois.
+
+
+## 2026-12-02 — Redesign Completo da HUD ("Street Rivals")
+
+- **Direção visual aprovada para toda a interface:** estilo **Street Rivals** (referência `exports/previews/ui_redesign/referencias/street_rivals_estilo_celular_hud.webp`) em preto carbono, vermelho corrida, molduras metálicas prateadas com cantos chanfrados, detalhes quadriculados, riscos de tinta vermelha e realces amarelos/dourados — substituindo o visual retrô pixelado na HUD de exploração, celular, mochila, mapa, modais da cidade, menu principal e HUD de corrida.
+- **Tipografia oficial da HUD:** família **Barlow Condensed** (títulos/HUD/botões em itálico esportivo) e **Barlow** (textos de leitura), licença **SIL OFL 1.1** em `assets/fonts/`.
+- **Kit de arte próprio (`assets/ui/street/`):** 58 PNGs em RGBA (alfa real, sem halo) cobrindo 9-patches, botões, modais, cartas por raridade, barras de atributo, anel circular do minimapa com selo `N`, moldura/wallpaper do celular, logo com coroa e skyline, ícones da HUD/celular, badges de POI e cursores.
+- **Prévia 3D corrigida:** `CarMeshFactory.create_preview_viewport()` passou a orientar a câmera com `Basis.looking_at` antes de entrar na árvore, corrigindo a prévia 3D vazia na revelação de pacotes e inspeção de carros.

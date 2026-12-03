@@ -1503,7 +1503,7 @@ func _populate_page_missions() -> void:
 	)
 
 	var day := Label.new()
-	day.text = "DIA %d · MISSÕES DIÁRIAS" % GameState.profile.game_day
+	day.text = "Dia %d · Missões diárias" % GameState.profile.game_day
 	day.add_theme_font_override("font", StreetRivalsTheme.get_font())
 	day.add_theme_font_size_override("font_size", 15)
 	day.add_theme_color_override("font_color", StreetRivalsTheme.RED_LT)
