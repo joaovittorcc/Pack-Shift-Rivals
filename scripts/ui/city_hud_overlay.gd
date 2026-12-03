@@ -1,7 +1,7 @@
 class_name CityHudOverlay
 extends Control
 
-## HUD de Exploração Retrô Moderna + Celular (Home & 7 Apps) + Mochila [Tab] + Mapa [M].
+## HUD de Exploração Street Rivals + Celular (Home & 8 Apps) + Mochila [Tab] + Mapa [M].
 ## Gerencia todos os overlays por máquina de estado única (impede sobreposição entre
 ## Celular, Mapa, Mochila e modais de loja/scanner/corrida).
 
@@ -28,7 +28,7 @@ var _backpack_category: String = "TODOS"
 var _backpack_search: String = ""
 var _selected_map_poi: Dictionary = {}
 
-# Controle de aviso de objetivo novo ("Novo objetivo — aperte J")
+# Controle de aviso de objetivo novo ("Novo objetivo!")
 var _last_objective_signature: String = ""
 var _seen_objective_signature: String = ""
 var _objective_hint_unread: bool = false
@@ -36,14 +36,14 @@ var _objective_hint_unread: bool = false
 const VIGNETTE_SHADER_CODE: String = """
 shader_type canvas_item;
 
-uniform float intensity : hint_range(0.0, 1.0) = 0.28;
-uniform float softness : hint_range(0.1, 1.0) = 0.62;
-uniform vec4 tint_color : source_color = vec4(0.06, 0.04, 0.10, 1.0);
+uniform float intensity : hint_range(0.0, 1.0) = 0.24;
+uniform float softness : hint_range(0.1, 1.0) = 0.64;
+uniform vec4 tint_color : source_color = vec4(0.04, 0.04, 0.06, 1.0);
 
 void fragment() {
 	vec2 uv = UV - vec2(0.5);
 	float dist = length(uv * vec2(1.18, 1.0));
-	float vig = smoothstep(0.32, 0.32 + softness, dist);
+	float vig = smoothstep(0.34, 0.34 + softness, dist);
 	COLOR = vec4(tint_color.rgb, vig * intensity);
 }
 """
@@ -54,8 +54,11 @@ var _vignette_mat: ShaderMaterial
 var _hud_layer: Control
 var _bottom_right_anchor: Control
 var _minimap: CityMinimapControl
+var _clock_weather_icon: TextureRect
 var _lbl_clock: Label
+var _lbl_clock_date: Label
 var _objective_hint_panel: PanelContainer
+var _lbl_objective_desc: Label
 var _lbl_coins_val: Label
 var _backpack_shortcut_btn: Button
 var _phone_peek_wrap: Control
@@ -86,6 +89,7 @@ var _backpack_panel: PanelContainer
 var _backpack_content: VBoxContainer
 var _backpack_search_edit: LineEdit
 var _backpack_stats_lbl: Label
+var _backpack_cat_buttons: Dictionary = {}
 
 # Overlay do Mapa Independente [M]
 var _map_overlay: Control
@@ -102,7 +106,7 @@ var _hud_suppressed: bool = false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	theme = RetroHudTheme.create_retro_theme()
+	theme = StreetRivalsTheme.create_theme()
 	RetroHudTheme.apply_custom_cursors()
 
 	_build_vignette()
@@ -117,8 +121,7 @@ func _ready() -> void:
 
 func set_sprint_vignette(sprint_01: float) -> void:
 	if _vignette_mat != null:
-		var base_val: float = 0.28
-		var target: float = lerpf(base_val, 0.48, clampf(sprint_01, 0.0, 1.0))
+		var target: float = lerpf(0.24, 0.44, clampf(sprint_01, 0.0, 1.0))
 		_vignette_mat.set_shader_parameter("intensity", target)
 
 
@@ -133,7 +136,7 @@ func _build_vignette() -> void:
 		sh.code = VIGNETTE_SHADER_CODE
 		_vignette_mat = ShaderMaterial.new()
 		_vignette_mat.shader = sh
-		_vignette_mat.set_shader_parameter("intensity", 0.28)
+		_vignette_mat.set_shader_parameter("intensity", 0.24)
 		_vignette_rect.material = _vignette_mat
 	add_child(_vignette_rect)
 
@@ -262,8 +265,6 @@ func toggle_map(focus_poi_name: String = "") -> void:
 
 
 func handle_escape() -> bool:
-	## Esc volta 1 nível dentro do celular ou fecha o overlay ativo.
-	## Retorna true se consumiu o Esc; false se nenhum overlay estava aberto (libera Pausa).
 	if _state == OverlayState.NONE:
 		return false
 	if _state == OverlayState.PHONE and _phone_page != "home":
@@ -322,19 +323,35 @@ func _refresh_balance() -> void:
 func _refresh_clock_and_date() -> void:
 	var hhmm: String = "10:30"
 	var date_parts: Dictionary = {"weekday": "SÁB", "day": "28", "month": "NOV"}
+	var is_night: bool = false
 	if sky_controller != null:
 		hhmm = sky_controller.get_clock_hhmm()
 		date_parts = sky_controller.get_game_date_parts()
+		var t_val: Variant = sky_controller.get("time_of_day")
+		if t_val != null:
+			var hr: float = fposmod(float(t_val), 24.0)
+			is_night = (hr < 6.0 or hr >= 18.2)
 	if _lbl_clock != null:
 		_lbl_clock.text = hhmm
+	if _lbl_clock_date != null:
+		_lbl_clock_date.text = "%s, %s %s" % [
+			str(date_parts.get("weekday", "SÁB")).to_upper(),
+			str(date_parts.get("day", "28")),
+			str(date_parts.get("month", "NOV")).to_upper(),
+		]
+	if _clock_weather_icon != null:
+		var icon_name: String = "icon_moon.png" if is_night else "icon_sun.png"
+		var desired_tex: Texture2D = StreetRivalsTheme.get_tex(icon_name)
+		if desired_tex != null and _clock_weather_icon.texture != desired_tex:
+			_clock_weather_icon.texture = desired_tex
 	if _lbl_phone_status_clock != null:
 		_lbl_phone_status_clock.text = hhmm
 	if _lbl_agenda_weekday != null:
-		_lbl_agenda_weekday.text = str(date_parts.get("weekday", "SÁB"))
+		_lbl_agenda_weekday.text = str(date_parts.get("weekday", "SÁB")).to_upper()
 	if _lbl_agenda_day != null:
 		_lbl_agenda_day.text = str(date_parts.get("day", "28"))
 	if _lbl_agenda_month != null:
-		_lbl_agenda_month.text = str(date_parts.get("month", "NOV"))
+		_lbl_agenda_month.text = str(date_parts.get("month", "NOV")).to_upper()
 
 
 func _refresh_objectives_hint() -> void:
@@ -355,6 +372,12 @@ func _refresh_objectives_hint() -> void:
 		_last_objective_signature = sig
 		if sig != _seen_objective_signature:
 			_objective_hint_unread = true
+	if _lbl_objective_desc != null:
+		var first_obj: Dictionary = objs[0]
+		var desc_txt: String = str(first_obj.get("description", first_obj.get("title", "Confira suas missões.")))
+		if desc_txt.length() > 74:
+			desc_txt = desc_txt.substr(0, 71).strip_edges() + "..."
+		_lbl_objective_desc.text = desc_txt
 	_objective_hint_panel.visible = _objective_hint_unread
 
 
@@ -374,7 +397,7 @@ func _refresh_message_badge() -> void:
 
 
 # ==============================================================================
-# 1. CONSTRUÇÃO DA HUD DE EXPLORAÇÃO (01_aprovados/HUD_retro_moderna.png)
+# 1. CONSTRUÇÃO DA HUD DE EXPLORAÇÃO (Estilo Street Rivals)
 # ==============================================================================
 
 func _build_exploration_hud() -> void:
@@ -384,147 +407,261 @@ func _build_exploration_hud() -> void:
 	_hud_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hud_layer)
 
-	# --- SUPERIOR ESQUERDO: Minimapa + Relógio + Aviso curto de objetivo ---
+	# --- SUPERIOR ESQUERDO: Minimapa REDONDO + Placa Relógio/Data ao lado + Card Objetivo abaixo ---
 	var tl_stack := VBoxContainer.new()
 	tl_stack.name = "TopLeftStack"
 	tl_stack.anchor_left = 0.0
 	tl_stack.anchor_top = 0.0
-	tl_stack.offset_left = 20.0
-	tl_stack.offset_top = 18.0
-	tl_stack.add_theme_constant_override("separation", 8)
+	tl_stack.offset_left = 14.0
+	tl_stack.offset_top = 12.0
+	tl_stack.add_theme_constant_override("separation", 10)
 	tl_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_layer.add_child(tl_stack)
 
-	# Container do Minimapa (152x152 + selo "N" no topo)
+	var top_left_row := HBoxContainer.new()
+	top_left_row.add_theme_constant_override("separation", 8)
+	top_left_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	top_left_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tl_stack.add_child(top_left_row)
+
+	# Container do Minimapa REDONDO (172x172) com anel metálico, quadriculado, risco vermelho e selo N
+	var ring_sz: float = 172.0
 	var minimap_holder := Control.new()
 	minimap_holder.name = "Minimap"
-	minimap_holder.custom_minimum_size = Vector2(154.0, 154.0)
+	minimap_holder.custom_minimum_size = Vector2(ring_sz, ring_sz)
 	minimap_holder.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	minimap_holder.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	minimap_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tl_stack.add_child(minimap_holder)
+	top_left_row.add_child(minimap_holder)
+
+	# Máscara circular real via Panel com clip_children = CLIP_CHILDREN_ONLY
+	var circle_clip := Panel.new()
+	circle_clip.name = "MinimapCircleMask"
+	var cx: float = ring_sz * 0.52
+	var cy: float = ring_sz * 0.52
+	var r_in: float = ring_sz * 0.394
+	circle_clip.position = Vector2(cx - r_in, cy - r_in)
+	circle_clip.size = Vector2(r_in * 2.0, r_in * 2.0)
+	circle_clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	circle_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mask_sb := StyleBoxFlat.new()
+	mask_sb.bg_color = Color.WHITE
+	mask_sb.set_corner_radius_all(int(ceil(r_in)) + 4)
+	mask_sb.anti_aliasing = true
+	mask_sb.anti_aliasing_size = 1.2
+	circle_clip.add_theme_stylebox_override("panel", mask_sb)
+	minimap_holder.add_child(circle_clip)
 
 	_minimap = CityMinimapControl.new()
 	_minimap.name = "MinimapCanvas"
 	_minimap.interactive_mode = false
 	_minimap.follow_player = true
-	_minimap.zoom_level = 2.05
-	_minimap.position = Vector2(8.0, 8.0)
-	_minimap.size = Vector2(138.0, 138.0)
+	_minimap.zoom_level = 2.0
+	_minimap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	minimap_holder.add_child(_minimap)
+	circle_clip.add_child(_minimap)
 
-	var minimap_frame := NinePatchRect.new()
-	minimap_frame.name = "MinimapFrame"
-	minimap_frame.texture = RetroHudTheme.get_tex("frame_minimap.png")
-	minimap_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	minimap_frame.patch_margin_left = 14
-	minimap_frame.patch_margin_right = 14
-	minimap_frame.patch_margin_top = 14
-	minimap_frame.patch_margin_bottom = 14
-	minimap_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	minimap_frame.modulate = Color(1.0, 0.36, 0.32, 1.0)
-	minimap_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	minimap_holder.add_child(minimap_frame)
+	var minimap_ring := TextureRect.new()
+	minimap_ring.name = "MinimapFrame"
+	minimap_ring.texture = StreetRivalsTheme.get_tex("minimap_ring.png")
+	minimap_ring.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	minimap_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	minimap_ring.stretch_mode = TextureRect.STRETCH_SCALE
+	minimap_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	minimap_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	minimap_holder.add_child(minimap_ring)
 
-	var north_badge := PanelContainer.new()
-	north_badge.name = "NorthBadge"
-	var nb_sb := StyleBoxFlat.new()
-	nb_sb.bg_color = Color(0.05, 0.08, 0.16, 0.98)
-	nb_sb.border_color = RetroHudTheme.COL_GOLD
-	nb_sb.set_border_width_all(2)
-	nb_sb.set_corner_radius_all(3)
-	nb_sb.content_margin_left = 6
-	nb_sb.content_margin_right = 6
-	nb_sb.content_margin_top = 0
-	nb_sb.content_margin_bottom = 0
-	north_badge.add_theme_stylebox_override("panel", nb_sb)
-	north_badge.position = Vector2(64.0, -4.0)
-	north_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	minimap_holder.add_child(north_badge)
+	# Placa do Relógio + Sol/Lua + Data à direita do minimapa (igual à referência!)
+	var clock_wrap := VBoxContainer.new()
+	clock_wrap.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	clock_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_left_row.add_child(clock_wrap)
 
-	var lbl_n := Label.new()
-	lbl_n.text = "N"
-	lbl_n.add_theme_font_size_override("font_size", 12)
-	lbl_n.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
-	north_badge.add_child(lbl_n)
+	var clock_spacer := Control.new()
+	clock_spacer.custom_minimum_size = Vector2(0.0, 12.0)
+	clock_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_wrap.add_child(clock_spacer)
 
-	# Relógio compacto imediatamente abaixo do minimapa
 	var clock_panel := PanelContainer.new()
 	clock_panel.name = "Clock"
 	clock_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	clock_panel.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_pill_cyan.png", 14, 14, 5))
+	clock_panel.custom_minimum_size = Vector2(154.0, 62.0)
+	clock_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_hud_plate_style(14.0, 8.0))
 	clock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tl_stack.add_child(clock_panel)
+	clock_wrap.add_child(clock_panel)
 
 	var clock_row := HBoxContainer.new()
-	clock_row.add_theme_constant_override("separation", 8)
+	clock_row.add_theme_constant_override("separation", 10)
 	clock_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	clock_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clock_panel.add_child(clock_row)
-	clock_row.add_child(RetroHudTheme.make_icon("icon_clock.png", Vector2(20.0, 20.0)))
+
+	_clock_weather_icon = StreetRivalsTheme.make_icon("icon_sun.png", Vector2(36.0, 36.0))
+	clock_row.add_child(_clock_weather_icon)
+
+	var clock_text_col := VBoxContainer.new()
+	clock_text_col.add_theme_constant_override("separation", -4)
+	clock_text_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	clock_text_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_row.add_child(clock_text_col)
 
 	_lbl_clock = Label.new()
 	_lbl_clock.text = "10:30"
-	_lbl_clock.add_theme_font_size_override("font_size", 17)
-	_lbl_clock.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
-	clock_row.add_child(_lbl_clock)
+	_lbl_clock.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	_lbl_clock.add_theme_font_size_override("font_size", 28)
+	_lbl_clock.add_theme_color_override("font_color", Color.WHITE)
+	_lbl_clock.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.05, 1.0))
+	_lbl_clock.add_theme_constant_override("outline_size", 3)
+	clock_text_col.add_child(_lbl_clock)
 
-	# Aviso curto de objetivo novo imediatamente abaixo do relógio
+	_lbl_clock_date = Label.new()
+	_lbl_clock_date.text = "SÁB, 28 NOV"
+	_lbl_clock_date.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	_lbl_clock_date.add_theme_font_size_override("font_size", 13)
+	_lbl_clock_date.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
+	clock_text_col.add_child(_lbl_clock_date)
+
+	# Card de Objetivo Novo: faixa amarela "Novo objetivo!" + corpo preto com descrição e [J]
 	_objective_hint_panel = PanelContainer.new()
 	_objective_hint_panel.name = "ObjectiveHint"
 	_objective_hint_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_objective_hint_panel.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_pill_purple.png", 14, 12, 6, RetroHudTheme.COL_NAVY, RetroHudTheme.COL_PURPLE))
+	_objective_hint_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	_objective_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tl_stack.add_child(_objective_hint_panel)
 
-	var hint_row := HBoxContainer.new()
-	hint_row.add_theme_constant_override("separation", 8)
-	hint_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	hint_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_objective_hint_panel.add_child(hint_row)
-	hint_row.add_child(RetroHudTheme.make_icon("icon_alert.png", Vector2(22.0, 22.0)))
+	var obj_col := VBoxContainer.new()
+	obj_col.add_theme_constant_override("separation", -3)
+	obj_col.custom_minimum_size = Vector2(256.0, 0.0)
+	obj_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_objective_hint_panel.add_child(obj_col)
 
-	var lbl_hint := Label.new()
-	lbl_hint.text = "Novo objetivo — aperte"
-	lbl_hint.add_theme_font_size_override("font_size", 15)
-	lbl_hint.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
-	hint_row.add_child(lbl_hint)
+	var yellow_hdr := PanelContainer.new()
+	yellow_hdr.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	yellow_hdr.add_theme_stylebox_override("panel", StreetRivalsTheme.make_alert_yellow_style(12.0, 4.0))
+	yellow_hdr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	obj_col.add_child(yellow_hdr)
 
-	hint_row.add_child(_make_keycap("J"))
+	var yh_row := HBoxContainer.new()
+	yh_row.add_theme_constant_override("separation", 8)
+	yh_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	yh_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	yellow_hdr.add_child(yh_row)
 
-	# --- SUPERIOR DIREITO: Saldo (MOEDAS: <valor real>) ---
+	var bang_lbl := Label.new()
+	bang_lbl.text = "!"
+	bang_lbl.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	bang_lbl.add_theme_font_size_override("font_size", 22)
+	bang_lbl.add_theme_color_override("font_color", Color(0.05, 0.05, 0.07, 1.0))
+	bang_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.0))
+	yh_row.add_child(bang_lbl)
+
+	var lbl_new_obj := Label.new()
+	lbl_new_obj.text = "Novo objetivo!"
+	lbl_new_obj.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	lbl_new_obj.add_theme_font_size_override("font_size", 19)
+	lbl_new_obj.add_theme_color_override("font_color", Color(0.05, 0.05, 0.07, 1.0))
+	lbl_new_obj.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.0))
+	yh_row.add_child(lbl_new_obj)
+
+	yh_row.add_child(_make_keycap("J", 13))
+
+	var obj_body := PanelContainer.new()
+	obj_body.custom_minimum_size = Vector2(256.0, 0.0)
+	obj_body.add_theme_stylebox_override("panel", StreetRivalsTheme.make_hud_plate_style(14.0, 9.0))
+	obj_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	obj_col.add_child(obj_body)
+
+	var ob_row := HBoxContainer.new()
+	ob_row.add_theme_constant_override("separation", 8)
+	ob_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	obj_body.add_child(ob_row)
+
+	_lbl_objective_desc = Label.new()
+	_lbl_objective_desc.text = "Confira suas missões no celular."
+	_lbl_objective_desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lbl_objective_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_objective_desc.add_theme_font_override("font", StreetRivalsTheme.get_body_italic_font())
+	_lbl_objective_desc.add_theme_font_size_override("font_size", 14)
+	_lbl_objective_desc.add_theme_color_override("font_color", Color.WHITE)
+	ob_row.add_child(_lbl_objective_desc)
+
+	var chev_lbl := Label.new()
+	chev_lbl.text = "»"
+	chev_lbl.size_flags_vertical = Control.SIZE_SHRINK_END
+	chev_lbl.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	chev_lbl.add_theme_font_size_override("font_size", 20)
+	chev_lbl.add_theme_color_override("font_color", StreetRivalsTheme.RED_LT)
+	ob_row.add_child(chev_lbl)
+
+	# --- SUPERIOR DIREITO: Placa MOEDAS com medalhão dourado sobreposto ---
+	var balance_anchor := Control.new()
+	balance_anchor.name = "Balance"
+	balance_anchor.anchor_left = 1.0
+	balance_anchor.anchor_right = 1.0
+	balance_anchor.anchor_top = 0.0
+	balance_anchor.offset_left = -280.0
+	balance_anchor.offset_right = -18.0
+	balance_anchor.offset_top = 16.0
+	balance_anchor.offset_bottom = 72.0
+	balance_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_layer.add_child(balance_anchor)
+
+	var bal_align := HBoxContainer.new()
+	bal_align.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bal_align.alignment = BoxContainer.ALIGNMENT_END
+	bal_align.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	balance_anchor.add_child(bal_align)
+
+	var bal_group := HBoxContainer.new()
+	bal_group.add_theme_constant_override("separation", -18)
+	bal_group.alignment = BoxContainer.ALIGNMENT_CENTER
+	bal_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bal_align.add_child(bal_group)
+
+	var coin_wrap := Control.new()
+	coin_wrap.custom_minimum_size = Vector2(48.0, 48.0)
+	coin_wrap.z_index = 2
+	coin_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bal_group.add_child(coin_wrap)
+
+	var coin_ic := StreetRivalsTheme.make_icon("icon_coin.png", Vector2(48.0, 48.0))
+	coin_ic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	coin_wrap.add_child(coin_ic)
+
 	var balance_panel := PanelContainer.new()
-	balance_panel.name = "Balance"
-	balance_panel.anchor_left = 1.0
-	balance_panel.anchor_right = 1.0
-	balance_panel.anchor_top = 0.0
-	balance_panel.offset_left = -226.0
-	balance_panel.offset_right = -20.0
-	balance_panel.offset_top = 18.0
-	balance_panel.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_pill_cyan.png", 14, 16, 7))
+	balance_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var bal_sb: StyleBox = StreetRivalsTheme.make_hud_plate_style(18.0, 7.0)
+	bal_sb.content_margin_left = 26.0
+	bal_sb.content_margin_right = 20.0
+	balance_panel.add_theme_stylebox_override("panel", bal_sb)
 	balance_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud_layer.add_child(balance_panel)
+	bal_group.add_child(balance_panel)
 
 	var bal_row := HBoxContainer.new()
 	bal_row.add_theme_constant_override("separation", 8)
 	bal_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	bal_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	balance_panel.add_child(bal_row)
-	bal_row.add_child(RetroHudTheme.make_icon("icon_coin.png", Vector2(26.0, 26.0)))
 
 	var lbl_moedas := Label.new()
 	lbl_moedas.text = "MOEDAS:"
-	lbl_moedas.add_theme_font_size_override("font_size", 17)
-	lbl_moedas.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
+	lbl_moedas.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	lbl_moedas.add_theme_font_size_override("font_size", 22)
+	lbl_moedas.add_theme_color_override("font_color", Color.WHITE)
+	lbl_moedas.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.05, 1.0))
+	lbl_moedas.add_theme_constant_override("outline_size", 3)
 	bal_row.add_child(lbl_moedas)
 
 	_lbl_coins_val = Label.new()
 	_lbl_coins_val.text = "150"
-	_lbl_coins_val.add_theme_font_size_override("font_size", 19)
-	_lbl_coins_val.add_theme_color_override("font_color", RetroHudTheme.COL_GOLD)
+	_lbl_coins_val.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	_lbl_coins_val.add_theme_font_size_override("font_size", 25)
+	_lbl_coins_val.add_theme_color_override("font_color", StreetRivalsTheme.GOLD)
+	_lbl_coins_val.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02, 1.0))
+	_lbl_coins_val.add_theme_constant_override("outline_size", 3)
 	bal_row.add_child(_lbl_coins_val)
 
-	# --- INFERIOR DIREITO: Mochila (Tab) + Topo do Celular (PhonePeek) ---
+	# --- INFERIOR DIREITO: Mochila (Tab) + Topo do Celular Street Rivals (PhonePeek) ---
 	_bottom_right_anchor = Control.new()
 	var br_anchor: Control = _bottom_right_anchor
 	br_anchor.name = "BottomRightAnchor"
@@ -532,18 +669,17 @@ func _build_exploration_hud() -> void:
 	br_anchor.anchor_right = 1.0
 	br_anchor.anchor_top = 1.0
 	br_anchor.anchor_bottom = 1.0
-	br_anchor.offset_left = -270.0
+	br_anchor.offset_left = -268.0
 	br_anchor.offset_right = 0.0
-	br_anchor.offset_top = -150.0
+	br_anchor.offset_top = -152.0
 	br_anchor.offset_bottom = 0.0
 	br_anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_layer.add_child(br_anchor)
 
-	# Atalho da Mochila imediatamente à esquerda do celular
 	var pack_holder := VBoxContainer.new()
 	pack_holder.name = "BackpackShortcut"
-	pack_holder.position = Vector2(20.0, 48.0)
-	pack_holder.add_theme_constant_override("separation", -8)
+	pack_holder.position = Vector2(18.0, 46.0)
+	pack_holder.add_theme_constant_override("separation", -6)
 	pack_holder.alignment = BoxContainer.ALIGNMENT_CENTER
 	pack_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	br_anchor.add_child(pack_holder)
@@ -552,8 +688,8 @@ func _build_exploration_hud() -> void:
 	_backpack_shortcut_btn.custom_minimum_size = Vector2(68.0, 68.0)
 	_backpack_shortcut_btn.tooltip_text = "Abrir Mochila (Tab)"
 	_backpack_shortcut_btn.focus_mode = Control.FOCUS_NONE
-	_backpack_shortcut_btn.add_theme_stylebox_override("normal", RetroHudTheme.make_ninepatch_style("frame_keycap.png", 10, 8, 8, Color(0.06, 0.09, 0.2, 0.94), RetroHudTheme.COL_GOLD))
-	_backpack_shortcut_btn.add_theme_stylebox_override("hover", RetroHudTheme.make_ninepatch_style("frame_pill_cyan.png", 14, 8, 8))
+	_backpack_shortcut_btn.add_theme_stylebox_override("normal", StreetRivalsTheme.make_card_style(false, 8.0, 8.0))
+	_backpack_shortcut_btn.add_theme_stylebox_override("hover", StreetRivalsTheme.make_card_style(true, 8.0, 8.0))
 	_backpack_shortcut_btn.pressed.connect(toggle_backpack)
 	_wire_button_juice(_backpack_shortcut_btn, 1.08, 0.92)
 	pack_holder.add_child(_backpack_shortcut_btn)
@@ -562,58 +698,62 @@ func _build_exploration_hud() -> void:
 	bp_icon_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bp_icon_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_backpack_shortcut_btn.add_child(bp_icon_center)
-	bp_icon_center.add_child(RetroHudTheme.make_icon("icon_backpack.png", Vector2(46.0, 46.0)))
+	bp_icon_center.add_child(StreetRivalsTheme.make_icon("icon_backpack.png", Vector2(44.0, 44.0)))
 
 	var tab_wrap := CenterContainer.new()
 	tab_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pack_holder.add_child(tab_wrap)
 	tab_wrap.add_child(_make_keycap("Tab", 13))
 
-	# Topo inclinado do Celular (PhonePeek) no canto inferior direito
+	# Topo inclinado do Celular moderno (PhonePeek)
 	_phone_peek_wrap = Control.new()
 	_phone_peek_wrap.name = "PhonePeek"
-	_phone_peek_wrap.position = Vector2(106.0, 26.0)
-	_phone_peek_wrap.size = Vector2(158.0, 146.0)
-	_phone_peek_wrap.rotation = deg_to_rad(-8.5)
-	_phone_peek_wrap.pivot_offset = Vector2(79.0, 120.0)
+	_phone_peek_wrap.position = Vector2(106.0, 24.0)
+	_phone_peek_wrap.size = Vector2(154.0, 152.0)
+	_phone_peek_wrap.rotation = deg_to_rad(-8.0)
+	_phone_peek_wrap.pivot_offset = Vector2(77.0, 120.0)
 	_phone_peek_base_y = _phone_peek_wrap.position.y
 	br_anchor.add_child(_phone_peek_wrap)
 
-	var peek_bezel := Panel.new()
-	var pz := StreetRivalsTheme.box(0, 0, StreetRivalsTheme.RED, Color(0.03, 0.028, 0.03, 1.0), 16.0, true, false, 4.0)
-	peek_bezel.add_theme_stylebox_override("panel", pz)
-	peek_bezel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var peek_bezel := TextureRect.new()
+	peek_bezel.texture = StreetRivalsTheme.get_tex("frame_phone_bezel.png")
+	peek_bezel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	peek_bezel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	peek_bezel.stretch_mode = TextureRect.STRETCH_SCALE
+	peek_bezel.position = Vector2(0.0, 0.0)
+	peek_bezel.size = Vector2(154.0, 252.0)
 	peek_bezel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_phone_peek_wrap.add_child(peek_bezel)
 
 	var peek_wall := TextureRect.new()
-	peek_wall.texture = RetroHudTheme.get_tex("phone_peek_wallpaper.png")
-	peek_wall.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	peek_wall.texture = StreetRivalsTheme.get_tex("phone_wallpaper.png")
+	peek_wall.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	peek_wall.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	peek_wall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	peek_wall.position = Vector2(11.0, 12.0)
-	peek_wall.size = Vector2(136.0, 122.0)
-	peek_wall.modulate = Color(1.0, 0.32, 0.3, 0.9)
+	peek_wall.stretch_mode = TextureRect.STRETCH_SCALE
+	peek_wall.position = Vector2(8.0, 8.0)
+	peek_wall.size = Vector2(138.0, 236.0)
 	peek_wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_phone_peek_wrap.add_child(peek_wall)
 
-	# Notch/alto-falante + mini barra de status no topo do PhonePeek
-	var peek_notch := ColorRect.new()
-	peek_notch.color = Color(0.05, 0.06, 0.12, 0.96)
-	peek_notch.position = Vector2(54.0, 14.0)
-	peek_notch.size = Vector2(50.0, 10.0)
-	peek_notch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_phone_peek_wrap.add_child(peek_notch)
+	var peek_logo := StreetRivalsTheme.make_icon("logo_street_rivals.png", Vector2(114.0, 52.0))
+	peek_logo.position = Vector2(20.0, 38.0)
+	peek_logo.size = Vector2(114.0, 52.0)
+	_phone_peek_wrap.add_child(peek_logo)
 
 	var peek_status := HBoxContainer.new()
-	peek_status.position = Vector2(96.0, 26.0)
+	peek_status.position = Vector2(16.0, 16.0)
+	peek_status.size = Vector2(122.0, 14.0)
+	peek_status.alignment = BoxContainer.ALIGNMENT_END
 	peek_status.add_theme_constant_override("separation", 4)
 	peek_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_phone_peek_wrap.add_child(peek_status)
-	peek_status.add_child(RetroHudTheme.make_icon("icon_signal.png", Vector2(14.0, 11.0)))
-	peek_status.add_child(RetroHudTheme.make_icon("icon_battery.png", Vector2(20.0, 11.0)))
+	peek_status.add_child(StreetRivalsTheme.make_icon("icon_signal.png", Vector2(14.0, 11.0)))
+	peek_status.add_child(StreetRivalsTheme.make_icon("icon_battery.png", Vector2(20.0, 11.0)))
 
-	# Botão invisível clicável sobre o PhonePeek (abre o celular com clique + hover suave)
+	var p_key := _make_keycap("P", 13)
+	p_key.position = Vector2(60.0, 96.0)
+	_phone_peek_wrap.add_child(p_key)
+
 	_phone_peek_btn = Button.new()
 	_phone_peek_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_phone_peek_btn.flat = true
@@ -624,25 +764,25 @@ func _build_exploration_hud() -> void:
 	_phone_peek_btn.mouse_entered.connect(func() -> void:
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(_phone_peek_wrap, "position:y", _phone_peek_base_y - 14.0, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(_phone_peek_wrap, "rotation", deg_to_rad(-4.0), 0.14).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(_phone_peek_wrap, "rotation", deg_to_rad(-3.5), 0.14).set_trans(Tween.TRANS_CUBIC)
 	)
 	_phone_peek_btn.mouse_exited.connect(func() -> void:
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(_phone_peek_wrap, "position:y", _phone_peek_base_y, 0.14).set_trans(Tween.TRANS_CUBIC)
-		tw.tween_property(_phone_peek_wrap, "rotation", deg_to_rad(-8.5), 0.14).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(_phone_peek_wrap, "rotation", deg_to_rad(-8.0), 0.14).set_trans(Tween.TRANS_CUBIC)
 	)
 	_phone_peek_wrap.add_child(_phone_peek_btn)
 
 
 # ==============================================================================
-# 2. CELULAR ABERTO (01_aprovados/Celular_final_sem_mapa.png)
+# 2. CELULAR MODERNO STREET RIVALS (Fiel à imagem de referência!)
 # ==============================================================================
 
 func _build_phone_overlay() -> void:
 	_phone_backdrop = ColorRect.new()
 	_phone_backdrop.name = "PhoneBackdrop"
 	_phone_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_phone_backdrop.color = Color(0.02, 0.03, 0.08, 0.32)
+	_phone_backdrop.color = Color(0.01, 0.015, 0.03, 0.36)
 	_phone_backdrop.visible = false
 	_phone_backdrop.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -650,60 +790,77 @@ func _build_phone_overlay() -> void:
 	)
 	add_child(_phone_backdrop)
 
-	# Proporção aproximada 2:3 ancorada à direita (~86% altura sem encostar em MOEDAS)
+	# Smartphone ancorado à direita sem encostar na placa MOEDAS
 	_phone_container = Control.new()
 	_phone_container.name = "PhoneOverlay"
 	_phone_container.anchor_left = 1.0
 	_phone_container.anchor_right = 1.0
-	_phone_container.anchor_top = 0.10
-	_phone_container.anchor_bottom = 0.96
-	_phone_container.offset_left = -414.0
+	_phone_container.anchor_top = 0.09
+	_phone_container.anchor_bottom = 0.965
+	_phone_container.offset_left = -396.0
 	_phone_container.offset_right = -24.0
 	_phone_container.offset_top = 0.0
 	_phone_container.offset_bottom = 0.0
 	_phone_container.visible = false
 	add_child(_phone_container)
 
-	var bezel := Panel.new()
+	# Moldura metálica do smartphone (PNG 4x supersampled com ilha dinâmica e botões laterais)
+	var bezel := TextureRect.new()
 	bezel.name = "PhoneBezel"
-	var bz := StreetRivalsTheme.box(0, 0, Color(0.55, 0.08, 0.1, 1.0), Color(0.03, 0.028, 0.03, 1.0), 30.0, true, false, 5.0)
-	bz.cut_tr = true
-	bz.cut_bl = true
-	bezel.add_theme_stylebox_override("panel", bz)
+	bezel.texture = StreetRivalsTheme.get_tex("frame_phone_bezel.png")
+	bezel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	bezel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bezel.stretch_mode = TextureRect.STRETCH_SCALE
 	bezel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bezel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_phone_container.add_child(bezel)
 
-	# Notch superior discreto (alto-falante + câmera)
+	# Papel de parede Street Rivals (skyline + riscos vermelhos + quadriculado)
+	var wall := TextureRect.new()
+	wall.name = "PhoneWallpaper"
+	wall.texture = StreetRivalsTheme.get_tex("phone_wallpaper.png")
+	wall.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	wall.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wall.stretch_mode = TextureRect.STRETCH_SCALE
+	wall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wall.offset_left = 17.0
+	wall.offset_right = -17.0
+	wall.offset_top = 18.0
+	wall.offset_bottom = -18.0
+	wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_phone_container.add_child(wall)
+
+	# Re-desenha a ilha dinâmica discretamente por cima do papel de parede
 	var notch := PanelContainer.new()
 	var n_sb := StyleBoxFlat.new()
-	n_sb.bg_color = Color(0.04, 0.05, 0.11, 1.0)
-	n_sb.border_color = Color(0.2, 0.15, 0.42, 0.9)
+	n_sb.bg_color = Color(0.02, 0.025, 0.035, 1.0)
+	n_sb.border_color = Color(0.18, 0.20, 0.25, 0.85)
 	n_sb.set_border_width_all(1)
-	n_sb.set_corner_radius_all(6)
+	n_sb.set_corner_radius_all(8)
 	notch.add_theme_stylebox_override("panel", n_sb)
 	notch.anchor_left = 0.5
 	notch.anchor_right = 0.5
-	notch.offset_left = -64.0
-	notch.offset_right = 64.0
-	notch.offset_top = 11.0
-	notch.offset_bottom = 24.0
+	notch.offset_left = -46.0
+	notch.offset_right = 46.0
+	notch.offset_top = 24.0
+	notch.offset_bottom = 39.0
 	notch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_phone_container.add_child(notch)
 
-	# Área interna da tela do celular
+	# Área interna útil da tela do celular
 	var screen_margin := MarginContainer.new()
 	screen_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	screen_margin.add_theme_constant_override("margin_left", 20)
-	screen_margin.add_theme_constant_override("margin_right", 20)
-	screen_margin.add_theme_constant_override("margin_top", 28)
-	screen_margin.add_theme_constant_override("margin_bottom", 18)
+	screen_margin.add_theme_constant_override("margin_left", 24)
+	screen_margin.add_theme_constant_override("margin_right", 24)
+	screen_margin.add_theme_constant_override("margin_top", 44)
+	screen_margin.add_theme_constant_override("margin_bottom", 24)
 	_phone_container.add_child(screen_margin)
 
 	var screen_root := VBoxContainer.new()
 	screen_root.add_theme_constant_override("separation", 8)
 	screen_margin.add_child(screen_root)
 
-	# --- StatusBar (Sinal + PSR + Wi-Fi | Relógio | 100% + Bateria) ---
+	# --- StatusBar (Sinal + PSR + Wi-Fi | Relógio | 100% + Bateria verde) ---
 	var status_bar := HBoxContainer.new()
 	status_bar.name = "StatusBar"
 	status_bar.add_theme_constant_override("separation", 6)
@@ -711,19 +868,24 @@ func _build_phone_overlay() -> void:
 
 	var st_left := HBoxContainer.new()
 	st_left.add_theme_constant_override("separation", 5)
+	st_left.alignment = BoxContainer.ALIGNMENT_BEGIN
 	st_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_bar.add_child(st_left)
-	st_left.add_child(RetroHudTheme.make_icon("icon_signal.png", Vector2(18.0, 14.0)))
+	st_left.add_child(StreetRivalsTheme.make_icon("icon_signal.png", Vector2(16.0, 13.0)))
 	var lbl_psr := Label.new()
 	lbl_psr.text = "PSR"
+	lbl_psr.add_theme_font_override("font", StreetRivalsTheme.get_body_font())
 	lbl_psr.add_theme_font_size_override("font_size", 13)
+	lbl_psr.add_theme_color_override("font_color", Color.WHITE)
 	st_left.add_child(lbl_psr)
-	st_left.add_child(RetroHudTheme.make_icon("icon_wifi.png", Vector2(18.0, 14.0)))
+	st_left.add_child(StreetRivalsTheme.make_icon("icon_wifi.png", Vector2(16.0, 13.0)))
 
 	_lbl_phone_status_clock = Label.new()
 	_lbl_phone_status_clock.text = "10:30"
 	_lbl_phone_status_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lbl_phone_status_clock.add_theme_font_override("font", StreetRivalsTheme.get_body_font())
 	_lbl_phone_status_clock.add_theme_font_size_override("font_size", 14)
+	_lbl_phone_status_clock.add_theme_color_override("font_color", Color.WHITE)
 	status_bar.add_child(_lbl_phone_status_clock)
 
 	var st_right := HBoxContainer.new()
@@ -733,9 +895,11 @@ func _build_phone_overlay() -> void:
 	status_bar.add_child(st_right)
 	var lbl_bat := Label.new()
 	lbl_bat.text = "100%"
+	lbl_bat.add_theme_font_override("font", StreetRivalsTheme.get_body_font())
 	lbl_bat.add_theme_font_size_override("font_size", 13)
+	lbl_bat.add_theme_color_override("font_color", Color.WHITE)
 	st_right.add_child(lbl_bat)
-	st_right.add_child(RetroHudTheme.make_icon("icon_battery.png", Vector2(24.0, 14.0)))
+	st_right.add_child(StreetRivalsTheme.make_icon("icon_battery.png", Vector2(24.0, 13.0)))
 
 	# --- Corpo alternável (HomeScreen vs PageRouter Subpage) ---
 	_phone_screen_body = Control.new()
@@ -745,32 +909,18 @@ func _build_phone_overlay() -> void:
 	_build_phone_home_screen()
 	_build_phone_subpage_shell()
 
-	# --- Rodapé pixelado ciano + barra Home ---
-	var footer_wrap := Control.new()
-	footer_wrap.custom_minimum_size = Vector2(0.0, 26.0)
+	# --- Barra Home moderna branca na base ---
+	var footer_wrap := CenterContainer.new()
+	footer_wrap.custom_minimum_size = Vector2(0.0, 12.0)
 	footer_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen_root.add_child(footer_wrap)
 
-	var mosaic := TextureRect.new()
-	mosaic.texture = RetroHudTheme.get_tex("phone_bottom_mosaic.png")
-	mosaic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	mosaic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mosaic.stretch_mode = TextureRect.STRETCH_SCALE
-	mosaic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mosaic.modulate = Color(1.0, 0.3, 0.28, 0.9)
-	mosaic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	footer_wrap.add_child(mosaic)
-
-	var home_bar := ColorRect.new()
-	home_bar.color = Color(0.95, 0.97, 1.0, 0.92)
-	home_bar.anchor_left = 0.5
-	home_bar.anchor_right = 0.5
-	home_bar.anchor_top = 1.0
-	home_bar.anchor_bottom = 1.0
-	home_bar.offset_left = -46.0
-	home_bar.offset_right = 46.0
-	home_bar.offset_top = -7.0
-	home_bar.offset_bottom = -3.0
+	var home_bar := Panel.new()
+	home_bar.custom_minimum_size = Vector2(92.0, 4.0)
+	var hb_sb := StyleBoxFlat.new()
+	hb_sb.bg_color = Color(0.95, 0.96, 0.98, 0.92)
+	hb_sb.set_corner_radius_all(3)
+	home_bar.add_theme_stylebox_override("panel", hb_sb)
 	home_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	footer_wrap.add_child(home_bar)
 
@@ -779,66 +929,26 @@ func _build_phone_home_screen() -> void:
 	_home_view = VBoxContainer.new()
 	_home_view.name = "HomeScreen"
 	_home_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_home_view.add_theme_constant_override("separation", 12)
+	_home_view.add_theme_constant_override("separation", 10)
 	_phone_screen_body.add_child(_home_view)
 
-	# Cabeçalho com Skyline pixel art roxo + Logo PACK SHIFT RIVALS (placeholder tipográfico oficializado)
-	var header_box := Control.new()
-	header_box.custom_minimum_size = Vector2(0.0, 82.0)
+	# Cabeçalho com o logo PACK SHIFT RIVALS (coroa + inclinado) sobre o papel de parede com skyline e risco vermelho
+	var header_box := CenterContainer.new()
+	header_box.custom_minimum_size = Vector2(0.0, 96.0)
+	header_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_home_view.add_child(header_box)
 
-	var skyline := TextureRect.new()
-	skyline.texture = RetroHudTheme.get_tex("phone_skyline.png")
-	skyline.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	skyline.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	skyline.stretch_mode = TextureRect.STRETCH_SCALE
-	skyline.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	skyline.modulate = Color(0.85, 0.22, 0.24, 0.85)
-	skyline.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header_box.add_child(skyline)
+	var logo_tr := StreetRivalsTheme.make_icon("logo_street_rivals.png", Vector2(226.0, 94.0))
+	header_box.add_child(logo_tr)
 
-	var logo_center := CenterContainer.new()
-	logo_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	header_box.add_child(logo_center)
-
-	var logo_row := HBoxContainer.new()
-	logo_row.add_theme_constant_override("separation", 4)
-	logo_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	logo_center.add_child(logo_row)
-
-	logo_row.add_child(RetroHudTheme.make_icon("logo_checker_wing.png", Vector2(30.0, 22.0)))
-
-	var logo_text_col := VBoxContainer.new()
-	logo_text_col.add_theme_constant_override("separation", -6)
-	logo_row.add_child(logo_text_col)
-
-	var lbl_pack_shift := Label.new()
-	lbl_pack_shift.text = "PACK SHIFT"
-	lbl_pack_shift.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_pack_shift.add_theme_font_size_override("font_size", 16)
-	lbl_pack_shift.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
-	lbl_pack_shift.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.14, 1.0))
-	lbl_pack_shift.add_theme_constant_override("outline_size", 5)
-	logo_text_col.add_child(lbl_pack_shift)
-
-	var lbl_rivals := Label.new()
-	lbl_rivals.text = "RIVALS"
-	lbl_rivals.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_rivals.add_theme_font_size_override("font_size", 30)
-	lbl_rivals.add_theme_color_override("font_color", RetroHudTheme.COL_CYAN)
-	lbl_rivals.add_theme_color_override("font_outline_color", Color(0.04, 0.05, 0.14, 1.0))
-	lbl_rivals.add_theme_constant_override("outline_size", 7)
-	logo_text_col.add_child(lbl_rivals)
-
-	logo_row.add_child(RetroHudTheme.make_icon("logo_checker_wing.png", Vector2(30.0, 22.0)))
-
-	# Cartão horizontal de AGENDA em destaque (borda ciano chanfrada)
+	# Cartão horizontal de AGENDA em destaque (moldura metálica + detalhe vermelho)
 	var agenda_btn := Button.new()
 	agenda_btn.name = "AgendaCard"
-	agenda_btn.custom_minimum_size = Vector2(0.0, 96.0)
-	agenda_btn.add_theme_stylebox_override("normal", RetroHudTheme.make_ninepatch_style("frame_agenda_cyan.png", 18, 12, 10))
-	agenda_btn.add_theme_stylebox_override("hover", RetroHudTheme.make_ninepatch_style("frame_app_tile_hover.png", 16, 12, 10))
-	agenda_btn.add_theme_stylebox_override("focus", RetroHudTheme.make_ninepatch_style("frame_app_tile_hover.png", 16, 12, 10))
+	agenda_btn.custom_minimum_size = Vector2(0.0, 92.0)
+	agenda_btn.add_theme_stylebox_override("normal", StreetRivalsTheme.make_agenda_style(12.0, 8.0))
+	agenda_btn.add_theme_stylebox_override("hover", StreetRivalsTheme.make_card_style(true, 12.0, 8.0))
+	agenda_btn.add_theme_stylebox_override("focus", StreetRivalsTheme.make_card_style(true, 12.0, 8.0))
+	agenda_btn.add_theme_stylebox_override("pressed", StreetRivalsTheme.make_ninepatch_box("btn_pressed_9patch.png", 20.0, 12.0, 8.0))
 	agenda_btn.pressed.connect(func() -> void:
 		_play_click()
 		_navigate_phone("agenda")
@@ -846,10 +956,6 @@ func _build_phone_home_screen() -> void:
 	_wire_button_juice(agenda_btn, 1.03, 0.96)
 	_home_view.add_child(agenda_btn)
 
-	var ag_row := HBoxContainer.new()
-	ag_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	ag_row.add_theme_constant_override("separation", 10)
-	ag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ag_margin := MarginContainer.new()
 	ag_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ag_margin.add_theme_constant_override("margin_left", 14)
@@ -858,76 +964,80 @@ func _build_phone_home_screen() -> void:
 	ag_margin.add_theme_constant_override("margin_bottom", 10)
 	ag_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	agenda_btn.add_child(ag_margin)
+
+	var ag_row := HBoxContainer.new()
+	ag_row.add_theme_constant_override("separation", 10)
+	ag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ag_margin.add_child(ag_row)
 
-	ag_row.add_child(RetroHudTheme.make_icon("icon_agenda.png", Vector2(46.0, 46.0)))
-
-	var div1 := ColorRect.new()
-	div1.color = RetroHudTheme.COL_PURPLE
-	div1.custom_minimum_size = Vector2(2.0, 56.0)
-	div1.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	div1.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ag_row.add_child(div1)
+	ag_row.add_child(StreetRivalsTheme.make_icon("icon_agenda.png", Vector2(46.0, 46.0)))
 
 	var ag_info := VBoxContainer.new()
 	ag_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ag_info.alignment = BoxContainer.ALIGNMENT_CENTER
-	ag_info.add_theme_constant_override("separation", 2)
+	ag_info.add_theme_constant_override("separation", 1)
 	ag_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ag_row.add_child(ag_info)
 
 	var ag_title := Label.new()
 	ag_title.text = "Agenda"
-	ag_title.add_theme_font_size_override("font_size", 19)
-	ag_title.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
+	ag_title.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	ag_title.add_theme_font_size_override("font_size", 23)
+	ag_title.add_theme_color_override("font_color", Color.WHITE)
 	ag_info.add_child(ag_title)
 
 	var ag_sub := Label.new()
 	ag_sub.text = "Próximos eventos,\ncampeonatos e objetivos."
-	ag_sub.add_theme_font_size_override("font_size", 12)
-	ag_sub.add_theme_color_override("font_color", RetroHudTheme.COL_MUTED)
+	ag_sub.add_theme_font_override("font", StreetRivalsTheme.get_body_font())
+	ag_sub.add_theme_font_size_override("font_size", 11)
+	ag_sub.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
 	ag_info.add_child(ag_sub)
 
 	var div2 := ColorRect.new()
-	div2.color = RetroHudTheme.COL_PURPLE
-	div2.custom_minimum_size = Vector2(2.0, 56.0)
+	div2.color = Color(0.75, 0.78, 0.84, 0.35)
+	div2.custom_minimum_size = Vector2(1.5, 56.0)
 	div2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	div2.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ag_row.add_child(div2)
 
 	var ag_date := VBoxContainer.new()
-	ag_date.custom_minimum_size = Vector2(52.0, 0.0)
+	ag_date.custom_minimum_size = Vector2(46.0, 0.0)
 	ag_date.alignment = BoxContainer.ALIGNMENT_CENTER
-	ag_date.add_theme_constant_override("separation", -2)
+	ag_date.add_theme_constant_override("separation", -4)
 	ag_date.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ag_row.add_child(ag_date)
 
 	_lbl_agenda_weekday = Label.new()
 	_lbl_agenda_weekday.text = "SÁB"
 	_lbl_agenda_weekday.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_agenda_weekday.add_theme_font_size_override("font_size", 12)
+	_lbl_agenda_weekday.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	_lbl_agenda_weekday.add_theme_font_size_override("font_size", 13)
+	_lbl_agenda_weekday.add_theme_color_override("font_color", StreetRivalsTheme.CREAM)
 	ag_date.add_child(_lbl_agenda_weekday)
 
 	_lbl_agenda_day = Label.new()
 	_lbl_agenda_day.text = "28"
 	_lbl_agenda_day.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_agenda_day.add_theme_font_size_override("font_size", 24)
-	_lbl_agenda_day.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
+	_lbl_agenda_day.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	_lbl_agenda_day.add_theme_font_size_override("font_size", 28)
+	_lbl_agenda_day.add_theme_color_override("font_color", Color.WHITE)
 	ag_date.add_child(_lbl_agenda_day)
 
 	_lbl_agenda_month = Label.new()
 	_lbl_agenda_month.text = "NOV"
 	_lbl_agenda_month.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lbl_agenda_month.add_theme_font_size_override("font_size", 12)
+	_lbl_agenda_month.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	_lbl_agenda_month.add_theme_font_size_override("font_size", 13)
+	_lbl_agenda_month.add_theme_color_override("font_color", StreetRivalsTheme.CREAM)
 	ag_date.add_child(_lbl_agenda_month)
 
-	# --- Grade 3 × 2 exata do mockup aprovado (sem Mapa e sem duplicar Calendário) ---
+	# --- Grade 3 × 2 exata da referência (6 apps oficiais) ---
 	var grid := GridContainer.new()
 	grid.name = "AppGrid"
 	grid.columns = 3
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
 	_home_view.add_child(grid)
 
 	var apps: Array[Dictionary] = [
@@ -945,31 +1055,36 @@ func _build_phone_home_screen() -> void:
 		tile.name = "App_" + app_id
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		tile.custom_minimum_size = Vector2(96.0, 106.0)
+		tile.custom_minimum_size = Vector2(92.0, 96.0)
+		tile.add_theme_stylebox_override("normal", StreetRivalsTheme.make_card_style(false, 6.0, 6.0))
+		tile.add_theme_stylebox_override("hover", StreetRivalsTheme.make_card_style(true, 6.0, 6.0))
+		tile.add_theme_stylebox_override("focus", StreetRivalsTheme.make_card_style(true, 6.0, 6.0))
+		tile.add_theme_stylebox_override("pressed", StreetRivalsTheme.make_ninepatch_box("btn_pressed_9patch.png", 20.0, 6.0, 6.0))
 		tile.pressed.connect(func() -> void:
 			_play_click()
 			_navigate_phone(app_id)
 		)
-		_wire_button_juice(tile, 1.06, 0.92)
+		_wire_button_juice(tile, 1.05, 0.93)
 		grid.add_child(tile)
 
 		var vbox := VBoxContainer.new()
 		vbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		vbox.add_theme_constant_override("separation", 6)
+		vbox.add_theme_constant_override("separation", 5)
 		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tile.add_child(vbox)
 
 		var icon_center := CenterContainer.new()
 		icon_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(icon_center)
-		icon_center.add_child(RetroHudTheme.make_icon(str(app["icon"]), Vector2(48.0, 48.0)))
+		icon_center.add_child(StreetRivalsTheme.make_icon(str(app["icon"]), Vector2(46.0, 46.0)))
 
 		var lbl := Label.new()
 		lbl.text = str(app["label"])
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 13)
-		lbl.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
+		lbl.add_theme_font_override("font", StreetRivalsTheme.get_font())
+		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.add_theme_color_override("font_color", Color.WHITE)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vbox.add_child(lbl)
 
@@ -979,17 +1094,17 @@ func _build_phone_home_screen() -> void:
 			_msg_badge_panel.anchor_left = 1.0
 			_msg_badge_panel.anchor_right = 1.0
 			_msg_badge_panel.anchor_top = 0.0
-			_msg_badge_panel.offset_left = -28.0
-			_msg_badge_panel.offset_right = -2.0
-			_msg_badge_panel.offset_top = 2.0
-			_msg_badge_panel.offset_bottom = 28.0
+			_msg_badge_panel.offset_left = -26.0
+			_msg_badge_panel.offset_right = 2.0
+			_msg_badge_panel.offset_top = -4.0
+			_msg_badge_panel.offset_bottom = 24.0
 			_msg_badge_panel.visible = false
 			_msg_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tile.add_child(_msg_badge_panel)
 
 			var b_bg := TextureRect.new()
-			b_bg.texture = RetroHudTheme.get_tex("badge_red.png")
-			b_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			b_bg.texture = StreetRivalsTheme.get_tex("badge_red.png")
+			b_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			b_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			b_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			b_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1000,21 +1115,46 @@ func _build_phone_home_screen() -> void:
 			_lbl_msg_badge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			_lbl_msg_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			_lbl_msg_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			_lbl_msg_badge.add_theme_font_size_override("font_size", 13)
-			_lbl_msg_badge.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
+			_lbl_msg_badge.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+			_lbl_msg_badge.add_theme_font_size_override("font_size", 15)
+			_lbl_msg_badge.add_theme_color_override("font_color", Color.WHITE)
 			_lbl_msg_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			_msg_badge_panel.add_child(_lbl_msg_badge)
 
+	# --- Barra inferior full-width ESTATÍSTICAS com ícone de barras (igual à referência!) ---
 	var stats_button := Button.new()
 	stats_button.name = "App_estatisticas"
-	stats_button.text = "Estatísticas"
-	stats_button.custom_minimum_size.y = 36.0
+	stats_button.custom_minimum_size = Vector2(0.0, 46.0)
+	stats_button.add_theme_stylebox_override("normal", StreetRivalsTheme.make_agenda_style(12.0, 6.0))
+	stats_button.add_theme_stylebox_override("hover", StreetRivalsTheme.make_card_style(true, 12.0, 6.0))
+	stats_button.add_theme_stylebox_override("focus", StreetRivalsTheme.make_card_style(true, 12.0, 6.0))
+	stats_button.add_theme_stylebox_override("pressed", StreetRivalsTheme.make_ninepatch_box("btn_pressed_9patch.png", 20.0, 12.0, 6.0))
 	stats_button.pressed.connect(func() -> void:
 		_play_click()
 		_navigate_phone("estatisticas")
 	)
 	_wire_button_juice(stats_button, 1.03, 0.96)
 	_home_view.add_child(stats_button)
+
+	var st_center := CenterContainer.new()
+	st_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	st_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats_button.add_child(st_center)
+
+	var st_row := HBoxContainer.new()
+	st_row.add_theme_constant_override("separation", 10)
+	st_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	st_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_center.add_child(st_row)
+	st_row.add_child(StreetRivalsTheme.make_icon("icon_statistics.png", Vector2(24.0, 24.0)))
+
+	var lbl_stats := Label.new()
+	lbl_stats.text = "Estatísticas"
+	lbl_stats.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	lbl_stats.add_theme_font_size_override("font_size", 20)
+	lbl_stats.add_theme_color_override("font_color", Color.WHITE)
+	lbl_stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	st_row.add_child(lbl_stats)
 
 
 func _build_phone_subpage_shell() -> void:
@@ -1025,35 +1165,41 @@ func _build_phone_subpage_shell() -> void:
 	_subpage_view.visible = false
 	_phone_screen_body.add_child(_subpage_view)
 
-	# Cabeçalho da subpágina com botão Voltar amarelo [<] + ícone + título
 	var top_bar := PanelContainer.new()
-	top_bar.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_pill_cyan.png", 14, 10, 6))
+	top_bar.add_theme_stylebox_override("panel", StreetRivalsTheme.make_hud_plate_style(10.0, 6.0))
 	_subpage_view.add_child(top_bar)
 
 	var tb_row := HBoxContainer.new()
 	tb_row.add_theme_constant_override("separation", 8)
+	tb_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	top_bar.add_child(tb_row)
 
 	var btn_back := Button.new()
-	btn_back.text = "◀"
 	btn_back.custom_minimum_size = Vector2(38.0, 32.0)
-	btn_back.add_theme_stylebox_override("normal", RetroHudTheme.make_ninepatch_style("frame_keycap.png", 10, 6, 4, RetroHudTheme.COL_GOLD, RetroHudTheme.COL_GOLD))
-	btn_back.add_theme_color_override("font_color", RetroHudTheme.COL_GOLD)
+	btn_back.add_theme_stylebox_override("normal", StreetRivalsTheme.make_keycap_style(6.0, 4.0))
+	btn_back.add_theme_stylebox_override("hover", StreetRivalsTheme.make_card_style(true, 6.0, 4.0))
 	btn_back.pressed.connect(func() -> void:
 		_play_click()
 		_navigate_phone("home")
 	)
-	_wire_button_juice(btn_back, 1.10, 0.90)
+	_wire_button_juice(btn_back, 1.08, 0.90)
 	tb_row.add_child(btn_back)
 
-	_subpage_icon = RetroHudTheme.make_icon("icon_agenda.png", Vector2(26.0, 26.0))
+	var back_c := CenterContainer.new()
+	back_c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back_c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn_back.add_child(back_c)
+	back_c.add_child(StreetRivalsTheme.make_icon("icon_back.png", Vector2(18.0, 18.0)))
+
+	_subpage_icon = StreetRivalsTheme.make_icon("icon_agenda.png", Vector2(26.0, 26.0))
 	tb_row.add_child(_subpage_icon)
 
 	_subpage_title = Label.new()
 	_subpage_title.text = "App"
 	_subpage_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_subpage_title.add_theme_font_size_override("font_size", 18)
-	_subpage_title.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
+	_subpage_title.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	_subpage_title.add_theme_font_size_override("font_size", 20)
+	_subpage_title.add_theme_color_override("font_color", Color.WHITE)
 	tb_row.add_child(_subpage_title)
 
 	var scroll := ScrollContainer.new()
@@ -1087,24 +1233,23 @@ func _animate_phone_page_transition(to_home: bool) -> void:
 	target.pivot_offset = target.size * 0.5
 	_page_tween = create_tween().set_parallel(true)
 	if to_home:
-		target.scale = Vector2(0.93, 0.93)
+		target.scale = Vector2(0.94, 0.94)
 		target.modulate.a = 0.0
-		_page_tween.tween_property(target, "scale", Vector2.ONE, 0.19).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_page_tween.tween_property(target, "modulate:a", 1.0, 0.16)
+		_page_tween.tween_property(target, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_page_tween.tween_property(target, "modulate:a", 1.0, 0.15)
 	else:
-		target.scale = Vector2(0.88, 0.88)
+		target.scale = Vector2(0.90, 0.90)
 		target.modulate.a = 0.0
-		_page_tween.tween_property(target, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_page_tween.tween_property(target, "modulate:a", 1.0, 0.16)
-		# Cascata suave nos cards do aplicativo aberto
+		_page_tween.tween_property(target, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_page_tween.tween_property(target, "modulate:a", 1.0, 0.15)
 		var idx: int = 0
 		for ch: Node in _subpage_content.get_children():
 			if ch is Control and idx < 7:
 				var c: Control = ch as Control
 				c.modulate.a = 0.0
 				var card_tw := create_tween()
-				card_tw.tween_interval(float(idx) * 0.03)
-				card_tw.tween_property(c, "modulate:a", 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				card_tw.tween_interval(float(idx) * 0.025)
+				card_tw.tween_property(c, "modulate:a", 1.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				idx += 1
 
 
@@ -1116,39 +1261,39 @@ func _render_phone_subpage(page: String) -> void:
 	match page:
 		"agenda":
 			_subpage_title.text = "Agenda & Campeonatos"
-			_subpage_icon.texture = RetroHudTheme.get_tex("icon_agenda.png")
+			_subpage_icon.texture = StreetRivalsTheme.get_tex("icon_agenda.png")
 			_populate_page_agenda()
 		"contatos":
 			_subpage_title.text = "Contatos da Cidade"
-			_subpage_icon.texture = RetroHudTheme.get_tex("icon_contacts.png")
+			_subpage_icon.texture = StreetRivalsTheme.get_tex("icon_contacts.png")
 			_populate_page_contacts()
 		"configuracoes":
 			_subpage_title.text = "Configurações"
-			_subpage_icon.texture = RetroHudTheme.get_tex("icon_settings.png")
+			_subpage_icon.texture = StreetRivalsTheme.get_tex("icon_settings.png")
 			_populate_page_settings()
 		"missoes":
 			_subpage_title.text = "Missões Ativas"
-			_subpage_icon.texture = RetroHudTheme.get_tex("icon_missions.png")
+			_subpage_icon.texture = StreetRivalsTheme.get_tex("icon_missions.png")
 			_mark_current_objectives_seen()
 			_populate_page_missions()
 		"mensagens":
 			_subpage_title.text = "Mensagens"
-			_subpage_icon.texture = RetroHudTheme.get_tex("icon_messages.png")
+			_subpage_icon.texture = StreetRivalsTheme.get_tex("icon_messages.png")
 			if GameState != null:
 				GameState.mark_all_messages_read()
 			_refresh_message_badge()
 			_populate_page_messages()
 		"banco":
 			_subpage_title.text = "Banco Rivals"
-			_subpage_icon.texture = RetroHudTheme.get_tex("icon_bank.png")
+			_subpage_icon.texture = StreetRivalsTheme.get_tex("icon_bank.png")
 			_populate_page_bank()
 		"colecao":
 			_subpage_title.text = "Coleção de Miniaturas"
-			_subpage_icon.texture = RetroHudTheme.get_tex("icon_collection.png")
+			_subpage_icon.texture = StreetRivalsTheme.get_tex("icon_collection.png")
 			_populate_page_collection()
 		"estatisticas":
 			_subpage_title.text = "Estatísticas"
-			_subpage_icon.texture = RetroHudTheme.get_tex("icon_agenda.png")
+			_subpage_icon.texture = StreetRivalsTheme.get_tex("icon_statistics.png")
 			_populate_page_statistics()
 	_wire_all_buttons_in(_subpage_content)
 
@@ -1157,24 +1302,28 @@ func _populate_page_statistics() -> void:
 	if GameState == null or GameState.profile == null:
 		return
 	var profile: PlayerProfile = GameState.profile
-	_add_phone_card("Progresso", "Corridas: %d\nVitórias: %d\nPacotes abertos: %d\nTroféus: %d" % [
+	_add_phone_card("Progresso da Carreira", "Corridas: %d\nVitórias: %d\nPacotes abertos: %d\nTroféus: %d" % [
 		profile.races_played, profile.races_won, profile.packs_opened, profile.trophies.size(),
-	], RetroHudTheme.COL_GOLD)
+	], StreetRivalsTheme.GOLD)
 
 	var history_title := Label.new()
-	history_title.text = "Histórico de duelos por rival"
+	history_title.text = "HISTÓRICO DE DUELOS POR RIVAL"
+	history_title.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	history_title.add_theme_font_size_override("font_size", 15)
+	history_title.add_theme_color_override("font_color", StreetRivalsTheme.RED_LT)
 	_subpage_content.add_child(history_title)
+
 	var rival_ids: Array = profile.rival_records.keys()
 	rival_ids.sort()
 	if rival_ids.is_empty():
-		_add_phone_card("Sem duelos registrados", "Os resultados dos duelos aparecem aqui depois da corrida.", RetroHudTheme.COL_MUTED)
+		_add_phone_card("Sem duelos registrados", "Os resultados dos duelos aparecem aqui depois da corrida.", StreetRivalsTheme.CREAM_DK)
 	for rival_id: String in rival_ids:
 		var rival: RivalData = GameState.catalog.get_rival(rival_id)
 		var record: Dictionary = profile.get_rival_record(rival_id)
 		_add_phone_card(
 			rival.display_name if rival != null else rival_id,
 			"Vitórias: %d · Derrotas: %d" % [record["wins"], record["losses"]],
-			rival.accent_color if rival != null else RetroHudTheme.COL_MUTED,
+			rival.accent_color if rival != null else StreetRivalsTheme.CREAM_DK,
 		)
 
 
@@ -1189,8 +1338,8 @@ func _populate_page_agenda() -> void:
 		btn.text = str(t_pair[1])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if _agenda_tab == tid:
-			btn.add_theme_stylebox_override("normal", RetroHudTheme.make_ninepatch_style("frame_pill_cyan.png", 14, 8, 6))
-			btn.add_theme_color_override("font_color", RetroHudTheme.COL_GOLD)
+			btn.add_theme_stylebox_override("normal", StreetRivalsTheme.make_card_style(true, 10.0, 6.0))
+			btn.add_theme_color_override("font_color", StreetRivalsTheme.GOLD)
 		btn.pressed.connect(func() -> void:
 			_agenda_tab = tid
 			_render_phone_subpage("agenda")
@@ -1202,18 +1351,19 @@ func _populate_page_agenda() -> void:
 
 	if _agenda_tab == "campeonatos":
 		var hdr := Label.new()
-		hdr.text = "Campeonatos da Praça (8 carrinhos)"
-		hdr.add_theme_color_override("font_color", RetroHudTheme.COL_CYAN)
-		hdr.add_theme_font_size_override("font_size", 14)
+		hdr.text = "CAMPEONATOS DA PRAÇA (8 CARRINHOS)"
+		hdr.add_theme_font_override("font", StreetRivalsTheme.get_font())
+		hdr.add_theme_color_override("font_color", StreetRivalsTheme.RED_LT)
+		hdr.add_theme_font_size_override("font_size", 15)
 		_subpage_content.add_child(hdr)
 
 		for ch: RivalData in GameState.catalog.get_championships():
 			var won: bool = GameState.profile.trophies.has(ch.id)
-			var status_txt: String = "🏆 Troféu conquistado" if won else "Inscrições abertas na Praça"
+			var status_txt: String = "★ Troféu conquistado" if won else "Inscrições abertas na Praça"
 			var card: VBoxContainer = _add_phone_card(
 				ch.display_name,
 				"Teto até Classe %s · Prêmio 1º: +%d moedas\n%s" % [ch.max_class, ch.win_reward, status_txt],
-				RetroHudTheme.COL_GOLD if won else RetroHudTheme.COL_CYAN
+				StreetRivalsTheme.GOLD if won else StreetRivalsTheme.CREAM
 			)
 			var go_map := Button.new()
 			go_map.text = "Localizar Praça no Mapa [M]"
@@ -1221,9 +1371,10 @@ func _populate_page_agenda() -> void:
 			card.add_child(go_map)
 	else:
 		var hdr := Label.new()
-		hdr.text = "Desafiantes Ativos na Cidade"
-		hdr.add_theme_color_override("font_color", RetroHudTheme.COL_CYAN)
-		hdr.add_theme_font_size_override("font_size", 14)
+		hdr.text = "DESAFIANTES ATIVOS NA CIDADE"
+		hdr.add_theme_font_override("font", StreetRivalsTheme.get_font())
+		hdr.add_theme_color_override("font_color", StreetRivalsTheme.RED_LT)
+		hdr.add_theme_font_size_override("font_size", 15)
 		_subpage_content.add_child(hdr)
 
 		for rival: RivalData in GameState.get_active_plaza_rivals():
@@ -1329,7 +1480,7 @@ func _populate_page_missions() -> void:
 	var tutorial: Dictionary = GameState.get_tutorial_objective()
 	if not tutorial.is_empty():
 		var guide: VBoxContainer = _add_phone_card(
-			"%s · %s" % [tutorial["title"], tutorial["progress"]], tutorial["description"], RetroHudTheme.COL_CYAN
+			"%s · %s" % [tutorial["title"], tutorial["progress"]], tutorial["description"], StreetRivalsTheme.GOLD
 		)
 		var skip := Button.new()
 		skip.text = "Pular tutorial"
@@ -1346,39 +1497,42 @@ func _populate_page_missions() -> void:
 	var goal: Dictionary = GameState.get_plaza_goal()
 	_add_phone_card(
 		goal["title"], "%s\n%s" % [goal["description"], goal["progress"]],
-		RetroHudTheme.COL_GREEN if goal["completed"] else RetroHudTheme.COL_GOLD
+		StreetRivalsTheme.GREEN if goal["completed"] else StreetRivalsTheme.GOLD
 	)
 
 	var day := Label.new()
-	day.text = "Dia %d · Missões diárias" % GameState.profile.game_day
-	day.add_theme_color_override("font_color", RetroHudTheme.COL_CYAN)
+	day.text = "DIA %d · MISSÕES DIÁRIAS" % GameState.profile.game_day
+	day.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	day.add_theme_font_size_override("font_size", 15)
+	day.add_theme_color_override("font_color", StreetRivalsTheme.RED_LT)
 	_subpage_content.add_child(day)
+
 	for mission: Dictionary in GameState.get_daily_missions():
 		var completed: bool = mission["completed"]
 		var payout: String = "+%d moedas %s" % [mission["reward"], "recebidas" if completed else "ao concluir"]
 		_add_phone_card(
 			mission["title"], "%d/%d · %s" % [mission["progress"], mission["target"], payout],
-			RetroHudTheme.COL_GREEN if completed else RetroHudTheme.COL_CYAN
+			StreetRivalsTheme.GREEN if completed else StreetRivalsTheme.CREAM
 		)
 
 	for objective: Dictionary in GameState.get_active_objectives():
 		if objective["id"] == goal["id"] or objective["category"] == "Tutorial":
 			continue
 		_add_phone_card(
-			objective["title"], "%s\n%s" % [objective["description"], objective["progress"]], RetroHudTheme.COL_GOLD
+			objective["title"], "%s\n%s" % [objective["description"], objective["progress"]], StreetRivalsTheme.GOLD
 		)
 
 
 func _populate_page_messages() -> void:
 	if GameState == null or GameState.inbox_messages.is_empty():
-		_add_phone_card("Caixa vazia", "Nenhuma mensagem recebida ainda. Vitórias e eventos reais aparecerão aqui.", RetroHudTheme.COL_MUTED)
+		_add_phone_card("Caixa vazia", "Nenhuma mensagem recebida ainda. Vitórias e eventos reais aparecerão aqui.", StreetRivalsTheme.CREAM_DK)
 		return
 
 	for m: Dictionary in GameState.inbox_messages:
 		var sender: String = str(m.get("sender", "Sistema"))
 		var subj: String = str(m.get("subject", "Aviso"))
 		var body: String = str(m.get("body", ""))
-		_add_phone_card("%s — %s" % [sender, subj], body, RetroHudTheme.COL_CYAN)
+		_add_phone_card("%s — %s" % [sender, subj], body, StreetRivalsTheme.GOLD)
 
 
 func _populate_page_bank() -> void:
@@ -1388,27 +1542,28 @@ func _populate_page_bank() -> void:
 	_add_phone_card(
 		"Saldo Atual: %d moedas" % prof.coins,
 		"Vitórias: %d  ·  Troféus: %d  ·  Pacotes abertos: %d" % [prof.races_won, prof.trophies.size(), prof.packs_opened],
-		RetroHudTheme.COL_GOLD
+		StreetRivalsTheme.GOLD
 	)
 
 	var hdr := Label.new()
-	hdr.text = "Extrato desta sessão"
-	hdr.add_theme_color_override("font_color", RetroHudTheme.COL_CYAN)
-	hdr.add_theme_font_size_override("font_size", 14)
+	hdr.text = "EXTRATO DESTA SESSÃO"
+	hdr.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	hdr.add_theme_color_override("font_color", StreetRivalsTheme.RED_LT)
+	hdr.add_theme_font_size_override("font_size", 15)
 	_subpage_content.add_child(hdr)
 
 	if GameState.session_transactions.is_empty():
 		var empty_lbl := Label.new()
 		empty_lbl.text = "Nenhuma compra ou prêmio registrado nesta sessão."
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_lbl.add_theme_color_override("font_color", RetroHudTheme.COL_MUTED)
+		empty_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
 		_subpage_content.add_child(empty_lbl)
 		return
 
 	for tx: Dictionary in GameState.session_transactions:
 		var delta: int = int(tx.get("delta", 0))
 		var sign_txt: String = "+%d" % delta if delta >= 0 else str(delta)
-		var col: Color = RetroHudTheme.COL_GREEN if delta >= 0 else RetroHudTheme.COL_RED
+		var col: Color = StreetRivalsTheme.GREEN if delta >= 0 else StreetRivalsTheme.RED_LT
 		_add_phone_card(
 			"%s (%s)" % [str(tx.get("title", "Movimento")), sign_txt],
 			"Saldo após operação: %d moedas" % int(tx.get("balance_after", prof.coins)),
@@ -1426,8 +1581,9 @@ func _populate_page_collection() -> void:
 		GameState.catalog.cars_list.size(),
 		prof.get_scanned_car_ids().size(),
 	]
-	summary.add_theme_color_override("font_color", RetroHudTheme.COL_GOLD)
-	summary.add_theme_font_size_override("font_size", 14)
+	summary.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	summary.add_theme_color_override("font_color", StreetRivalsTheme.GOLD)
+	summary.add_theme_font_size_override("font_size", 15)
 	_subpage_content.add_child(summary)
 
 	var flt_row := HFlowContainer.new()
@@ -1437,9 +1593,10 @@ func _populate_page_collection() -> void:
 	for flt: String in ["TODOS", "DESCOBERTOS", "C", "B", "A", "S", "VARIANTES +", "RARO+"]:
 		var fb := Button.new()
 		fb.text = flt
-		fb.add_theme_font_size_override("font_size", 12)
+		fb.add_theme_font_size_override("font_size", 13)
 		if _collection_filter == flt:
-			fb.add_theme_color_override("font_color", RetroHudTheme.COL_GOLD)
+			fb.add_theme_stylebox_override("normal", StreetRivalsTheme.make_card_style(true, 10.0, 4.0))
+			fb.add_theme_color_override("font_color", StreetRivalsTheme.GOLD)
 		var cap_f: String = flt
 		fb.pressed.connect(func() -> void:
 			_collection_filter = cap_f
@@ -1463,7 +1620,8 @@ func _populate_page_collection() -> void:
 			var card: VBoxContainer = _add_phone_card(
 				"%s (×%d) · Cl.%s" % [car.display_name, owned, car.get_class_label()],
 				"%s · %s · V%.0f/A%.0f/C%.0f" % [car.rarity.capitalize(), scan_s, car.max_speed, car.acceleration, car.handling],
-				ContentCatalog.get_rarity_color(car.rarity)
+				ContentCatalog.get_rarity_color(car.rarity),
+				car.rarity
 			)
 			var btn_3d := Button.new()
 			btn_3d.text = "Inspecionar 3D"
@@ -1479,12 +1637,15 @@ func _populate_page_collection() -> void:
 				sell_btn.pressed.connect(func() -> void: sell_duplicate_car_requested.emit(cap_car.id))
 				card.add_child(sell_btn)
 		else:
-			_add_phone_card("??? · Classe %s" % car.get_class_label(), "Raridade: %s (encontre nos pacotes)" % car.rarity.capitalize(), RetroHudTheme.COL_MUTED)
+			_add_phone_card("??? · Classe %s" % car.get_class_label(), "Raridade: %s (encontre nos pacotes)" % car.rarity.capitalize(), StreetRivalsTheme.CREAM_DK)
 
 
-func _add_phone_card(title: String, body: String, accent: Color) -> VBoxContainer:
+func _add_phone_card(title: String, body: String, accent: Color, rarity: String = "") -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_app_tile.png", 14, 10, 8))
+	if not rarity.is_empty():
+		panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_rarity_card_style(rarity, 12.0, 9.0))
+	else:
+		panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 12.0, 9.0))
 	_subpage_content.add_child(panel)
 
 	var vbox := VBoxContainer.new()
@@ -1494,7 +1655,8 @@ func _add_phone_card(title: String, body: String, accent: Color) -> VBoxContaine
 	var t_lbl := Label.new()
 	t_lbl.text = title
 	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t_lbl.add_theme_font_size_override("font_size", 14)
+	t_lbl.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	t_lbl.add_theme_font_size_override("font_size", 16)
 	t_lbl.add_theme_color_override("font_color", accent)
 	vbox.add_child(t_lbl)
 
@@ -1502,19 +1664,25 @@ func _add_phone_card(title: String, body: String, accent: Color) -> VBoxContaine
 	b_lbl.text = body
 	b_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b_lbl.add_theme_font_size_override("font_size", 12)
-	b_lbl.add_theme_color_override("font_color", RetroHudTheme.COL_WHITE)
+	b_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM)
 	vbox.add_child(b_lbl)
 	return vbox
 
 
 func _add_phone_slider(label_text: String, val: float, min_v: float, max_v: float, on_change: Callable) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 10.0, 6.0))
+	_subpage_content.add_child(panel)
+
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	_subpage_content.add_child(box)
+	box.add_theme_constant_override("separation", 3)
+	panel.add_child(box)
+
 	var lbl := Label.new()
 	lbl.text = "%s: %.0f%%" % [label_text, val * 100.0] if max_v <= 1.0 else "%s: %.2fx" % [label_text, val]
 	lbl.add_theme_font_size_override("font_size", 13)
 	box.add_child(lbl)
+
 	var sl := HSlider.new()
 	sl.min_value = min_v
 	sl.max_value = max_v
@@ -1530,7 +1698,6 @@ func _add_phone_slider(label_text: String, val: float, min_v: float, max_v: floa
 func _animate_phone_enter() -> void:
 	if _phone_tween != null:
 		_phone_tween.kill()
-	# Puxa o celular de baixo para cima como se estivesse tirando do bolso, desinclinando suavemente.
 	_phone_container.pivot_offset = Vector2(_phone_container.size.x * 0.5, _phone_container.size.y * 0.85)
 	_phone_container.offset_top = 640.0
 	_phone_container.offset_bottom = 640.0
@@ -1565,11 +1732,11 @@ func _animate_panel_pop(panel: Control) -> void:
 	if panel == null:
 		return
 	panel.pivot_offset = panel.size * 0.5
-	panel.scale = Vector2(0.93, 0.93)
+	panel.scale = Vector2(0.94, 0.94)
 	panel.modulate.a = 0.0
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(panel, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(panel, "modulate:a", 1.0, 0.15)
+	tw.tween_property(panel, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.14)
 
 
 func _wire_all_buttons_in(node: Node) -> void:
@@ -1620,7 +1787,7 @@ func _build_backpack_overlay() -> void:
 	_backpack_overlay = ColorRect.new()
 	_backpack_overlay.name = "InventoryOverlay"
 	_backpack_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_backpack_overlay.color = Color(0.02, 0.03, 0.08, 0.62)
+	_backpack_overlay.color = Color(0.015, 0.02, 0.035, 0.68)
 	_backpack_overlay.visible = false
 	add_child(_backpack_overlay)
 
@@ -1630,26 +1797,27 @@ func _build_backpack_overlay() -> void:
 	panel.anchor_right = 0.5
 	panel.anchor_top = 0.5
 	panel.anchor_bottom = 0.5
-	panel.offset_left = -430.0
-	panel.offset_right = 430.0
-	panel.offset_top = -290.0
-	panel.offset_bottom = 290.0
+	panel.offset_left = -450.0
+	panel.offset_right = 450.0
+	panel.offset_top = -300.0
+	panel.offset_bottom = 300.0
+	panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_modal_style(24.0, 20.0))
 	_backpack_overlay.add_child(panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 12)
 	panel.add_child(vbox)
 
 	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 10)
+	hdr.add_theme_constant_override("separation", 12)
+	hdr.alignment = BoxContainer.ALIGNMENT_CENTER
 	vbox.add_child(hdr)
-	hdr.add_child(RetroHudTheme.make_icon("icon_backpack.png", Vector2(36.0, 36.0)))
+	hdr.add_child(StreetRivalsTheme.make_icon("icon_backpack.png", Vector2(38.0, 38.0)))
 
 	var title := Label.new()
 	title.text = "MOCHILA — INVENTÁRIO ILIMITADO"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", RetroHudTheme.COL_GOLD)
+	StreetRivalsTheme.apply_title_style(title, 26, StreetRivalsTheme.GOLD)
 	hdr.add_child(title)
 
 	var btn_close := Button.new()
@@ -1657,11 +1825,14 @@ func _build_backpack_overlay() -> void:
 	btn_close.pressed.connect(close_overlay)
 	hdr.add_child(btn_close)
 
+	vbox.add_child(HSeparator.new())
+
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 8)
 	vbox.add_child(bar)
 
-	for cat: Array in [["TODOS", "Todos"], ["CARROS", "Carrinhos"], ["CARTAS", "Cartas"], ["PACOTES", "Pacotes Fechados"]]:
+	_backpack_cat_buttons.clear()
+	for cat: Array in [["TODOS", "Todos"], ["CARROS", "Carrinhos"], ["CARTAS", "Cartas"], ["PACOTES", "Pacotes"]]:
 		var cid: String = str(cat[0])
 		var b := Button.new()
 		b.text = str(cat[1])
@@ -1670,6 +1841,7 @@ func _build_backpack_overlay() -> void:
 			_rebuild_backpack_view()
 		)
 		bar.add_child(b)
+		_backpack_cat_buttons[cid] = b
 
 	_backpack_search_edit = LineEdit.new()
 	_backpack_search_edit.placeholder_text = "Buscar item..."
@@ -1681,8 +1853,9 @@ func _build_backpack_overlay() -> void:
 	bar.add_child(_backpack_search_edit)
 
 	_backpack_stats_lbl = Label.new()
-	_backpack_stats_lbl.add_theme_color_override("font_color", RetroHudTheme.COL_CYAN)
-	_backpack_stats_lbl.add_theme_font_size_override("font_size", 14)
+	_backpack_stats_lbl.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	_backpack_stats_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
+	_backpack_stats_lbl.add_theme_font_size_override("font_size", 15)
 	vbox.add_child(_backpack_stats_lbl)
 
 	var scroll := ScrollContainer.new()
@@ -1698,6 +1871,12 @@ func _build_backpack_overlay() -> void:
 func _rebuild_backpack_view() -> void:
 	if _backpack_content == null or GameState == null or GameState.profile == null:
 		return
+	for cid_key: Variant in _backpack_cat_buttons.keys():
+		var cbtn: Button = _backpack_cat_buttons[cid_key] as Button
+		var active: bool = (str(cid_key) == _backpack_category)
+		cbtn.add_theme_stylebox_override("normal", StreetRivalsTheme.make_card_style(active, 14.0, 6.0))
+		cbtn.add_theme_color_override("font_color", StreetRivalsTheme.GOLD if active else StreetRivalsTheme.CREAM)
+
 	for ch: Node in _backpack_content.get_children():
 		ch.queue_free()
 
@@ -1724,22 +1903,23 @@ func _rebuild_backpack_view() -> void:
 				continue
 			shown_count += 1
 			var row_panel := PanelContainer.new()
-			row_panel.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_app_tile.png", 14, 12, 8))
+			row_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_rarity_card_style(car.rarity, 14.0, 10.0))
 			_backpack_content.add_child(row_panel)
 
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 12)
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
 			row_panel.add_child(row)
 
 			var swatch := ColorRect.new()
-			swatch.custom_minimum_size = Vector2(24.0, 40.0)
+			swatch.custom_minimum_size = Vector2(14.0, 44.0)
 			swatch.color = car.body_color
 			row.add_child(swatch)
 
 			var lbl := Label.new()
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			lbl.text = "%s (×%d)  ·  Classe %s  ·  %s  ·  %s\nVel %.0f | Acel %.0f | Curvas %.0f" % [
+			lbl.text = "%s (×%d)  ·  Classe %s  ·  %s  ·  %s\nVel %.0f  |  Acel %.0f  |  Curvas %.0f" % [
 				car.display_name, qty, car.get_class_label(), car.rarity.capitalize(),
 				"ESCANEADO ✓" if prof.is_scanned(car.id) else "NÃO ESCANEADO",
 				car.max_speed, car.acceleration, car.handling,
@@ -1749,6 +1929,7 @@ func _rebuild_backpack_view() -> void:
 
 			var btn_3d := Button.new()
 			btn_3d.text = "Ver 3D"
+			btn_3d.custom_minimum_size = Vector2(96.0, 38.0)
 			var cap_car: CarData = car
 			btn_3d.pressed.connect(func() -> void:
 				close_overlay()
@@ -1765,16 +1946,26 @@ func _rebuild_backpack_view() -> void:
 				continue
 			shown_count += 1
 			var row_panel := PanelContainer.new()
-			row_panel.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_app_tile.png", 14, 12, 8))
+			row_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 14.0, 10.0))
 			_backpack_content.add_child(row_panel)
 
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 12)
+			row_panel.add_child(row)
+
+			var sw := ColorRect.new()
+			sw.custom_minimum_size = Vector2(10.0, 40.0)
+			sw.color = card.accent_color
+			row.add_child(sw)
+
 			var lbl := Label.new()
+			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lbl.text = "CARTA: %s (×%d)  ·  Classe %s  ·  máx. %dx/corrida\n%s" % [
 				card.display_name, qty, card.card_class, card.max_uses_per_race, card.description
 			]
 			lbl.add_theme_color_override("font_color", card.accent_color)
-			row_panel.add_child(lbl)
+			row.add_child(lbl)
 
 	if _backpack_category == "PACOTES" or shown_count == 0:
 		var empty_lbl := Label.new()
@@ -1783,7 +1974,7 @@ func _rebuild_backpack_view() -> void:
 		else:
 			empty_lbl.text = "Nenhum item encontrado com este filtro."
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_lbl.add_theme_color_override("font_color", RetroHudTheme.COL_MUTED)
+		empty_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
 		_backpack_content.add_child(empty_lbl)
 	_wire_all_buttons_in(_backpack_content)
 
@@ -1796,16 +1987,17 @@ func _build_map_overlay() -> void:
 	_map_overlay = ColorRect.new()
 	_map_overlay.name = "MapOverlay"
 	_map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_map_overlay.color = Color(0.02, 0.03, 0.08, 0.70)
+	_map_overlay.color = Color(0.015, 0.02, 0.035, 0.72)
 	_map_overlay.visible = false
 	add_child(_map_overlay)
 
 	_map_panel = PanelContainer.new()
 	var panel: PanelContainer = _map_panel
-	panel.anchor_left = 0.07
-	panel.anchor_right = 0.93
-	panel.anchor_top = 0.07
-	panel.anchor_bottom = 0.93
+	panel.anchor_left = 0.06
+	panel.anchor_right = 0.94
+	panel.anchor_top = 0.06
+	panel.anchor_bottom = 0.94
+	panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_modal_style(22.0, 18.0))
 	_map_overlay.add_child(panel)
 
 	var root_v := VBoxContainer.new()
@@ -1814,18 +2006,18 @@ func _build_map_overlay() -> void:
 
 	var hdr := HBoxContainer.new()
 	hdr.add_theme_constant_override("separation", 10)
+	hdr.alignment = BoxContainer.ALIGNMENT_CENTER
 	root_v.add_child(hdr)
 
 	var title := Label.new()
 	title.text = "MAPA DA CIDADE — PACK SHIFT RIVALS"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 20)
-	title.add_theme_color_override("font_color", RetroHudTheme.COL_CYAN)
+	StreetRivalsTheme.apply_title_style(title, 25, StreetRivalsTheme.CREAM)
 	hdr.add_child(title)
 
 	var btn_zin := Button.new()
 	btn_zin.text = "+"
-	btn_zin.custom_minimum_size = Vector2(36.0, 32.0)
+	btn_zin.custom_minimum_size = Vector2(38.0, 34.0)
 	btn_zin.pressed.connect(func() -> void:
 		if _full_map != null:
 			_full_map.set_zoom(_full_map.zoom_level * 1.25)
@@ -1834,7 +2026,7 @@ func _build_map_overlay() -> void:
 
 	var btn_zout := Button.new()
 	btn_zout.text = "−"
-	btn_zout.custom_minimum_size = Vector2(36.0, 32.0)
+	btn_zout.custom_minimum_size = Vector2(38.0, 34.0)
 	btn_zout.pressed.connect(func() -> void:
 		if _full_map != null:
 			_full_map.set_zoom(_full_map.zoom_level / 1.25)
@@ -1854,16 +2046,17 @@ func _build_map_overlay() -> void:
 	btn_close.pressed.connect(close_overlay)
 	hdr.add_child(btn_close)
 
+	root_v.add_child(HSeparator.new())
+
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
 	root_v.add_child(body)
 
-	# Mapa interativo real da Cidade V3
 	var map_frame := PanelContainer.new()
 	map_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	map_frame.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_agenda_cyan.png", 16, 8, 8))
+	map_frame.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 8.0, 8.0))
 	body.add_child(map_frame)
 
 	_full_map = CityMinimapControl.new()
@@ -1876,10 +2069,9 @@ func _build_map_overlay() -> void:
 	_full_map.poi_clicked.connect(_on_map_poi_selected)
 	map_frame.add_child(_full_map)
 
-	# Painel lateral de Locais / Legenda / Viagem Rápida
 	var side := PanelContainer.new()
-	side.custom_minimum_size = Vector2(276.0, 0.0)
-	side.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_app_tile.png", 14, 12, 10))
+	side.custom_minimum_size = Vector2(284.0, 0.0)
+	side.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 14.0, 12.0))
 	body.add_child(side)
 
 	var side_v := VBoxContainer.new()
@@ -1887,9 +2079,8 @@ func _build_map_overlay() -> void:
 	side.add_child(side_v)
 
 	var loc_hdr := Label.new()
-	loc_hdr.text = "Locais da Cidade"
-	loc_hdr.add_theme_font_size_override("font_size", 16)
-	loc_hdr.add_theme_color_override("font_color", RetroHudTheme.COL_GOLD)
+	loc_hdr.text = "LOCAIS DA CIDADE"
+	StreetRivalsTheme.apply_title_style(loc_hdr, 19, StreetRivalsTheme.GOLD)
 	side_v.add_child(loc_hdr)
 
 	var poi_scroll := ScrollContainer.new()
@@ -1905,7 +2096,7 @@ func _build_map_overlay() -> void:
 	_map_selected_lbl.text = "Selecione um local no mapa ou na lista."
 	_map_selected_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_map_selected_lbl.add_theme_font_size_override("font_size", 13)
-	_map_selected_lbl.add_theme_color_override("font_color", RetroHudTheme.COL_MUTED)
+	_map_selected_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
 	side_v.add_child(_map_selected_lbl)
 
 	_map_travel_btn = Button.new()
@@ -1932,7 +2123,7 @@ func _rebuild_map_poi_list() -> void:
 		var btn := Button.new()
 		btn.text = "• %s" % str(poi["name"])
 		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		btn.add_theme_font_size_override("font_size", 13)
+		btn.add_theme_font_size_override("font_size", 14)
 		btn.add_theme_color_override("font_color", poi["color"])
 		var cap_poi: Dictionary = poi
 		btn.pressed.connect(func() -> void: _on_map_poi_selected(cap_poi))
@@ -1947,7 +2138,7 @@ func _on_map_poi_selected(poi: Dictionary) -> void:
 		_full_map.queue_redraw()
 	if _map_selected_lbl != null:
 		_map_selected_lbl.text = "Destino: %s" % str(poi.get("name", ""))
-		_map_selected_lbl.add_theme_color_override("font_color", RetroHudTheme.COL_GOLD)
+		_map_selected_lbl.add_theme_color_override("font_color", StreetRivalsTheme.GOLD)
 	if _map_travel_btn != null:
 		_map_travel_btn.disabled = false
 
@@ -1967,13 +2158,14 @@ func _select_map_poi_by_name(query: String) -> void:
 
 func _make_keycap(key_text: String, font_size: int = 14) -> PanelContainer:
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", RetroHudTheme.make_ninepatch_style("frame_keycap.png", 10, 8, 2, Color(0.08, 0.11, 0.24, 0.98), RetroHudTheme.COL_GOLD))
+	pc.add_theme_stylebox_override("panel", StreetRivalsTheme.make_keycap_style(8.0, 2.0))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var lbl := Label.new()
 	lbl.text = key_text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
 	lbl.add_theme_font_size_override("font_size", font_size)
-	lbl.add_theme_color_override("font_color", RetroHudTheme.COL_GOLD)
+	lbl.add_theme_color_override("font_color", StreetRivalsTheme.GOLD)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pc.add_child(lbl)
 	return pc

@@ -1,8 +1,8 @@
 class_name CityMinimapControl
 extends Control
 
-## Mapa 2D real da Cidade V3 (9 quarteirões, ruas, praça, edifícios e POIs do manifesto).
-## Reutilizado tanto no minimapa compacto da HUD (superior esquerdo) quanto no Mapa ampliado [M].
+## Mapa 2D estilizado "Street Rivals" da Cidade V3 (9 quarteirões, ruas, praça, edifícios e POIs).
+## Reutilizado no minimapa REDONDO da HUD (superior esquerdo) e no Mapa ampliado [M].
 
 signal poi_clicked(poi: Dictionary)
 
@@ -25,7 +25,7 @@ var _drag_moved: bool = false
 
 func _ready() -> void:
 	clip_contents = true
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 func configure_from_manifest(manifest: Dictionary, gps_destinations: Array[Dictionary]) -> void:
@@ -33,7 +33,6 @@ func configure_from_manifest(manifest: Dictionary, gps_destinations: Array[Dicti
 	_blocks.clear()
 	_pois.clear()
 
-	# Ruas reais derivadas das rotas de tráfego do manifesto + malha principal da Cidade V3
 	if manifest.has("traffic_paths") and manifest["traffic_paths"] is Dictionary:
 		var paths_dict: Dictionary = manifest["traffic_paths"] as Dictionary
 		for key: Variant in paths_dict.keys():
@@ -49,7 +48,6 @@ func configure_from_manifest(manifest: Dictionary, gps_destinations: Array[Dicti
 					pts.append(pts[0])
 				_roads.append(pts)
 
-	# Blocos / edifícios secundários reais do manifesto
 	if manifest.has("building_colliders") and manifest["building_colliders"] is Array:
 		for entry: Variant in manifest["building_colliders"]:
 			if not (entry is Dictionary):
@@ -63,7 +61,7 @@ func configure_from_manifest(manifest: Dictionary, gps_destinations: Array[Dicti
 			var sz: float = float(s[2])
 			_blocks.append(Rect2(cx - sx * 0.5, cz - sz * 0.5, sx, sz))
 
-	# Prédios-herói principais da Cidade V3 (Casa, 3 Lojas, Bar Rota 88, Posto Octane)
+	# Prédios-herói da Cidade V3
 	_blocks.append(Rect2(-90.0, 62.5, 14.0, 10.0))  # Casa / Garagem
 	_blocks.append(Rect2(-24.0, 58.0, 16.0, 14.0))  # MiniBox
 	_blocks.append(Rect2(-67.0, -21.0, 16.0, 18.0)) # Garagem Turbo Pro
@@ -71,7 +69,6 @@ func configure_from_manifest(manifest: Dictionary, gps_destinations: Array[Dicti
 	_blocks.append(Rect2(52.0, 58.0, 16.0, 14.0))   # Bar Rota 88
 	_blocks.append(Rect2(60.0, -64.0, 22.0, 16.0))  # Posto Octane
 
-	# POIs reais para legenda, pins e navegação
 	for idx: int in range(gps_destinations.size()):
 		var dest: Dictionary = gps_destinations[idx]
 		var pname: String = str(dest.get("name", "Local"))
@@ -85,6 +82,7 @@ func configure_from_manifest(manifest: Dictionary, gps_destinations: Array[Dicti
 			"kind": kind,
 			"color": _poi_color(kind),
 			"short": _poi_short_tag(kind),
+			"icon": _poi_icon_file(kind),
 		})
 
 	queue_redraw()
@@ -145,7 +143,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _try_select_poi_at(local_click: Vector2) -> void:
 	var best_poi: Dictionary = {}
-	var best_dist: float = 24.0
+	var best_dist: float = 26.0
 	for poi: Dictionary in _pois:
 		var p3: Vector3 = poi["pos"]
 		var screen_p: Vector2 = _world_to_canvas(Vector2(p3.x, p3.z))
@@ -180,74 +178,91 @@ func _draw() -> void:
 	if size.x < 8.0 or size.y < 8.0:
 		return
 
-	# 1. Fundo urbano escuro estilizado (terreno base)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.19, 0.25, 0.29, 1.0))
+	# 1. Base cartográfica Street Rivals (asfalto grafite + áreas verdes escuras)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.11, 0.14, 0.13, 1.0))
 
-	# 2. Áreas verdes (Praça Central e cinturão verde)
-	_draw_world_rect(Rect2(-114.0, -114.0, 228.0, 228.0), Color(0.24, 0.36, 0.25, 0.72))
-	_draw_world_rect(Rect2(-96.0, -96.0, 192.0, 192.0), Color(0.29, 0.33, 0.37, 1.0))
-	_draw_world_rect(Rect2(-26.0, -24.0, 52.0, 48.0), Color(0.26, 0.52, 0.33, 1.0)) # Praça Central
-	_draw_world_rect(Rect2(-6.5, -6.5, 13.0, 13.0), Color(0.22, 0.62, 0.85, 0.9))   # Fonte Central
+	# 2. Cinturão verde, lotes urbanos e Praça Central
+	_draw_world_rect(Rect2(-116.0, -116.0, 232.0, 232.0), Color(0.16, 0.25, 0.17, 0.92))
+	_draw_world_rect(Rect2(-96.0, -96.0, 192.0, 192.0), Color(0.20, 0.23, 0.26, 1.0))
+	_draw_world_rect(Rect2(-26.0, -24.0, 52.0, 48.0), Color(0.18, 0.36, 0.22, 1.0)) # Praça Central
+	_draw_world_rect(Rect2(-6.5, -6.5, 13.0, 13.0), Color(0.18, 0.56, 0.84, 0.95))   # Fonte Central
 
-	# 3. Grade de avenidas principais da Cidade V3
-	var road_w: float = maxf(4.0, 11.0 * _pixels_per_meter())
-	var line_w: float = maxf(1.0, 1.6 * _pixels_per_meter())
+	# 3. Grade de avenidas principais com faixa central sutil
+	var road_w: float = maxf(4.5, 11.5 * _pixels_per_meter())
+	var curb_w: float = road_w + 2.4
+	var line_w: float = maxf(1.0, 1.4 * _pixels_per_meter())
 	for road_x: float in [-96.0, -38.0, 38.0, 96.0]:
-		var a: Vector2 = _world_to_canvas(Vector2(road_x, -104.0))
-		var b: Vector2 = _world_to_canvas(Vector2(road_x, 104.0))
-		draw_line(a, b, Color(0.14, 0.17, 0.22, 1.0), road_w)
-		draw_line(a, b, Color(0.75, 0.72, 0.52, 0.35), line_w)
+		var a: Vector2 = _world_to_canvas(Vector2(road_x, -106.0))
+		var b: Vector2 = _world_to_canvas(Vector2(road_x, 106.0))
+		draw_line(a, b, Color(0.06, 0.07, 0.09, 0.95), curb_w)
+		draw_line(a, b, Color(0.12, 0.13, 0.17, 1.0), road_w)
+		draw_line(a, b, Color(0.86, 0.78, 0.52, 0.36), line_w)
 	for road_z: float in [-96.0, -38.0, 40.0, 96.0]:
-		var a: Vector2 = _world_to_canvas(Vector2(-104.0, road_z))
-		var b: Vector2 = _world_to_canvas(Vector2(104.0, road_z))
-		draw_line(a, b, Color(0.14, 0.17, 0.22, 1.0), road_w)
-		draw_line(a, b, Color(0.75, 0.72, 0.52, 0.35), line_w)
+		var a: Vector2 = _world_to_canvas(Vector2(-106.0, road_z))
+		var b: Vector2 = _world_to_canvas(Vector2(106.0, road_z))
+		draw_line(a, b, Color(0.06, 0.07, 0.09, 0.95), curb_w)
+		draw_line(a, b, Color(0.12, 0.13, 0.17, 1.0), road_w)
+		draw_line(a, b, Color(0.86, 0.78, 0.52, 0.36), line_w)
 
-	# Rotas reais do manifesto
 	for poly: PackedVector2Array in _roads:
 		var screen_pts := PackedVector2Array()
 		for p: Vector2 in poly:
 			screen_pts.append(_world_to_canvas(p))
 		if screen_pts.size() >= 2:
-			draw_polyline(screen_pts, Color(0.18, 0.22, 0.28, 0.85), maxf(2.0, road_w * 0.45))
+			draw_polyline(screen_pts, Color(0.14, 0.16, 0.21, 0.85), maxf(2.0, road_w * 0.42), true)
 
-	# 4. Edifícios e quarteirões
+	# 4. Edifícios e quarteirões com sombra/relevo sutil
 	for r: Rect2 in _blocks:
-		_draw_world_rect(r, Color(0.45, 0.49, 0.55, 0.92), Color(0.08, 0.11, 0.17, 0.95))
+		_draw_world_rect(r, Color(0.32, 0.35, 0.41, 0.96), Color(0.06, 0.07, 0.10, 0.98))
 
-	# 5. POIs reais (Casa, 3 Lojas, Bar, Praça, 3 Rivais, Posto)
-	var font: Font = ThemeDB.fallback_font
+	# 5. POIs com ícones circulares Street Rivals (carrinho de compras, casa, bandeira xadrez, etc.)
+	var font: Font = StreetRivalsTheme.get_font()
+	var icon_sz: float = 24.0 if interactive_mode else 19.0
 	for poi: Dictionary in _pois:
 		var p3: Vector3 = poi["pos"]
 		var sp: Vector2 = _world_to_canvas(Vector2(p3.x, p3.z))
-		if sp.x < -14.0 or sp.x > size.x + 14.0 or sp.y < -14.0 or sp.y > size.y + 14.0:
+		if sp.x < -16.0 or sp.x > size.x + 16.0 or sp.y < -16.0 or sp.y > size.y + 16.0:
 			continue
 		var is_sel: bool = (str(poi["id"]) == selected_poi_id)
 		var col: Color = poi["color"]
-		var rad: float = (8.5 if is_sel else 6.0) if interactive_mode else 4.2
-		draw_circle(sp, rad + 2.0, Color(0.04, 0.06, 0.12, 1.0))
-		draw_circle(sp, rad, col)
+		var tex: Texture2D = StreetRivalsTheme.get_tex(str(poi.get("icon", "")))
+		var sz: float = icon_sz + (5.0 if is_sel else 0.0)
+
 		if is_sel:
-			draw_arc(sp, rad + 5.0, 0.0, TAU, 24, RetroHudTheme.COL_GOLD, 2.5)
+			draw_arc(sp, sz * 0.5 + 4.0, 0.0, TAU, 28, StreetRivalsTheme.GOLD, 2.8, true)
+
+		if tex != null:
+			draw_texture_rect(tex, Rect2(sp - Vector2(sz * 0.5, sz * 0.5), Vector2(sz, sz)), false)
+		else:
+			var rad: float = (8.5 if is_sel else 6.0) if interactive_mode else 5.0
+			draw_circle(sp, rad + 2.0, Color(0.04, 0.05, 0.08, 1.0))
+			draw_circle(sp, rad, col)
+
 		if interactive_mode and font != null:
 			var label_txt: String = str(poi["short"])
-			draw_string(font, sp + Vector2(rad + 5.0, 4.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.04, 0.06, 0.12, 0.95))
-			draw_string(font, sp + Vector2(rad + 4.0, 3.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RetroHudTheme.COL_WHITE)
+			var lpos: Vector2 = sp + Vector2(sz * 0.5 + 4.0, 4.0)
+			draw_string(font, lpos + Vector2(1.0, 1.0), label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.03, 0.03, 0.05, 0.96))
+			draw_string(font, lpos, label_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, StreetRivalsTheme.CREAM)
 
-	# 6. Seta direcional amarela do jogador (orientada pelo yaw real em 1ª pessoa)
+	# 6. Seta direcional do jogador (vermelho corrida + brilho branco + contorno escuro, igual à referência!)
 	var p_screen: Vector2 = _world_to_canvas(Vector2(_player_world_pos.x, _player_world_pos.z))
-	# Forward do jogador no Godot: (-sin(yaw), -cos(yaw)) em XZ
 	var fwd := Vector2(-sin(_player_yaw), -cos(_player_yaw)).normalized()
 	var right_v := Vector2(-fwd.y, fwd.x)
-	var arrow_s: float = 10.5 if interactive_mode else 8.8
+	var arrow_s: float = 12.0 if interactive_mode else 10.5
 	var tip: Vector2 = p_screen + fwd * arrow_s
-	var left_wing: Vector2 = p_screen - fwd * (arrow_s * 0.72) - right_v * (arrow_s * 0.68)
-	var right_wing: Vector2 = p_screen - fwd * (arrow_s * 0.72) + right_v * (arrow_s * 0.68)
-	var notch: Vector2 = p_screen - fwd * (arrow_s * 0.34)
+	var left_wing: Vector2 = p_screen - fwd * (arrow_s * 0.72) - right_v * (arrow_s * 0.66)
+	var right_wing: Vector2 = p_screen - fwd * (arrow_s * 0.72) + right_v * (arrow_s * 0.66)
+	var notch: Vector2 = p_screen - fwd * (arrow_s * 0.30)
+
+	# Borda externa branca + contorno preto para contraste imediato
 	var poly_arrow := PackedVector2Array([tip, right_wing, notch, left_wing])
-	draw_colored_polygon(poly_arrow, RetroHudTheme.COL_GOLD)
 	var outline_pts := PackedVector2Array([tip, right_wing, notch, left_wing, tip])
-	draw_polyline(outline_pts, Color(0.04, 0.06, 0.12, 1.0), 2.2)
+	draw_polyline(outline_pts, Color(0.03, 0.03, 0.05, 1.0), 4.2, true)
+	draw_colored_polygon(poly_arrow, StreetRivalsTheme.RED_LT)
+	# Metade direita em branco/prata estilizado (efeito seta 3D esportiva)
+	var half_white := PackedVector2Array([tip, right_wing, notch])
+	draw_colored_polygon(half_white, Color(0.98, 0.97, 0.96, 0.95))
+	draw_polyline(outline_pts, Color(0.05, 0.05, 0.07, 1.0), 1.8, true)
 
 
 func _draw_world_rect(r: Rect2, fill: Color, border: Color = Color(0, 0, 0, 0)) -> void:
@@ -281,17 +296,33 @@ func _classify_poi(poi_name: String) -> String:
 func _poi_color(kind: String) -> Color:
 	match kind:
 		"home":
-			return Color(0.28, 0.92, 1.0, 1.0)
+			return Color(0.24, 0.62, 1.0, 1.0)
 		"shop":
-			return Color(1.0, 0.76, 0.22, 1.0)
+			return StreetRivalsTheme.GOLD
 		"championship":
-			return Color(1.0, 0.88, 0.26, 1.0)
+			return StreetRivalsTheme.CREAM
 		"bar":
-			return Color(1.0, 0.42, 0.56, 1.0)
+			return StreetRivalsTheme.RED_LT
 		"rival":
-			return Color(0.76, 0.44, 1.0, 1.0)
+			return Color(0.76, 0.42, 1.0, 1.0)
 		_:
-			return Color(0.55, 0.9, 0.65, 1.0)
+			return StreetRivalsTheme.GREEN
+
+
+func _poi_icon_file(kind: String) -> String:
+	match kind:
+		"home":
+			return "poi_home.png"
+		"shop":
+			return "poi_shop.png"
+		"championship":
+			return "poi_race.png"
+		"bar":
+			return "poi_bar.png"
+		"rival":
+			return "poi_rival.png"
+		_:
+			return "poi_landmark.png"
 
 
 func _poi_short_tag(kind: String) -> String:
