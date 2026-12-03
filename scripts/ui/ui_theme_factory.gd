@@ -6,74 +6,10 @@ extends RefCounted
 
 
 static func create_game_theme() -> Theme:
-	var theme := Theme.new()
-	theme.default_font_size = 15
-
-	# Painel principal (azul-ardósia escuro translúcido com borda sutil)
-	var panel_sb := _make_stylebox(
-		Color(0.08, 0.11, 0.17, 0.92),
-		Color(0.24, 0.36, 0.52, 0.85),
-		2,
-		10,
-		12,
-		10
-	)
-	theme.set_stylebox("panel", "PanelContainer", panel_sb)
-
-	# Botão normal / hover / pressed / disabled
-	var btn_normal := _make_stylebox(
-		Color(0.14, 0.2, 0.3, 0.96),
-		Color(0.32, 0.5, 0.72, 0.9),
-		2,
-		8,
-		14,
-		8
-	)
-	var btn_hover := _make_stylebox(
-		Color(0.2, 0.31, 0.46, 0.98),
-		Color(0.42, 0.82, 1.0, 1.0),
-		2,
-		8,
-		14,
-		8
-	)
-	var btn_pressed := _make_stylebox(
-		Color(0.1, 0.16, 0.26, 1.0),
-		Color(0.25, 0.92, 0.78, 1.0),
-		2,
-		8,
-		14,
-		8
-	)
-	var btn_disabled := _make_stylebox(
-		Color(0.11, 0.13, 0.17, 0.72),
-		Color(0.22, 0.25, 0.3, 0.55),
-		1,
-		8,
-		14,
-		8
-	)
-	theme.set_stylebox("normal", "Button", btn_normal)
-	theme.set_stylebox("hover", "Button", btn_hover)
-	theme.set_stylebox("pressed", "Button", btn_pressed)
-	theme.set_stylebox("focus", "Button", btn_hover)
-	theme.set_stylebox("disabled", "Button", btn_disabled)
-
-	theme.set_color("font_color", "Button", Color(0.95, 0.97, 1.0, 1.0))
-	theme.set_color("font_hover_color", "Button", Color(1.0, 1.0, 1.0, 1.0))
-	theme.set_color("font_disabled_color", "Button", Color(0.55, 0.59, 0.65, 0.85))
-	theme.set_color("font_color", "Label", Color(0.94, 0.96, 0.99, 1.0))
-
-	# ProgressBar estilizada
-	var pb_bg := _make_stylebox(Color(0.06, 0.08, 0.12, 0.95), Color(0.24, 0.32, 0.44, 0.9), 1, 6, 2, 2)
-	var pb_fill := _make_stylebox(Color(0.25, 0.82, 1.0, 1.0), Color(0.55, 0.95, 1.0, 1.0), 1, 6, 2, 2)
-	theme.set_stylebox("background", "ProgressBar", pb_bg)
-	theme.set_stylebox("fill", "ProgressBar", pb_fill)
-
-	return theme
+	return StreetRivalsTheme.create_theme()
 
 
-static func make_rarity_card_style(rarity: String) -> StyleBoxFlat:
+static func make_rarity_card_style(rarity: String) -> StyleBox:
 	var border: Color = ContentCatalog.get_rarity_color(rarity)
 	var bg: Color = Color(0.09, 0.12, 0.18, 0.96)
 	match rarity.to_lower():
@@ -86,11 +22,11 @@ static func make_rarity_card_style(rarity: String) -> StyleBoxFlat:
 		"lendario":
 			bg = Color(0.19, 0.1, 0.22, 0.98)
 	var border_w: int = 3 if rarity.to_lower() in ["epico", "lendario"] else 2
-	return _make_stylebox(bg, border, border_w, 12, 14, 12)
+	return StreetRivalsTheme.box(14, 12, border, Color(bg.r * 0.6, bg.g * 0.55, bg.b * 0.6, 0.97), 14.0, true, rarity.to_lower() in ["epico", "lendario"], float(border_w))
 
 
-static func make_accent_panel_style(accent: Color) -> StyleBoxFlat:
-	return _make_stylebox(Color(0.07, 0.1, 0.16, 0.94), accent, 2, 10, 12, 10)
+static func make_accent_panel_style(accent: Color) -> StyleBox:
+	return StreetRivalsTheme.box(12, 10, accent, StreetRivalsTheme.BLACK, 12.0)
 
 
 static func add_stat_bar(parent: Control, label_text: String, value: float, bar_color: Color) -> void:

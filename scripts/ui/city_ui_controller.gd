@@ -105,7 +105,7 @@ func set_crosshair_visible(is_visible: bool) -> void:
 		_crosshair.visible = is_visible and not is_any_ui_open()
 
 
-func show_toast(text: String, color: Color = Color(0.85, 0.95, 1.0, 1.0)) -> void:
+func show_toast(text: String, color: Color = StreetRivalsTheme.CREAM) -> void:
 	if _toast_panel == null or _lbl_toast == null:
 		return
 	_lbl_toast.text = text
@@ -367,7 +367,7 @@ func open_scanner() -> void:
 	else:
 		var hdr := Label.new()
 		hdr.text = "AGUARDANDO SCAN (%d):" % unscanned.size()
-		hdr.modulate = Color(0.35, 0.88, 1.0, 1.0)
+		hdr.modulate = StreetRivalsTheme.RED_LT
 		_modal_content.add_child(hdr)
 
 		for cid: String in unscanned:
@@ -451,7 +451,7 @@ func _start_scan_animation(car_id: String) -> void:
 	var info := Label.new()
 	info.text = "Varredura 3D em andamento — convertendo miniatura para o simulador..."
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info.modulate = Color(0.35, 0.92, 1.0, 1.0)
+	info.modulate = StreetRivalsTheme.RED_LT
 	_modal_content.add_child(info)
 
 	_anim_bar = ProgressBar.new()
@@ -503,7 +503,7 @@ func open_album() -> void:
 	for flt: String in ["TODOS", "DESCOBERTOS", "CLASSE C", "CLASSE B", "CLASSE A", "CLASSE S", "VARIANTES +", "RARO+"]:
 		var fbtn := Button.new()
 		fbtn.text = ("▶ " if _album_filter == flt else "") + flt
-		fbtn.modulate = Color(0.4, 0.92, 1.0, 1.0) if _album_filter == flt else Color(0.82, 0.85, 0.9, 1.0)
+		fbtn.modulate = StreetRivalsTheme.GOLD if _album_filter == flt else Color(0.82, 0.85, 0.9, 1.0)
 		var captured_f: String = flt
 		fbtn.pressed.connect(func() -> void:
 			_album_filter = captured_f
@@ -827,7 +827,7 @@ func _render_rival_modal() -> void:
 
 	var car_hdr := Label.new()
 	car_hdr.text = "1. ESCOLHA SEU CARRINHO ESCANEADO (até Classe %s):" % rival.max_class
-	car_hdr.modulate = Color(0.4, 0.86, 1.0, 1.0)
+	car_hdr.modulate = StreetRivalsTheme.RED_LT
 	_modal_content.add_child(car_hdr)
 
 	var scanned_ids: Array[String] = GameState.profile.get_scanned_car_ids()
@@ -1233,7 +1233,7 @@ func _build_modal_shell() -> void:
 	_modal_title = Label.new()
 	_modal_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_modal_title.add_theme_font_size_override("font_size", 22)
-	_modal_title.modulate = Color(0.4, 0.88, 1.0, 1.0)
+	_modal_title.modulate = StreetRivalsTheme.CREAM
 	root_vbox.add_child(_modal_title)
 
 	var scroll := ScrollContainer.new()

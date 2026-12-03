@@ -422,6 +422,7 @@ func _build_exploration_hud() -> void:
 	minimap_frame.patch_margin_top = 14
 	minimap_frame.patch_margin_bottom = 14
 	minimap_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	minimap_frame.modulate = Color(1.0, 0.36, 0.32, 1.0)
 	minimap_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	minimap_holder.add_child(minimap_frame)
 
@@ -578,13 +579,9 @@ func _build_exploration_hud() -> void:
 	_phone_peek_base_y = _phone_peek_wrap.position.y
 	br_anchor.add_child(_phone_peek_wrap)
 
-	var peek_bezel := NinePatchRect.new()
-	peek_bezel.texture = RetroHudTheme.get_tex("frame_phone_bezel.png")
-	peek_bezel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	peek_bezel.patch_margin_left = 22
-	peek_bezel.patch_margin_right = 22
-	peek_bezel.patch_margin_top = 22
-	peek_bezel.patch_margin_bottom = 22
+	var peek_bezel := Panel.new()
+	var pz := StreetRivalsTheme.box(0, 0, StreetRivalsTheme.RED, Color(0.03, 0.028, 0.03, 1.0), 16.0, true, false, 4.0)
+	peek_bezel.add_theme_stylebox_override("panel", pz)
 	peek_bezel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	peek_bezel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_phone_peek_wrap.add_child(peek_bezel)
@@ -596,6 +593,7 @@ func _build_exploration_hud() -> void:
 	peek_wall.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	peek_wall.position = Vector2(11.0, 12.0)
 	peek_wall.size = Vector2(136.0, 122.0)
+	peek_wall.modulate = Color(1.0, 0.32, 0.3, 0.9)
 	peek_wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_phone_peek_wrap.add_child(peek_wall)
 
@@ -666,14 +664,12 @@ func _build_phone_overlay() -> void:
 	_phone_container.visible = false
 	add_child(_phone_container)
 
-	var bezel := NinePatchRect.new()
+	var bezel := Panel.new()
 	bezel.name = "PhoneBezel"
-	bezel.texture = RetroHudTheme.get_tex("frame_phone_bezel.png")
-	bezel.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	bezel.patch_margin_left = 26
-	bezel.patch_margin_right = 26
-	bezel.patch_margin_top = 26
-	bezel.patch_margin_bottom = 26
+	var bz := StreetRivalsTheme.box(0, 0, Color(0.55, 0.08, 0.1, 1.0), Color(0.03, 0.028, 0.03, 1.0), 30.0, true, false, 5.0)
+	bz.cut_tr = true
+	bz.cut_bl = true
+	bezel.add_theme_stylebox_override("panel", bz)
 	bezel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_phone_container.add_child(bezel)
 
@@ -761,6 +757,7 @@ func _build_phone_overlay() -> void:
 	mosaic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mosaic.stretch_mode = TextureRect.STRETCH_SCALE
 	mosaic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mosaic.modulate = Color(1.0, 0.3, 0.28, 0.9)
 	mosaic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	footer_wrap.add_child(mosaic)
 
@@ -796,6 +793,7 @@ func _build_phone_home_screen() -> void:
 	skyline.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	skyline.stretch_mode = TextureRect.STRETCH_SCALE
 	skyline.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	skyline.modulate = Color(0.85, 0.22, 0.24, 0.85)
 	skyline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header_box.add_child(skyline)
 
