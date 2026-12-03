@@ -136,6 +136,10 @@ var _lbl_toast: Label
 var _toast_panel: PanelContainer
 var _lbl_countdown: Label
 var _card_buttons: Array[Button] = []
+var _card_visuals: Array[CollectibleCard] = []
+var _card_title_labels: Array[Label] = []
+var _card_status_labels: Array[Label] = []
+var _card_last_ids: Array[String] = []
 var _btn_bot_toggle: Button
 var _btn_target: Button
 var _pause_panel: PanelContainer
@@ -1671,7 +1675,7 @@ func _build_hud() -> void:
 		btn_refill_result.pressed.connect(_refill_stocks_and_restart)
 		result_btns.add_child(btn_refill_result)
 
-	# 8. Área inferior: 3 cartas táticas + barra de controles
+	# 8. Área inferior: 3 cartas táticas com arte real + barra de controles
 	var bottom_vbox := VBoxContainer.new()
 	bottom_vbox.anchor_left = 0.0
 	bottom_vbox.anchor_right = 1.0
@@ -1679,7 +1683,7 @@ func _build_hud() -> void:
 	bottom_vbox.anchor_bottom = 1.0
 	bottom_vbox.offset_left = 16.0
 	bottom_vbox.offset_right = -16.0
-	bottom_vbox.offset_top = -140.0
+	bottom_vbox.offset_top = -176.0
 	bottom_vbox.offset_bottom = -12.0
 	bottom_vbox.add_theme_constant_override("separation", 8)
 	hud_root.add_child(bottom_vbox)
@@ -1690,18 +1694,86 @@ func _build_hud() -> void:
 	bottom_vbox.add_child(cards_row)
 
 	_card_buttons.clear()
+	_card_visuals.clear()
+	_card_title_labels.clear()
+	_card_status_labels.clear()
+	_card_last_ids.clear()
 	for idx: int in range(3):
 		var cbtn := Button.new()
-		cbtn.custom_minimum_size = Vector2(246.0, 68.0)
-		cbtn.add_theme_stylebox_override("normal", StreetRivalsTheme.make_agenda_style(14.0, 8.0))
-		cbtn.add_theme_stylebox_override("hover", StreetRivalsTheme.make_card_style(true, 14.0, 8.0))
-		cbtn.add_theme_stylebox_override("pressed", StreetRivalsTheme.make_ninepatch_box("btn_pressed_9patch.png", 20.0, 14.0, 8.0))
-		cbtn.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
-		cbtn.add_theme_font_size_override("font_size", 18)
+		cbtn.custom_minimum_size = Vector2(272.0, 108.0)
+		cbtn.add_theme_stylebox_override("normal", StreetRivalsTheme.make_agenda_style(10.0, 6.0))
+		cbtn.add_theme_stylebox_override("hover", StreetRivalsTheme.make_card_style(true, 10.0, 6.0))
+		cbtn.add_theme_stylebox_override("pressed", StreetRivalsTheme.make_ninepatch_box("btn_pressed_9patch.png", 20.0, 10.0, 6.0))
 		var captured_idx: int = idx
 		cbtn.pressed.connect(func() -> void: _try_use_player_card(captured_idx))
 		cards_row.add_child(cbtn)
 		_card_buttons.append(cbtn)
+
+		var inner_margin := MarginContainer.new()
+		inner_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		inner_margin.add_theme_constant_override("margin_left", 8)
+		inner_margin.add_theme_constant_override("margin_right", 10)
+		inner_margin.add_theme_constant_override("margin_top", 6)
+		inner_margin.add_theme_constant_override("margin_bottom", 6)
+		inner_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cbtn.add_child(inner_margin)
+
+		var inner_row := HBoxContainer.new()
+		inner_row.add_theme_constant_override("separation", 10)
+		inner_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		inner_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner_margin.add_child(inner_row)
+
+		var cc := CollectibleCard.new()
+		cc.set_card_width(66.0)
+		cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner_row.add_child(cc)
+		_card_visuals.append(cc)
+
+		var card_info_col := VBoxContainer.new()
+		card_info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card_info_col.alignment = BoxContainer.ALIGNMENT_CENTER
+		card_info_col.add_theme_constant_override("separation", 4)
+		card_info_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inner_row.add_child(card_info_col)
+
+		var top_row := HBoxContainer.new()
+		top_row.add_theme_constant_override("separation", 6)
+		top_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+		top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_info_col.add_child(top_row)
+
+		var key_pill := PanelContainer.new()
+		key_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		key_pill.add_theme_stylebox_override("panel", StreetRivalsTheme.make_keycap_style(6.0, 2.0))
+		top_row.add_child(key_pill)
+
+		var key_lbl := Label.new()
+		key_lbl.text = str(idx + 1)
+		key_lbl.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+		key_lbl.add_theme_font_size_override("font_size", 15)
+		key_lbl.add_theme_color_override("font_color", StreetRivalsTheme.GOLD)
+		key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		key_pill.add_child(key_lbl)
+
+		var title_lbl := Label.new()
+		title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title_lbl.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+		title_lbl.add_theme_font_size_override("font_size", 19)
+		title_lbl.add_theme_color_override("font_color", Color.WHITE)
+		title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		top_row.add_child(title_lbl)
+		_card_title_labels.append(title_lbl)
+
+		var status_lbl := Label.new()
+		status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		status_lbl.add_theme_font_override("font", StreetRivalsTheme.get_font())
+		status_lbl.add_theme_font_size_override("font_size", 14)
+		status_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM)
+		status_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_info_col.add_child(status_lbl)
+		_card_status_labels.append(status_lbl)
+		_card_last_ids.append("")
 
 	var bottom_panel := PanelContainer.new()
 	bottom_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_hud_plate_style(14.0, 6.0))
@@ -1830,9 +1902,21 @@ func _update_hud() -> void:
 		else:
 			state_tag = "PRONTO (%d/%d)" % [slot.uses_this_race, slot.card.max_uses_per_race]
 
-		btn.text = "[%d] %s ×%d\n%s" % [i + 1, slot.card.display_name.to_upper(), slot.stock_remaining, state_tag]
+		var sig: String = "%s:%d" % [slot.card.id, slot.stock_remaining]
+		if i < _card_visuals.size() and i < _card_last_ids.size():
+			if _card_last_ids[i] != sig:
+				_card_last_ids[i] = sig
+				_card_visuals[i].setup_card(slot.card, -1)
+			_card_visuals[i].set_dimmed(not usable)
+		if i < _card_title_labels.size():
+			_card_title_labels[i].text = "%s  ×%d" % [slot.card.display_name.to_upper(), slot.stock_remaining]
+			_card_title_labels[i].add_theme_color_override("font_color", slot.card.accent_color.lightened(0.2) if usable else Color(0.68, 0.72, 0.78, 0.9))
+		if i < _card_status_labels.size():
+			_card_status_labels[i].text = state_tag
+			_card_status_labels[i].add_theme_color_override("font_color", StreetRivalsTheme.GREEN if usable else StreetRivalsTheme.CREAM_DK)
+
 		btn.tooltip_text = slot.card.description
-		btn.modulate = slot.card.accent_color if usable else Color(0.55, 0.58, 0.62, 0.85)
+		btn.modulate = Color.WHITE if usable else Color(0.76, 0.78, 0.84, 0.92)
 
 	# Atualiza Minimapa 2D
 	if _minimap != null:

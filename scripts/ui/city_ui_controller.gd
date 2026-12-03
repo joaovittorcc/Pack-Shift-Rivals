@@ -210,9 +210,12 @@ func open_shop(shop_id: String = "shop_minibox", shop_title: String = "LOJA MINI
 		box.add_child(row)
 
 		var stripe := ColorRect.new()
-		stripe.custom_minimum_size = Vector2(8.0, 62.0)
+		stripe.custom_minimum_size = Vector2(8.0, 82.0)
 		stripe.color = pack.accent_color
 		row.add_child(stripe)
+
+		var preview_strip: Control = _build_pack_preview_cards(pack)
+		row.add_child(preview_strip)
 
 		var info := VBoxContainer.new()
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -242,6 +245,67 @@ func open_shop(shop_id: String = "shop_minibox", shop_title: String = "LOJA MINI
 		row.add_child(buy_btn)
 
 	_add_modal_footer_close("Sair da Loja (Esc)")
+
+
+func _build_pack_preview_cards(pack: PackData) -> Control:
+	var strip := HBoxContainer.new()
+	strip.add_theme_constant_override("separation", -14)
+	strip.alignment = BoxContainer.ALIGNMENT_CENTER
+	strip.custom_minimum_size = Vector2(138.0, 86.0)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var sample_cars: Array[CarData] = []
+	for car: CarData in GameState.catalog.cars_list:
+		if pack.allowed_classes.is_empty() or (car.car_class in pack.allowed_classes):
+			sample_cars.append(car)
+	# Prioriza uma mistura representativa (comum/raro/épico ou lendário do pool)
+	sample_cars.sort_custom(func(a: CarData, b: CarData) -> bool:
+		var ord := {"lendario": 4, "epico": 3, "raro": 2, "incomum": 1, "comum": 0}
+		return int(ord.get(a.rarity.to_lower(), 0)) > int(ord.get(b.rarity.to_lower(), 0))
+	)
+
+	var sample_cards: Array[CardData] = GameState.catalog.cards_list.duplicate()
+	sample_cards.sort_custom(func(a: CardData, b: CardData) -> bool:
+		var ord := {"lendario": 4, "epico": 3, "raro": 2, "incomum": 1, "comum": 0}
+		return int(ord.get(a.rarity.to_lower(), 0)) > int(ord.get(b.rarity.to_lower(), 0))
+	)
+
+	if pack.pack_kind == PackData.PackKind.CARDS:
+		var lim: int = mini(3, sample_cards.size())
+		for i: int in range(lim):
+			var cc := CollectibleCard.new()
+			cc.set_card_width(58.0)
+			cc.setup_card(sample_cards[i], -1)
+			strip.add_child(cc)
+	elif pack.pack_kind == PackData.PackKind.MIXED:
+		if not sample_cars.is_empty():
+			var c1 := CollectibleCard.new()
+			c1.set_card_width(58.0)
+			c1.setup_car(sample_cars[0], true, 1, false)
+			strip.add_child(c1)
+		for i: int in range(mini(2, sample_cards.size())):
+			var ct := CollectibleCard.new()
+			ct.set_card_width(58.0)
+			ct.setup_card(sample_cards[i], -1)
+			strip.add_child(ct)
+	else:
+		var pick_indices: Array[int] = [0, mini(2, sample_cars.size() - 1), mini(sample_cars.size() - 1, 5)]
+		var used: Array[String] = []
+		for pidx: int in pick_indices:
+			if pidx < 0 or pidx >= sample_cars.size():
+				continue
+			var car: CarData = sample_cars[pidx]
+			if car.id in used:
+				continue
+			used.append(car.id)
+			var cc := CollectibleCard.new()
+			cc.set_card_width(58.0)
+			cc.setup_car(car, true, 1, false)
+			strip.add_child(cc)
+			if used.size() >= 3:
+				break
+
+	return strip
 
 
 func _on_buy_pack(pack_id: String) -> void:
@@ -312,6 +376,7 @@ func _show_pack_reveal(result: Dictionary) -> void:
 
 	var best_rarity_sfx: String = "reveal_common"
 	var items: Array = result.get("items", [])
+	var reveal_idx: int = 0
 	for raw_item: Variant in items:
 		var item: Dictionary = raw_item as Dictionary
 		var rarity: String = str(item.get("rarity", "comum")).to_lower()
@@ -329,17 +394,29 @@ func _show_pack_reveal(result: Dictionary) -> void:
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		card_panel.add_child(row)
 
+		# Carta colecionável com animação de virada (flip reveal) e shader holo/dourado!
+		var col_card := CollectibleCard.new()
+		col_card.set_card_width(142.0)
+		if item.get("kind", "") == "car" and item.get("resource", null) is CarData:
+			var car_res_card: CarData = item["resource"] as CarData
+			col_card.setup_car(car_res_card, true, int(item.get("owned_count", 1)), false)
+			if bool(item.get("is_new", false)):
+				col_card.set_badge_text("★ NOVO!", Color(0.10, 0.36, 0.20, 0.96), StreetRivalsTheme.GREEN)
+		elif item.get("resource", null) is CardData:
+			var card_res_item: CardData = item["resource"] as CardData
+			col_card.setup_card(card_res_item, int(item.get("new_stock", 1)))
+		row.add_child(col_card)
+		var skip_anim: bool = DisplayServer.get_name() == "headless" or (GameState.settings != null and GameState.settings.auto_skip_animations)
+		if not skip_anim:
+			col_card.play_flip_reveal(float(reveal_idx) * 0.14, 0.44)
+		reveal_idx += 1
+
 		if item.get("kind", "") == "car" and item.get("resource", null) is CarData and DisplayServer.get_name() != "headless":
 			var car_res: CarData = item["resource"] as CarData
-			var vp_box: SubViewportContainer = CarMeshFactory.create_preview_viewport(car_res, Vector2i(210, 140))
+			var vp_box: SubViewportContainer = CarMeshFactory.create_preview_viewport(car_res, Vector2i(196, 146))
 			row.add_child(_wrap_preview_frame(vp_box, ContentCatalog.get_rarity_color(rarity)))
 			if vp_box.has_meta("turntable"):
 				_active_turntables.append(vp_box.get_meta("turntable") as Node3D)
-		else:
-			var swatch := ColorRect.new()
-			swatch.custom_minimum_size = Vector2(28.0, 64.0)
-			swatch.color = item.get("color", Color.WHITE)
-			row.add_child(swatch)
 
 		var info_col := VBoxContainer.new()
 		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -597,6 +674,12 @@ func open_album() -> void:
 		)
 		filter_row.add_child(fbtn)
 
+	var cars_grid := HFlowContainer.new()
+	cars_grid.add_theme_constant_override("h_separation", 14)
+	cars_grid.add_theme_constant_override("v_separation", 14)
+	cars_grid.alignment = FlowContainer.ALIGNMENT_CENTER
+	_modal_content.add_child(cars_grid)
+
 	for car: CarData in GameState.catalog.cars_list:
 		var owned: int = prof.get_car_count(car.id)
 		if _album_filter == "DESCOBERTOS" and owned <= 0:
@@ -614,66 +697,71 @@ func open_album() -> void:
 		if _album_filter == "RARO+" and not (car.rarity in ["raro", "epico", "lendario"]):
 			continue
 
-		var card_box := PanelContainer.new()
+		var slot_col := VBoxContainer.new()
+		slot_col.alignment = BoxContainer.ALIGNMENT_CENTER
+		slot_col.add_theme_constant_override("separation", 6)
+		slot_col.custom_minimum_size = Vector2(154.0, 248.0)
+		cars_grid.add_child(slot_col)
+
+		var cc := CollectibleCard.new()
+		cc.set_card_width(146.0)
+		cc.setup_car(car, owned > 0, owned, owned > 0 and prof.is_scanned(car.id))
 		if owned > 0:
-			card_box.add_theme_stylebox_override("panel", UIThemeFactory.make_rarity_card_style(car.rarity))
-		else:
-			card_box.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 12.0, 8.0))
-		_modal_content.add_child(card_box)
+			cc.set_interactive(true)
+			var cap_car_click: CarData = car
+			cc.card_clicked.connect(func(_id: String) -> void: open_car_inspect_3d(cap_car_click))
+		slot_col.add_child(cc)
 
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		card_box.add_child(row)
-
-		var sw := ColorRect.new()
-		sw.custom_minimum_size = Vector2(14.0, 44.0)
-		sw.color = car.body_color if owned > 0 else Color(0.22, 0.24, 0.28, 1.0)
-		row.add_child(sw)
-
-		var lbl := Label.new()
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if owned > 0:
-			var scan_txt: String = "ESCANEADO ✓" if prof.is_scanned(car.id) else "NÃO ESCANEADO"
-			lbl.text = "%s (×%d)  ·  Cl.%s  ·  %s  ·  [%s]  ·  V%.0f / A%.0f / C%.0f\n%s" % [
-				car.display_name, owned, car.get_class_label(), car.rarity.capitalize(),
-				scan_txt, car.max_speed, car.acceleration, car.handling, car.lore_tagline,
-			]
-			lbl.add_theme_color_override("font_color", ContentCatalog.get_rarity_color(car.rarity))
-			row.add_child(lbl)
+			var act_row := HBoxContainer.new()
+			act_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			act_row.add_theme_constant_override("separation", 4)
+			slot_col.add_child(act_row)
 
 			var inspect_btn := Button.new()
-			inspect_btn.text = "Ver 3D"
-			inspect_btn.custom_minimum_size = Vector2(88.0, 38.0)
+			inspect_btn.text = "3D"
+			inspect_btn.custom_minimum_size = Vector2(54.0, 28.0)
+			inspect_btn.add_theme_font_size_override("font_size", 12)
 			var captured_car: CarData = car
 			inspect_btn.pressed.connect(func() -> void: open_car_inspect_3d(captured_car))
-			row.add_child(inspect_btn)
+			act_row.add_child(inspect_btn)
+
 			if owned > 1:
 				var sell_btn := Button.new()
 				sell_btn.text = "Vender 1 (+%d)" % GameState.get_duplicate_sale_price(car)
+				sell_btn.tooltip_text = "Vender 1 cópia duplicada por %d moedas" % GameState.get_duplicate_sale_price(car)
+				sell_btn.custom_minimum_size = Vector2(104.0, 28.0)
+				sell_btn.add_theme_font_size_override("font_size", 11)
 				sell_btn.pressed.connect(func() -> void:
 					if _sell_duplicate_car(captured_car.id):
 						open_album()
 				)
-				row.add_child(sell_btn)
+				act_row.add_child(sell_btn)
 		else:
-			lbl.text = "???  ·  Classe %s  ·  %s  (encontre nos pacotes das lojas)" % [car.get_class_label(), car.rarity.capitalize()]
-			lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
-			row.add_child(lbl)
+			var lock_lbl := Label.new()
+			lock_lbl.text = "Em pacotes"
+			lock_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lock_lbl.custom_minimum_size = Vector2(0.0, 28.0)
+			lock_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lock_lbl.add_theme_font_size_override("font_size", 11)
+			lock_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
+			slot_col.add_child(lock_lbl)
 
-	_modal_content.add_child(_make_section_heading("ESTOQUE DE CARTAS CONSUMÍVEIS", StreetRivalsTheme.GOLD))
+	_modal_content.add_child(_make_section_heading("ESTOQUE DE CARTAS TÁTICAS CONSUMÍVEIS", StreetRivalsTheme.GOLD))
+
+	var tactics_grid := HFlowContainer.new()
+	tactics_grid.add_theme_constant_override("h_separation", 12)
+	tactics_grid.add_theme_constant_override("v_separation", 12)
+	tactics_grid.alignment = FlowContainer.ALIGNMENT_CENTER
+	_modal_content.add_child(tactics_grid)
 
 	for card: CardData in GameState.catalog.cards_list:
 		var qty: int = prof.get_card_count(card.id)
-		var cpanel := PanelContainer.new()
-		cpanel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 12.0, 7.0))
-		_modal_content.add_child(cpanel)
-		var lbl := Label.new()
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.text = "• %s ×%d  (Cl.%s · máx. %dx) — %s" % [card.display_name, qty, card.card_class, card.max_uses_per_race, card.description]
-		lbl.add_theme_color_override("font_color", card.accent_color if qty > 0 else StreetRivalsTheme.CREAM_DK)
-		cpanel.add_child(lbl)
+		var cc_t := CollectibleCard.new()
+		cc_t.set_card_width(132.0)
+		cc_t.setup_card(card, qty)
+		cc_t.set_dimmed(qty <= 0)
+		tactics_grid.add_child(cc_t)
 
 	_add_modal_footer_close("Fechar Álbum (Esc)")
 
@@ -691,20 +779,39 @@ func _sell_duplicate_car(car_id: String) -> bool:
 func open_car_inspect_3d(car: CarData) -> void:
 	if car == null:
 		return
-	_open_modal("INSPEÇÃO 3D — %s" % car.display_name.to_upper())
+	var title_name: String = ("%s +" % car.display_name) if car.is_plus else car.display_name
+	_open_modal("INSPEÇÃO 3D — %s" % title_name.to_upper())
 
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", UIThemeFactory.make_rarity_card_style(car.rarity))
 	_modal_content.add_child(card)
 
+	var showcase := HBoxContainer.new()
+	showcase.add_theme_constant_override("separation", 20)
+	showcase.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(showcase)
+
+	# Lado esquerdo: Carta colecionável em destaque (com brilho holo/dourado vivo!)
+	var card_center := CenterContainer.new()
+	showcase.add_child(card_center)
+	var hero_card := CollectibleCard.new()
+	hero_card.set_card_width(204.0)
+	var owned_cnt: int = GameState.profile.get_car_count(car.id) if GameState != null and GameState.profile != null else 1
+	var is_sc: bool = GameState.profile.is_scanned(car.id) if GameState != null and GameState.profile != null else false
+	hero_card.setup_car(car, true, maxi(1, owned_cnt), is_sc)
+	hero_card.set_interactive(true)
+	card_center.add_child(hero_card)
+
+	# Lado direito: Miniatura 3D giratória + ficha técnica completa
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
-	card.add_child(vbox)
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 10)
+	showcase.add_child(vbox)
 
 	if DisplayServer.get_name() != "headless":
 		var center := CenterContainer.new()
 		vbox.add_child(center)
-		var vp_box: SubViewportContainer = CarMeshFactory.create_preview_viewport(car, Vector2i(420, 225))
+		var vp_box: SubViewportContainer = CarMeshFactory.create_preview_viewport(car, Vector2i(390, 215))
 		center.add_child(_wrap_preview_frame(vp_box, ContentCatalog.get_rarity_color(car.rarity)))
 		if vp_box.has_meta("turntable"):
 			_active_turntables.append(vp_box.get_meta("turntable") as Node3D)
@@ -713,7 +820,7 @@ func open_car_inspect_3d(car: CarData) -> void:
 	badge.text = "CLASSE %s  ·  %s  ·  %s" % [
 		car.get_class_label(),
 		car.rarity.to_upper(),
-		"ESCANEADO ✓" if GameState.profile.is_scanned(car.id) else "AGUARDANDO SCAN",
+		"ESCANEADO ✓" if is_sc else "AGUARDANDO SCAN",
 	]
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.add_theme_font_override("font", StreetRivalsTheme.get_display_font())

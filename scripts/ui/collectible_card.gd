@@ -62,16 +62,16 @@ func _ensure_ui() -> void:
 	_card_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_visual_root.add_child(_card_rect)
 
-	# Badge superior direito (ex.: "×2", "NOVO!", "✓")
+	# Badge superior direito (ex.: "×2", "NOVO!")
 	_badge_panel = PanelContainer.new()
 	_badge_panel.visible = false
 	_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badge_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_badge_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_badge_panel.offset_left = -64.0
+	_badge_panel.offset_left = -36.0
 	_badge_panel.offset_right = 4.0
 	_badge_panel.offset_top = -6.0
-	_badge_panel.offset_bottom = 20.0
+	_badge_panel.offset_bottom = 18.0
 	_visual_root.add_child(_badge_panel)
 
 	_badge_label = Label.new()
@@ -81,15 +81,15 @@ func _ensure_ui() -> void:
 	_badge_label.add_theme_color_override("font_color", Color.WHITE)
 	_badge_panel.add_child(_badge_label)
 
-	# Badge inferior opcional (ex.: "ESCANEADO", "EQUIPADO")
+	# Badge discreto superior esquerdo ("✓") para escaneado — nunca cobre as barras de status da carta!
 	_sub_pill_panel = PanelContainer.new()
 	_sub_pill_panel.visible = false
 	_sub_pill_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sub_pill_panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_sub_pill_panel.offset_left = 10.0
-	_sub_pill_panel.offset_right = -10.0
-	_sub_pill_panel.offset_top = -26.0
-	_sub_pill_panel.offset_bottom = -4.0
+	_sub_pill_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_sub_pill_panel.offset_left = -4.0
+	_sub_pill_panel.offset_right = 24.0
+	_sub_pill_panel.offset_top = -6.0
+	_sub_pill_panel.offset_bottom = 18.0
 	_visual_root.add_child(_sub_pill_panel)
 
 	_sub_pill_label = Label.new()
@@ -165,11 +165,12 @@ func setup_car(car: CarData, discovered: bool = true, count: int = 1, scanned: b
 		else:
 			clear_badge()
 		if scanned:
-			set_sub_pill("✓ ESCANEADO", Color(0.08, 0.34, 0.20, 0.94), Color(0.28, 0.94, 0.56, 1.0))
+			set_sub_pill("✓", Color(0.08, 0.36, 0.20, 0.96), Color(0.28, 0.94, 0.56, 1.0))
 		else:
 			clear_sub_pill()
 
-	tooltip_text = "%s (Cl.%s · %s)" % [car.get_display_label(), car.car_class, _rarity_label_pt(_rarity)] if discovered else "Miniatura não descoberta (Cl.%s · %s)" % [car.car_class, _rarity_label_pt(_rarity)]
+	var disp_name: String = ("%s +" % car.display_name) if car.is_plus else car.display_name
+	tooltip_text = "%s (Cl.%s · %s)" % [disp_name, car.get_class_label(), _rarity_label_pt(_rarity)] if discovered else "Miniatura não descoberta (Cl.%s · %s)" % [car.get_class_label(), _rarity_label_pt(_rarity)]
 	_refresh_visual()
 
 

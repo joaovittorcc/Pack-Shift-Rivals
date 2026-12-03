@@ -1617,14 +1617,52 @@ func _populate_page_collection() -> void:
 		if _collection_filter == "RARO+" and not (car.rarity in ["raro", "epico", "lendario"]):
 			continue
 
+		var panel := PanelContainer.new()
+		if owned > 0:
+			panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_rarity_card_style(car.rarity, 10.0, 8.0))
+		else:
+			panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 10.0, 8.0))
+		_subpage_content.add_child(panel)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		panel.add_child(row)
+
+		var cc := CollectibleCard.new()
+		cc.set_card_width(66.0)
+		cc.setup_car(car, owned > 0, owned, owned > 0 and prof.is_scanned(car.id))
+		if owned > 0:
+			cc.set_interactive(true)
+			var cap_car_click: CarData = car
+			cc.card_clicked.connect(func(_id: String) -> void:
+				close_overlay()
+				inspect_car_3d_requested.emit(cap_car_click)
+			)
+		row.add_child(cc)
+
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 4)
+		row.add_child(col)
+
 		if owned > 0:
 			var scan_s: String = "Escaneado ✓" if prof.is_scanned(car.id) else "Aguardando Scanner"
-			var card: VBoxContainer = _add_phone_card(
-				"%s (×%d) · Cl.%s" % [car.display_name, owned, car.get_class_label()],
-				"%s · %s · V%.0f/A%.0f/C%.0f" % [car.rarity.capitalize(), scan_s, car.max_speed, car.acceleration, car.handling],
-				ContentCatalog.get_rarity_color(car.rarity),
-				car.rarity
-			)
+			var t_lbl := Label.new()
+			t_lbl.text = "%s (×%d) · Cl.%s" % [car.display_name, owned, car.get_class_label()]
+			t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			t_lbl.add_theme_font_override("font", StreetRivalsTheme.get_font())
+			t_lbl.add_theme_font_size_override("font_size", 15)
+			t_lbl.add_theme_color_override("font_color", ContentCatalog.get_rarity_color(car.rarity))
+			col.add_child(t_lbl)
+
+			var b_lbl := Label.new()
+			b_lbl.text = "%s · %s\nV%.0f / A%.0f / C%.0f" % [car.rarity.capitalize(), scan_s, car.max_speed, car.acceleration, car.handling]
+			b_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b_lbl.add_theme_font_size_override("font_size", 12)
+			b_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM)
+			col.add_child(b_lbl)
+
 			var btn_3d := Button.new()
 			btn_3d.text = "Inspecionar 3D"
 			var cap_car: CarData = car
@@ -1632,14 +1670,27 @@ func _populate_page_collection() -> void:
 				close_overlay()
 				inspect_car_3d_requested.emit(cap_car)
 			)
-			card.add_child(btn_3d)
+			col.add_child(btn_3d)
 			if owned > 1:
 				var sell_btn := Button.new()
 				sell_btn.text = "Vender 1 cópia (+%d moedas)" % GameState.get_duplicate_sale_price(car)
 				sell_btn.pressed.connect(func() -> void: sell_duplicate_car_requested.emit(cap_car.id))
-				card.add_child(sell_btn)
+				col.add_child(sell_btn)
 		else:
-			_add_phone_card("??? · Classe %s" % car.get_class_label(), "Raridade: %s (encontre nos pacotes)" % car.rarity.capitalize(), StreetRivalsTheme.CREAM_DK)
+			var t_lbl := Label.new()
+			t_lbl.text = "??? · Classe %s" % car.get_class_label()
+			t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			t_lbl.add_theme_font_override("font", StreetRivalsTheme.get_font())
+			t_lbl.add_theme_font_size_override("font_size", 15)
+			t_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
+			col.add_child(t_lbl)
+
+			var b_lbl := Label.new()
+			b_lbl.text = "Raridade: %s\nEncontre nos pacotes das lojas" % car.rarity.capitalize()
+			b_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			b_lbl.add_theme_font_size_override("font_size", 12)
+			b_lbl.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
+			col.add_child(b_lbl)
 
 
 func _add_phone_card(title: String, body: String, accent: Color, rarity: String = "") -> VBoxContainer:
@@ -1914,10 +1965,16 @@ func _rebuild_backpack_view() -> void:
 			row.alignment = BoxContainer.ALIGNMENT_CENTER
 			row_panel.add_child(row)
 
-			var swatch := ColorRect.new()
-			swatch.custom_minimum_size = Vector2(14.0, 44.0)
-			swatch.color = car.body_color
-			row.add_child(swatch)
+			var cc_car := CollectibleCard.new()
+			cc_car.set_card_width(64.0)
+			cc_car.setup_car(car, true, qty, prof.is_scanned(car.id))
+			cc_car.set_interactive(true)
+			var cap_car_card: CarData = car
+			cc_car.card_clicked.connect(func(_id: String) -> void:
+				close_overlay()
+				inspect_car_3d_requested.emit(cap_car_card)
+			)
+			row.add_child(cc_car)
 
 			var lbl := Label.new()
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1949,17 +2006,18 @@ func _rebuild_backpack_view() -> void:
 				continue
 			shown_count += 1
 			var row_panel := PanelContainer.new()
-			row_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_card_style(false, 14.0, 10.0))
+			row_panel.add_theme_stylebox_override("panel", StreetRivalsTheme.make_rarity_card_style(card.rarity, 14.0, 10.0))
 			_backpack_content.add_child(row_panel)
 
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 12)
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
 			row_panel.add_child(row)
 
-			var sw := ColorRect.new()
-			sw.custom_minimum_size = Vector2(10.0, 40.0)
-			sw.color = card.accent_color
-			row.add_child(sw)
+			var cc_tac := CollectibleCard.new()
+			cc_tac.set_card_width(64.0)
+			cc_tac.setup_card(card, qty)
+			row.add_child(cc_tac)
 
 			var lbl := Label.new()
 			lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
