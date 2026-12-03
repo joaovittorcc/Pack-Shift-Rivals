@@ -18,7 +18,6 @@ const COL_MUTED := Color(0.72, 0.74, 0.78, 1.0)
 const COL_RED := Color(1.0, 0.28, 0.28, 1.0)
 const COL_GREEN := Color(0.22, 0.88, 0.44, 1.0)
 
-static var _tex_cache: Dictionary = {}
 static var _cursors_applied: bool = false
 
 
@@ -35,17 +34,12 @@ static func apply_custom_cursors() -> void:
 
 
 static func get_tex(filename: String) -> Texture2D:
-	if _tex_cache.has(filename):
-		return _tex_cache[filename] as Texture2D
 	var street_tex: Texture2D = StreetRivalsTheme.get_tex(filename)
 	if street_tex != null:
-		_tex_cache[filename] = street_tex
 		return street_tex
 	var fallback_path: String = LEGACY_ASSET_DIR + filename
 	if ResourceLoader.exists(fallback_path):
-		var loaded: Texture2D = load(fallback_path) as Texture2D
-		_tex_cache[filename] = loaded
-		return loaded
+		return ResourceLoader.load(fallback_path) as Texture2D
 	return null
 
 

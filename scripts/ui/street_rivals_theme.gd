@@ -26,7 +26,6 @@ static var _font_display: Font = null
 static var _font_ui: Font = null
 static var _font_body: Font = null
 static var _font_body_italic: Font = null
-static var _tex_cache: Dictionary = {}
 
 
 static func _load_font_file(filename: String, fallback_weight: int = 700, skew: bool = false) -> Font:
@@ -72,13 +71,9 @@ static func get_body_italic_font() -> Font:
 
 
 static func get_tex(filename: String) -> Texture2D:
-	if _tex_cache.has(filename):
-		return _tex_cache[filename] as Texture2D
 	var path: String = ASSET_DIR + filename
 	if ResourceLoader.exists(path):
-		var tex: Texture2D = load(path) as Texture2D
-		_tex_cache[filename] = tex
-		return tex
+		return ResourceLoader.load(path) as Texture2D
 	return null
 
 
@@ -166,7 +161,7 @@ static func make_modal_style(pad_x: float = 20.0, pad_y: float = 16.0) -> StyleB
 
 
 static func make_keycap_style(pad_x: float = 8.0, pad_y: float = 2.0) -> StyleBox:
-	return make_ninepatch_box("panel_keycap_9patch.png", 10.0, pad_x, pad_y, GOLD)
+	return make_ninepatch_box("panel_keycap_9patch.png", 7.0, pad_x, pad_y, GOLD)
 
 
 static func make_rarity_card_style(rarity: String, pad_x: float = 14.0, pad_y: float = 12.0) -> StyleBox:

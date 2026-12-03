@@ -198,11 +198,14 @@ static func _build_procedural_fallback(root: Node3D, style: CarData.BodyStyle, b
 static func create_preview_viewport(car: CarData, viewport_size: Vector2i = Vector2i(220, 150)) -> SubViewportContainer:
 	var container := SubViewportContainer.new()
 	container.custom_minimum_size = Vector2(viewport_size.x, viewport_size.y)
+	container.size = Vector2(viewport_size.x, viewport_size.y)
 	container.stretch = true
 
 	var vp := SubViewport.new()
 	vp.size = viewport_size
 	vp.own_world_3d = true
+	vp.world_3d = World3D.new()
+	vp.msaa_3d = Viewport.MSAA_4X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.transparent_bg = false
 	container.add_child(vp)
@@ -212,56 +215,60 @@ static func create_preview_viewport(car: CarData, viewport_size: Vector2i = Vect
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.08, 0.11, 0.17, 1.0)
+	env.background_color = Color(0.055, 0.06, 0.085, 1.0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.82, 0.95, 1.0)
-	env.ambient_light_energy = 0.75
+	env.ambient_light_color = Color(0.84, 0.88, 0.96, 1.0)
+	env.ambient_light_energy = 0.95
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	var we := WorldEnvironment.new()
 	we.environment = env
 	world_root.add_child(we)
 
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-42.0, 35.0, 0.0)
-	light.light_energy = 1.4
-	world_root.add_child(light)
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-40.0, 38.0, 0.0)
+	key_light.light_color = Color(1.0, 0.96, 0.90, 1.0)
+	key_light.light_energy = 1.65
+	world_root.add_child(key_light)
 
+	var fill_light := DirectionalLight3D.new()
+	fill_light.rotation_degrees = Vector3(-22.0, -135.0, 0.0)
 	var is_plus: bool = car != null and car.is_plus
-	if is_plus:
-		# Luz de recorte quente no preview 3D para destacar o perolado e o verniz clearcoat dos carros "+".
-		var rim_light := DirectionalLight3D.new()
-		rim_light.rotation_degrees = Vector3(-24.0, -140.0, 0.0)
-		rim_light.light_color = Color(1.0, 0.92, 0.78, 1.0)
-		rim_light.light_energy = 0.95
-		world_root.add_child(rim_light)
+	fill_light.light_color = Color(1.0, 0.90, 0.72, 1.0) if is_plus else Color(0.75, 0.86, 1.0, 1.0)
+	fill_light.light_energy = 1.05 if is_plus else 0.72
+	world_root.add_child(fill_light)
 
 	var platform := MeshInstance3D.new()
 	var disc := CylinderMesh.new()
-	disc.top_radius = 2.1
-	disc.bottom_radius = 2.25
+	disc.top_radius = 2.05
+	disc.bottom_radius = 2.22
 	disc.height = 0.16
 	platform.mesh = disc
 	platform.position = Vector3(0.0, -0.08, 0.0)
 	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.16, 0.22, 0.3, 1.0)
+	pmat.albedo_color = Color(0.11, 0.12, 0.16, 1.0)
+	pmat.metallic = 0.22
+	pmat.roughness = 0.74
 	pmat.emission_enabled = true
-	pmat.emission = (car.trim_color * 0.34 if is_plus else ContentCatalog.get_rarity_color(car.rarity if car != null else "comum") * 0.22)
+	pmat.emission = (car.trim_color * 0.32 if is_plus else ContentCatalog.get_rarity_color(car.rarity if car != null else "comum") * 0.24)
 	platform.material_override = pmat
 	world_root.add_child(platform)
 
 	var turntable := Node3D.new()
 	turntable.name = "Turntable"
+	turntable.rotation.y = deg_to_rad(28.0)
 	world_root.add_child(turntable)
 	var car_visual: Node3D = build_car_visual(car, false, false)["root"]
 	turntable.add_child(car_visual)
 
 	var cam := Camera3D.new()
-	cam.fov = 38.0
-	cam.position = Vector3(3.6, 2.3, 4.0)
+	cam.fov = 36.0
+	var cam_pos := Vector3(3.35, 2.05, 3.85)
+	var target := Vector3(0.0, 0.42, 0.0)
+	# Transform explícito (Basis.looking_at) funciona ANTES de entrar na SceneTree!
+	cam.transform = Transform3D(Basis.looking_at((target - cam_pos).normalized(), Vector3.UP), cam_pos)
+	cam.current = true
 	world_root.add_child(cam)
-	cam.look_at(Vector3(0.0, 0.45, 0.0), Vector3.UP)
-	cam.make_current()
 
-	# Armazena referência para o chamador girar o carro se desejar
 	container.set_meta("turntable", turntable)
 	return container
 

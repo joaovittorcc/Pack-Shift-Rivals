@@ -620,7 +620,7 @@ func _build_exploration_hud() -> void:
 
 	var coin_wrap := Control.new()
 	coin_wrap.custom_minimum_size = Vector2(48.0, 48.0)
-	coin_wrap.z_index = 2
+	coin_wrap.z_index = 1
 	coin_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bal_group.add_child(coin_wrap)
 
@@ -790,13 +790,15 @@ func _build_phone_overlay() -> void:
 	)
 	add_child(_phone_backdrop)
 
-	# Smartphone ancorado à direita sem encostar na placa MOEDAS
+	# Smartphone ancorado à direita com folga limpa abaixo da placa MOEDAS
+	_phone_backdrop.z_index = 8
 	_phone_container = Control.new()
 	_phone_container.name = "PhoneOverlay"
+	_phone_container.z_index = 10
 	_phone_container.anchor_left = 1.0
 	_phone_container.anchor_right = 1.0
-	_phone_container.anchor_top = 0.09
-	_phone_container.anchor_bottom = 0.965
+	_phone_container.anchor_top = 0.115
+	_phone_container.anchor_bottom = 0.97
 	_phone_container.offset_left = -396.0
 	_phone_container.offset_right = -24.0
 	_phone_container.offset_top = 0.0
@@ -934,17 +936,17 @@ func _build_phone_home_screen() -> void:
 
 	# Cabeçalho com o logo PACK SHIFT RIVALS (coroa + inclinado) sobre o papel de parede com skyline e risco vermelho
 	var header_box := CenterContainer.new()
-	header_box.custom_minimum_size = Vector2(0.0, 96.0)
+	header_box.custom_minimum_size = Vector2(0.0, 84.0)
 	header_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_home_view.add_child(header_box)
 
-	var logo_tr := StreetRivalsTheme.make_icon("logo_street_rivals.png", Vector2(226.0, 94.0))
+	var logo_tr := StreetRivalsTheme.make_icon("logo_street_rivals.png", Vector2(208.0, 84.0))
 	header_box.add_child(logo_tr)
 
 	# Cartão horizontal de AGENDA em destaque (moldura metálica + detalhe vermelho)
 	var agenda_btn := Button.new()
 	agenda_btn.name = "AgendaCard"
-	agenda_btn.custom_minimum_size = Vector2(0.0, 92.0)
+	agenda_btn.custom_minimum_size = Vector2(0.0, 86.0)
 	agenda_btn.add_theme_stylebox_override("normal", StreetRivalsTheme.make_agenda_style(12.0, 8.0))
 	agenda_btn.add_theme_stylebox_override("hover", StreetRivalsTheme.make_card_style(true, 12.0, 8.0))
 	agenda_btn.add_theme_stylebox_override("focus", StreetRivalsTheme.make_card_style(true, 12.0, 8.0))
@@ -1786,6 +1788,7 @@ func _wire_button_juice(btn: Button, hover_scale: float = 1.04, press_scale: flo
 func _build_backpack_overlay() -> void:
 	_backpack_overlay = ColorRect.new()
 	_backpack_overlay.name = "InventoryOverlay"
+	_backpack_overlay.z_index = 12
 	_backpack_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_backpack_overlay.color = Color(0.015, 0.02, 0.035, 0.68)
 	_backpack_overlay.visible = false
@@ -1986,6 +1989,7 @@ func _rebuild_backpack_view() -> void:
 func _build_map_overlay() -> void:
 	_map_overlay = ColorRect.new()
 	_map_overlay.name = "MapOverlay"
+	_map_overlay.z_index = 12
 	_map_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_map_overlay.color = Color(0.015, 0.02, 0.035, 0.72)
 	_map_overlay.visible = false
@@ -2158,11 +2162,13 @@ func _select_map_poi_by_name(query: String) -> void:
 
 func _make_keycap(key_text: String, font_size: int = 14) -> PanelContainer:
 	var pc := PanelContainer.new()
-	pc.add_theme_stylebox_override("panel", StreetRivalsTheme.make_keycap_style(8.0, 2.0))
+	pc.custom_minimum_size = Vector2(28.0, 22.0)
+	pc.add_theme_stylebox_override("panel", StreetRivalsTheme.make_keycap_style(7.0, 1.0))
 	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var lbl := Label.new()
 	lbl.text = key_text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", StreetRivalsTheme.GOLD)
