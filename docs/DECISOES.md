@@ -116,3 +116,15 @@ Aprovado pelo criador:
 - **Tipografia oficial da HUD:** família **Barlow Condensed** (títulos/HUD/botões em itálico esportivo) e **Barlow** (textos de leitura), licença **SIL OFL 1.1** em `assets/fonts/`.
 - **Kit de arte próprio (`assets/ui/street/`):** 58 PNGs em RGBA (alfa real, sem halo) cobrindo 9-patches, botões, modais, cartas por raridade, barras de atributo, anel circular do minimapa com selo `N`, moldura/wallpaper do celular, logo com coroa e skyline, ícones da HUD/celular, badges de POI e cursores.
 - **Prévia 3D corrigida:** `CarMeshFactory.create_preview_viewport()` passou a orientar a câmera com `Basis.looking_at` antes de entrar na árvore, corrigindo a prévia 3D vazia na revelação de pacotes e inspeção de carros.
+
+## 2026-12-03 — Cidade: luz e vilões
+
+- Criador aprovou o pacote de luz da cidade: vinheta suave, névoa de distância, asfalto molhado com reflexo à noite e mais postes acesos. Sem perda relevante de FPS (~2%).
+- Casa dos vilões: garagem clandestina num canto meio escondido do mapa, visível de longe. Primeiro só imagens (Gemini) até aprovação. Local sugerido: canto nordeste, atrás do Posto Octane `[PROPOSTA]`.
+
+
+## 2026-12-03 — Coleção Oficial de 26 Cartas Colecionáveis + Integração na UI
+
+- **Identidade visual das cartas (`assets/ui/cards/`):** todas as **26 cartas** (6 táticas + 20 carrinhos) seguem formato vertical **5:7 (`1000×1400` RGBA)** com alfa real nos cantos chanfrados, tipografia OFL **Barlow Condensed / Barlow** em português e zero marcas reais.
+- **Hierarquia por tipo e raridade:** molduras distintas para **Miniaturas** vs **Cartas Táticas** nas 5 raridades (`Comum`, `Incomum`, `Raro`, `Épico` holográfico, `Lendário` ouro campeão), acabamento especial iridescente com selo `EDIÇÃO +` nas 4 variantes `+` e verso oficial com o logo **PACK SHIFT RIVALS**.
+- **Componente único + shader vivo:** `CollectibleCard` (`scripts/ui/collectible_card.gd`) + `card_holo_foil.gdshader` (`assets/shaders/ui/`) integrados nas 7 telas do jogo (revelação de pacotes com flip, álbum, mochila, inspeção 3D lado a lado, lojas, celular > coleção e HUD de corrida).
