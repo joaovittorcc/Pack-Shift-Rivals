@@ -19,6 +19,7 @@ var _player_yaw: float = PI
 var _roads: Array[PackedVector2Array] = []
 var _blocks: Array[Rect2] = []
 var _pois: Array[Dictionary] = []
+var _poi_textures: Dictionary = {}
 var _dragging: bool = false
 var _drag_moved: bool = false
 
@@ -26,6 +27,10 @@ var _drag_moved: bool = false
 func _ready() -> void:
 	clip_contents = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	for icon_name: String in ["poi_home.png", "poi_shop.png", "poi_race.png", "poi_bar.png", "poi_rival.png", "poi_landmark.png"]:
+		var tex: Texture2D = StreetRivalsTheme.get_tex(icon_name)
+		if tex != null:
+			_poi_textures[icon_name] = tex
 
 
 func configure_from_manifest(manifest: Dictionary, gps_destinations: Array[Dictionary]) -> void:
@@ -225,7 +230,8 @@ func _draw() -> void:
 			continue
 		var is_sel: bool = (str(poi["id"]) == selected_poi_id)
 		var col: Color = poi["color"]
-		var tex: Texture2D = StreetRivalsTheme.get_tex(str(poi.get("icon", "")))
+		var icon_key: String = str(poi.get("icon", ""))
+		var tex: Texture2D = _poi_textures.get(icon_key, null) as Texture2D
 		var sz: float = icon_sz + (5.0 if is_sel else 0.0)
 
 		if is_sel:
