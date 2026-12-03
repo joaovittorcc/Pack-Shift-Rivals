@@ -7,8 +7,7 @@ extends Control
 
 signal load_failed(reason: String)
 
-const MODAL_PATCH := "res://assets/ui/main_menu/modal_panel_9patch.png"
-const FONT_PIXEL := "res://assets/ui/main_menu/rivals_pixel_font.fnt"
+const MODAL_PATCH := "res://assets/ui/street/panel_modal_9patch.png"
 
 const ESSENTIAL_CITY_PRELOADS: Array[String] = [
 	"res://assets/models/city/cidade_v3.glb",
@@ -49,9 +48,10 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
+	theme = StreetRivalsTheme.create_theme()
 	var dim := ColorRect.new()
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.08, 0.05, 0.07, 0.96)
+	dim.color = Color(0.04, 0.045, 0.06, 0.96)
 	add_child(dim)
 
 	var center := CenterContainer.new()
@@ -59,22 +59,22 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var frame := NinePatchRect.new()
-	frame.custom_minimum_size = Vector2(560.0, 270.0)
-	frame.patch_margin_left = 24
-	frame.patch_margin_right = 24
-	frame.patch_margin_top = 24
-	frame.patch_margin_bottom = 24
-	frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	frame.custom_minimum_size = Vector2(580.0, 290.0)
+	frame.patch_margin_left = 28
+	frame.patch_margin_right = 28
+	frame.patch_margin_top = 28
+	frame.patch_margin_bottom = 28
+	frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if ResourceLoader.exists(MODAL_PATCH):
 		frame.texture = load(MODAL_PATCH) as Texture2D
 	center.add_child(frame)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 32)
-	margin.add_theme_constant_override("margin_right", 32)
-	margin.add_theme_constant_override("margin_top", 26)
-	margin.add_theme_constant_override("margin_bottom", 26)
+	margin.add_theme_constant_override("margin_left", 36)
+	margin.add_theme_constant_override("margin_right", 36)
+	margin.add_theme_constant_override("margin_top", 28)
+	margin.add_theme_constant_override("margin_bottom", 28)
 	frame.add_child(margin)
 
 	var vbox := VBoxContainer.new()
@@ -82,19 +82,14 @@ func _build_ui() -> void:
 	vbox.add_theme_constant_override("separation", 14)
 	margin.add_child(vbox)
 
-	var px_font: Font = load(FONT_PIXEL) as Font if ResourceLoader.exists(FONT_PIXEL) else null
-
 	_status_label = Label.new()
 	_status_label.text = "CARREGANDO CIDADE..."
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if px_font != null:
-		_status_label.add_theme_font_override("font", px_font)
-	_status_label.add_theme_font_size_override("font_size", 22)
-	_status_label.add_theme_color_override("font_color", Color(1.0, 0.87, 0.42, 1.0))
+	StreetRivalsTheme.apply_title_style(_status_label, 28, StreetRivalsTheme.GOLD)
 	vbox.add_child(_status_label)
 
 	var bar_wrap := Control.new()
-	bar_wrap.custom_minimum_size = Vector2(460.0, 22.0)
+	bar_wrap.custom_minimum_size = Vector2(480.0, 24.0)
 	vbox.add_child(bar_wrap)
 
 	_progress_bar = ProgressBar.new()
@@ -103,30 +98,23 @@ func _build_ui() -> void:
 	_progress_bar.max_value = 100.0
 	_progress_bar.value = 0.0
 	_progress_bar.show_percentage = false
-	var bg_sb := StyleBoxFlat.new()
-	bg_sb.bg_color = Color(0.14, 0.09, 0.11, 1.0)
-	bg_sb.border_color = Color(0.92, 0.70, 0.26, 1.0)
-	bg_sb.set_border_width_all(2)
-	var fill_sb := StyleBoxFlat.new()
-	fill_sb.bg_color = Color(0.84, 0.21, 0.16, 1.0)
-	_progress_bar.add_theme_stylebox_override("background", bg_sb)
-	_progress_bar.add_theme_stylebox_override("fill", fill_sb)
+	_progress_bar.add_theme_stylebox_override("background", StreetRivalsTheme.make_bar_bg_style())
+	_progress_bar.add_theme_stylebox_override("fill", StreetRivalsTheme.make_bar_fill_style("red"))
 	bar_wrap.add_child(_progress_bar)
 
 	_pulse_bar = ColorRect.new()
-	_pulse_bar.color = Color(1.0, 0.85, 0.38, 0.72)
+	_pulse_bar.color = Color(1.0, 0.84, 0.28, 0.72)
 	_pulse_bar.size = Vector2(76.0, 14.0)
-	_pulse_bar.position = Vector2(4.0, 4.0)
+	_pulse_bar.position = Vector2(4.0, 5.0)
 	_pulse_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_wrap.add_child(_pulse_bar)
 
 	_percent_label = Label.new()
 	_percent_label.text = "0%"
 	_percent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if px_font != null:
-		_percent_label.add_theme_font_override("font", px_font)
-	_percent_label.add_theme_font_size_override("font_size", 16)
-	_percent_label.add_theme_color_override("font_color", Color(0.96, 0.92, 0.84, 1.0))
+	_percent_label.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	_percent_label.add_theme_font_size_override("font_size", 20)
+	_percent_label.add_theme_color_override("font_color", Color.WHITE)
 	vbox.add_child(_percent_label)
 
 	_tip_label = Label.new()
@@ -134,7 +122,7 @@ func _build_ui() -> void:
 	_tip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tip_label.add_theme_font_size_override("font_size", 14)
-	_tip_label.add_theme_color_override("font_color", Color(0.86, 0.80, 0.72, 1.0))
+	_tip_label.add_theme_color_override("font_color", StreetRivalsTheme.CREAM_DK)
 	vbox.add_child(_tip_label)
 
 	_error_box = VBoxContainer.new()

@@ -5,7 +5,7 @@ extends Control
 ## EXCLUSIVAMENTE durante hover ou foco de teclado/controle (120–180 ms),
 ## com opacidade suave, pequeno deslocamento horizontal e ondulação discreta.
 
-const TEX_FLAG := "res://assets/ui/main_menu/hover_flag_pixel.png"
+const TEX_FLAG := "res://assets/ui/street/hover_flag_street.png"
 const SHADER_WAVE := "res://assets/shaders/menu/hover_flag_wave.gdshader"
 
 @export var show_duration_sec: float = 0.15
@@ -25,7 +25,7 @@ func _ready() -> void:
 
 	_tex_rect = TextureRect.new()
 	_tex_rect.name = "FlagSprite"
-	_tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE

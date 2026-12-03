@@ -12,16 +12,16 @@ extends Control
 
 const ART_ASPECT: float = 1280.0 / 720.0
 const TEX_OCCLUDERS := "res://assets/ui/main_menu/oval_track_occluders.png"
-const TEX_LOGO_OFFICIAL := "res://assets/ui/main_menu/logo_oficial.png"
-const TEX_LOGO_FRAME := "res://assets/ui/main_menu/logo_frame_9patch.png"
-const TEX_MODAL_FRAME := "res://assets/ui/main_menu/modal_panel_9patch.png"
-const TEX_CHECKER_TOP := "res://assets/ui/main_menu/sidebar_checker_top.png"
-const TEX_CHECKER_BOT := "res://assets/ui/main_menu/sidebar_checker_bottom.png"
-const FONT_PIXEL := "res://assets/ui/main_menu/rivals_pixel_font.fnt"
+const TEX_LOGO_OFFICIAL := "res://assets/ui/street/logo_street_rivals_menu.png"
+const TEX_LOGO_FRAME := "res://assets/ui/street/panel_agenda_9patch.png"
+const TEX_MODAL_FRAME := "res://assets/ui/street/panel_modal_9patch.png"
+const TEX_CHECKER_TOP := "res://assets/ui/street/checker_strip_angled.png"
+const TEX_CHECKER_BOT := "res://assets/ui/street/checker_strip_angled.png"
+const TEX_INK_SLASH := "res://assets/ui/street/ink_slash_red.png"
 
-const COL_GOLD := Color(0.96, 0.78, 0.30, 1.0)
-const COL_CREAM := Color(0.96, 0.92, 0.84, 1.0)
-const COL_MUTED := Color(0.76, 0.69, 0.62, 1.0)
+const COL_GOLD := Color(1.0, 0.80, 0.12, 1.0)
+const COL_CREAM := Color(0.965, 0.945, 0.90, 1.0)
+const COL_MUTED := Color(0.72, 0.74, 0.78, 1.0)
 
 # Componentes principais (reutilizáveis e auditáveis)
 var menu_audio: MenuAudio
@@ -197,6 +197,7 @@ func _build_menu_ui() -> void:
 	canvas_root.name = "CanvasRoot"
 	canvas_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	canvas_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas_root.theme = StreetRivalsTheme.create_theme()
 	menu_canvas.add_child(canvas_root)
 
 	menu_panel = Control.new()
@@ -215,15 +216,27 @@ func _build_menu_ui() -> void:
 	sidebar_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	menu_panel.add_child(sidebar_bg)
 
+	if ResourceLoader.exists(TEX_INK_SLASH):
+		var slash_top := TextureRect.new()
+		slash_top.name = "InkSlashTop"
+		slash_top.texture = load(TEX_INK_SLASH) as Texture2D
+		slash_top.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		slash_top.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		slash_top.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		slash_top.position = Vector2(-24.0, 2.0)
+		slash_top.size = Vector2(210.0, 62.0)
+		slash_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		menu_panel.add_child(slash_top)
+
 	if ResourceLoader.exists(TEX_CHECKER_TOP):
 		var ctop := TextureRect.new()
 		ctop.name = "CheckerCornerTop"
 		ctop.texture = load(TEX_CHECKER_TOP) as Texture2D
-		ctop.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ctop.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		ctop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ctop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		ctop.position = Vector2(0.0, 0.0)
-		ctop.size = Vector2(146.0, 84.0)
+		ctop.position = Vector2(-18.0, -8.0)
+		ctop.size = Vector2(146.0, 68.0)
 		ctop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		menu_panel.add_child(ctop)
 
@@ -231,7 +244,7 @@ func _build_menu_ui() -> void:
 		var cbot := TextureRect.new()
 		cbot.name = "CheckerCornerBottom"
 		cbot.texture = load(TEX_CHECKER_BOT) as Texture2D
-		cbot.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		cbot.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		cbot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		cbot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		cbot.anchor_left = 1.0
@@ -239,9 +252,9 @@ func _build_menu_ui() -> void:
 		cbot.anchor_top = 1.0
 		cbot.anchor_bottom = 1.0
 		cbot.offset_left = -168.0
-		cbot.offset_right = -6.0
-		cbot.offset_top = -92.0
-		cbot.offset_bottom = 0.0
+		cbot.offset_right = -10.0
+		cbot.offset_top = -76.0
+		cbot.offset_bottom = -6.0
 		cbot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		menu_panel.add_child(cbot)
 
@@ -252,7 +265,7 @@ func _build_menu_ui() -> void:
 	content_margin.add_theme_constant_override("margin_left", 44)
 	content_margin.add_theme_constant_override("margin_right", 32)
 	content_margin.add_theme_constant_override("margin_top", 26)
-	content_margin.add_theme_constant_override("margin_bottom", 86)
+	content_margin.add_theme_constant_override("margin_bottom", 76)
 	menu_panel.add_child(content_margin)
 
 	var main_col := VBoxContainer.new()
@@ -264,27 +277,28 @@ func _build_menu_ui() -> void:
 	logo_frame.name = "LogoFrame"
 	logo_frame.custom_minimum_size = Vector2(280.0, 166.0)
 	logo_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	logo_frame.patch_margin_left = 24
-	logo_frame.patch_margin_right = 24
-	logo_frame.patch_margin_top = 24
-	logo_frame.patch_margin_bottom = 24
-	logo_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	logo_frame.patch_margin_left = 22
+	logo_frame.patch_margin_right = 22
+	logo_frame.patch_margin_top = 22
+	logo_frame.patch_margin_bottom = 22
+	logo_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if ResourceLoader.exists(TEX_LOGO_FRAME):
 		logo_frame.texture = load(TEX_LOGO_FRAME) as Texture2D
 	main_col.add_child(logo_frame)
 
 	var logo_pad := MarginContainer.new()
 	logo_pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	logo_pad.add_theme_constant_override("margin_left", 14)
-	logo_pad.add_theme_constant_override("margin_right", 14)
-	logo_pad.add_theme_constant_override("margin_top", 10)
-	logo_pad.add_theme_constant_override("margin_bottom", 10)
+	logo_pad.add_theme_constant_override("margin_left", 10)
+	logo_pad.add_theme_constant_override("margin_right", 10)
+	logo_pad.add_theme_constant_override("margin_top", 8)
+	logo_pad.add_theme_constant_override("margin_bottom", 8)
 	logo_frame.add_child(logo_pad)
 
 	logo_rect = TextureRect.new()
 	logo_rect.name = "OfficialLogo"
 	logo_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	logo_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	logo_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -376,7 +390,7 @@ func _create_modal_shell(modal_name: String, panel_size: Vector2) -> Dictionary:
 	var backdrop := ColorRect.new()
 	backdrop.name = modal_name
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.04, 0.02, 0.03, 0.72)
+	backdrop.color = Color(0.015, 0.02, 0.035, 0.76)
 	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
 	backdrop.visible = false
 
@@ -386,19 +400,19 @@ func _create_modal_shell(modal_name: String, panel_size: Vector2) -> Dictionary:
 
 	var frame := NinePatchRect.new()
 	frame.custom_minimum_size = panel_size
-	frame.patch_margin_left = 24
-	frame.patch_margin_right = 24
-	frame.patch_margin_top = 24
-	frame.patch_margin_bottom = 24
-	frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	frame.patch_margin_left = 28
+	frame.patch_margin_right = 28
+	frame.patch_margin_top = 28
+	frame.patch_margin_bottom = 28
+	frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if ResourceLoader.exists(TEX_MODAL_FRAME):
 		frame.texture = load(TEX_MODAL_FRAME) as Texture2D
 	center.add_child(frame)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 30)
-	margin.add_theme_constant_override("margin_right", 30)
+	margin.add_theme_constant_override("margin_left", 32)
+	margin.add_theme_constant_override("margin_right", 32)
 	margin.add_theme_constant_override("margin_top", 24)
 	margin.add_theme_constant_override("margin_bottom", 24)
 	frame.add_child(margin)
@@ -414,23 +428,17 @@ func _make_pixel_header(title_text: String, font_sz: int = 22) -> Label:
 	var lbl := Label.new()
 	lbl.text = title_text
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	if ResourceLoader.exists(FONT_PIXEL):
-		var px_font: Font = load(FONT_PIXEL) as Font
-		if px_font != null:
-			lbl.add_theme_font_override("font", px_font)
-	lbl.add_theme_font_size_override("font_size", font_sz)
-	lbl.add_theme_color_override("font_color", COL_GOLD)
-	lbl.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.04, 1.0))
-	lbl.add_theme_constant_override("outline_size", 4)
+	lbl.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	StreetRivalsTheme.apply_title_style(lbl, font_sz + 5, COL_GOLD)
 	return lbl
 
 
 func _make_section_label(text_val: String) -> Label:
 	var lbl := Label.new()
 	lbl.text = text_val
-	lbl.add_theme_font_size_override("font_size", 13)
-	lbl.add_theme_color_override("font_color", COL_GOLD)
+	lbl.add_theme_font_override("font", StreetRivalsTheme.get_font())
+	lbl.add_theme_font_size_override("font_size", 16)
+	lbl.add_theme_color_override("font_color", StreetRivalsTheme.RED_LT)
 	return lbl
 
 
@@ -689,8 +697,9 @@ func _build_credits_overlay() -> Control:
 		+ "• Criador de Pack Shift Rivals — Coleção de miniaturas, Rivals Café, Logo Oficial e Direção de Arte.\n\n"
 		+ "CONTEÚDO ORIGINAL DO PROJETO\n"
 		+ "• %d miniaturas originais (classes C, B, A e S), Cidade V3, Casa Principal, Rivals Café,\n" % ContentCatalog.CAR_PATHS.size()
-		+ "  HUD Retrô Moderna, Menu Principal definitivo, Fonte Pixel Art e Trilha/SFX originais.\n\n"
+		+ "  HUD Street Rivals, Menu Principal definitivo e Trilha/SFX originais.\n\n"
 		+ "ASSETS DE TERCEIROS COM LICENÇA VERIFICADA (docs/ASSET_LICENSES.md)\n"
+		+ "• Jeremy Tribby (Google Fonts) — Família tipográfica Barlow & Barlow Condensed (SIL OFL 1.1)\n"
 		+ "• Kenney (kenney.nl) — Starter Kit Racing, City Kit Roads, Nature Kit & Furniture Kit (CC0 1.0)\n"
 		+ "• Landeplage — Skid audio no Kenney Starter Kit Racing (CC0 1.0)\n"
 		+ "• Kay Lousberg (KayKit) — Character Animations 1.1 (CC0 1.0)\n"

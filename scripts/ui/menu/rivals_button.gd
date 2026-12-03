@@ -23,15 +23,14 @@ enum VisualState {
 	DISABLED,
 }
 
-const TEX_BORDER_ONLY := "res://assets/ui/main_menu/btn_border_only_9patch.png"
-const TEX_DISABLED := "res://assets/ui/main_menu/btn_disabled_9patch.png"
-const FONT_PIXEL := "res://assets/ui/main_menu/rivals_pixel_font.fnt"
+const TEX_BORDER_ONLY := "res://assets/ui/street/menu_btn_border_9patch.png"
+const TEX_DISABLED := "res://assets/ui/street/btn_disabled_9patch.png"
 
-const COL_TEXT_CREAM := Color(0.985, 0.945, 0.855, 1.0)
-const COL_TEXT_HOVER := Color(1.0, 0.98, 0.90, 1.0)
-const COL_TEXT_CONFIRMED := Color(1.0, 0.995, 0.95, 1.0)
-const COL_TEXT_DISABLED := Color(0.58, 0.53, 0.48, 0.85)
-const COL_OUTLINE_DARK := Color(0.075, 0.035, 0.045, 1.0)
+const COL_TEXT_CREAM := Color(0.97, 0.955, 0.915, 1.0)
+const COL_TEXT_HOVER := Color(1.0, 1.0, 1.0, 1.0)
+const COL_TEXT_CONFIRMED := Color(1.0, 0.96, 0.80, 1.0)
+const COL_TEXT_DISABLED := Color(0.52, 0.54, 0.58, 0.82)
+const COL_OUTLINE_DARK := Color(0.03, 0.035, 0.05, 1.0)
 
 @export var button_label: String = "BOTÃO":
 	set(value):
@@ -110,10 +109,10 @@ func _build_layers() -> void:
 	var inner_clip := Control.new()
 	inner_clip.name = "InnerClip"
 	inner_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	inner_clip.offset_left = 8.0
-	inner_clip.offset_right = -8.0
-	inner_clip.offset_top = 8.0
-	inner_clip.offset_bottom = -8.0
+	inner_clip.offset_left = 7.0
+	inner_clip.offset_right = -7.0
+	inner_clip.offset_top = 6.0
+	inner_clip.offset_bottom = -6.0
 	inner_clip.clip_contents = true
 	inner_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(inner_clip)
@@ -123,15 +122,15 @@ func _build_layers() -> void:
 	checkered_wipe.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	inner_clip.add_child(checkered_wipe)
 
-	# 3. Moldura dourada pixelada 9-patch (vazada no centro, sobrepõe o clip limpo)
+	# 3. Moldura metálica chanfrada 9-patch Street Rivals (vazada no centro, sobrepõe o wipe)
 	_border_patch = NinePatchRect.new()
 	_border_patch.name = "GoldBorderPatch"
 	_border_patch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_border_patch.patch_margin_left = 24
-	_border_patch.patch_margin_right = 24
-	_border_patch.patch_margin_top = 24
-	_border_patch.patch_margin_bottom = 24
-	_border_patch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_border_patch.patch_margin_left = 20
+	_border_patch.patch_margin_right = 20
+	_border_patch.patch_margin_top = 18
+	_border_patch.patch_margin_bottom = 18
+	_border_patch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_border_patch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if ResourceLoader.exists(TEX_BORDER_ONLY):
 		_border_patch.texture = load(TEX_BORDER_ONLY) as Texture2D
@@ -141,40 +140,37 @@ func _build_layers() -> void:
 	_disabled_patch = NinePatchRect.new()
 	_disabled_patch.name = "DisabledPatch"
 	_disabled_patch.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_disabled_patch.patch_margin_left = 24
-	_disabled_patch.patch_margin_right = 24
-	_disabled_patch.patch_margin_top = 24
-	_disabled_patch.patch_margin_bottom = 24
-	_disabled_patch.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_disabled_patch.patch_margin_left = 20
+	_disabled_patch.patch_margin_right = 20
+	_disabled_patch.patch_margin_top = 18
+	_disabled_patch.patch_margin_bottom = 18
+	_disabled_patch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_disabled_patch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_disabled_patch.visible = false
 	if ResourceLoader.exists(TEX_DISABLED):
 		_disabled_patch.texture = load(TEX_DISABLED) as Texture2D
 	add_child(_disabled_patch)
 
-	# 5. Texto pixel art nítido (sempre acima do CheckeredWipe para legibilidade total)
+	# 5. Tipografia esportiva inclinada Street Rivals (Barlow Condensed ExtraBold Italic)
 	_label = Label.new()
 	_label.name = "ButtonLabel"
 	_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_label.offset_left = 20.0 if show_exterior_hover_flag else 44.0
-	_label.offset_right = -20.0
+	_label.offset_left = 18.0
+	_label.offset_right = -18.0
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.text = button_label
-	_label.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_label.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.clip_text = true
-	if ResourceLoader.exists(FONT_PIXEL):
-		var px_font: Font = load(FONT_PIXEL) as Font
-		if px_font != null:
-			_label.add_theme_font_override("font", px_font)
-	_label.add_theme_font_size_override("font_size", label_font_size)
+	_label.add_theme_font_override("font", StreetRivalsTheme.get_display_font())
+	_label.add_theme_font_size_override("font_size", label_font_size + 4)
 	_label.add_theme_color_override("font_color", COL_TEXT_CREAM)
 	_label.add_theme_color_override("font_outline_color", COL_OUTLINE_DARK)
-	_label.add_theme_constant_override("outline_size", 5)
-	_label.add_theme_color_override("font_shadow_color", Color(0.05, 0.02, 0.03, 0.85))
+	_label.add_theme_constant_override("outline_size", 4)
+	_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.02, 0.03, 0.90))
 	_label.add_theme_constant_override("shadow_offset_x", 0)
-	_label.add_theme_constant_override("shadow_offset_y", 3)
+	_label.add_theme_constant_override("shadow_offset_y", 2)
 	add_child(_label)
 
 

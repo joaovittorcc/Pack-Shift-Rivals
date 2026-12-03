@@ -269,6 +269,23 @@ static func create_theme() -> Theme:
 
 	# CheckButton
 	theme.set_font("font", "CheckButton", get_body_font())
+	var chk_sb := StyleBoxFlat.new()
+	chk_sb.bg_color = Color(0.08, 0.09, 0.12, 0.92)
+	chk_sb.border_color = Color(0.32, 0.36, 0.44, 0.85)
+	chk_sb.set_border_width_all(1)
+	chk_sb.set_corner_radius_all(5)
+	chk_sb.content_margin_left = 14
+	chk_sb.content_margin_right = 14
+	chk_sb.content_margin_top = 7
+	chk_sb.content_margin_bottom = 7
+	var chk_hov := chk_sb.duplicate() as StyleBoxFlat
+	chk_hov.bg_color = Color(0.16, 0.08, 0.10, 0.96)
+	chk_hov.border_color = RED_LT
+	theme.set_stylebox("normal", "CheckButton", chk_sb)
+	theme.set_stylebox("hover", "CheckButton", chk_hov)
+	theme.set_stylebox("pressed", "CheckButton", chk_hov)
+	theme.set_stylebox("focus", "CheckButton", chk_hov)
+	theme.set_stylebox("hover_pressed", "CheckButton", chk_hov)
 	theme.set_color("font_color", "CheckButton", CREAM)
 	theme.set_color("font_hover_color", "CheckButton", GOLD)
 	theme.set_color("font_pressed_color", "CheckButton", GOLD)
