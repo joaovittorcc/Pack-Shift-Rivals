@@ -564,3 +564,57 @@ Novos campos: dia, tutorial, histórico por rival, estado da praça/Bar, missõe
 - Ruby refeita: novo modelo do criador (Tripo, pose A) rigado com `--mirror-arm-from l` (novo flag em `rig_character_ual.py`, espelha os pontos do braço de um lado para o outro quando o cabelo atrapalha a detecção) e textura nova `ruby_04ee18ff-..._basecolor.jpg`.
 - Axila (01/12/2026): os modelos em pose A têm braço e tronco fundidos na lateral; a pele esticava de costas e ao mexer o braço. `split_armpit` no retarget divide cada vértice perto do ombro entre braço e tronco pelo plano que corta ao meio o ângulo braço/lateral do tronco (vista de frente), com faixa de transição de ±7°. Some o rasgo de costas e reduz a "teia"; em gesto de braço esticado para frente ainda sobra um pouco de manga pendurada (limite do modelo fundido; resolver de vez exigiria regerar em pose T). Desligável com `--no-axila`. Comparativos: `axila_*.png`, `todos_andar_costas.png`, `todos_gesto_braco.png`.
 - Validação: capturas frente/lado/andando dos 23 em `exports/previews/npc_postura/` (postura humana natural, braços ao lado do corpo); 13/13 suítes de teste aprovadas (0 falhas).
+
+## 2026-12-03 — Cidade: luz e vilões (fork)
+
+- Medição antes (1280x720, sem vsync, noite): avenida 8.5 ms (118 fps), praça 5.5 ms, casa 4.1 ms, aérea 8.0 ms. Capturas em `exports/previews/cidade_luz/`.
+- Já existe: névoa comum + volumétrica, SSAO, glow, ACES, sombras suaves do sol. Falta vinheta, névoa de distância, reflexos.
+- Criado `docs/viloes/PROMPT_GARAGEM_VILOES.md` (prompt base + 6 variações). Local sugerido: canto nordeste, lote da Torre Leste, atrás do Posto Octane.
+- **Luz da cidade (aprovado e feito):**
+  - Vinheta suave (CanvasLayer -1, abaixo do HUD), mais forte à noite.
+  - Névoa de distância em modo profundidade (início 55–70 m, fim 300 m): o fundo da cidade some na cor do céu; perto fica limpo.
+  - Asfalto molhado à noite: rugosidade cai e liga SSR (24 passos) só à noite. Flag `wet_road_ssr` no `DayNightSkyController`.
+  - Postes com cone de luz: agora cobrem o anel externo (±116 m) e até 52 (antes 28).
+  - Arquivos: `scripts/city/day_night_sky_controller.gd`, `scripts/city/city_hub_v3_controller.gd` (registra asfalto), `scripts/city/city_v3_cozy_lighting.gd`.
+  - FPS depois (mesma medição): avenida noite 8.70 ms (antes 8.51), praça 5.49 (5.53), casa 4.46 (4.14), aérea 8.08 (7.97). Diferença dentro do ruído, ~2%.
+  - Testes: 13/13 passaram. Comparativo: `exports/previews/cidade_luz/antes_depois.png`.
+  - Pendente: casinha extra (escolher lote) e garagem dos vilões (aguardando imagens).
+- **Rua, calçada e árvores (aprovado e feito, 2026-12-03):**
+  - Asfalto liso: sem granulado, cinza-grafite uniforme (`scripts/core/pbr_material_factory.gd`).
+  - Calçada: materiais próprios só no setor `Sector_02_Calcadas` (passeio em placas de 1,2 m, lote em pavers de 0,6 m, meio-fio claro), via `PBRMaterialFactory.get_sidewalk_material` e `_sidewalk_material_for` no `city_hub_v3_controller.gd`.
+  - Árvores de calçada: 4 modelos próprios finos em `assets/models/vegetation/street/` (gerador `tools/gerar_arvores_rua.py`). `data/city/vegetacao_v2.json` trocou 146 árvores mantendo as posições; gerador do plano atualizado; canteiro de 1,45 para 1,2 m. Modelos KayKit/MegaKit de árvore continuam no projeto, sem uso nas ruas.
+  - Pacote `free-modular-road-cozyseries.zip` avaliado: sem licença, não usado.
+  - FPS: avenida noite 7,76 ms (129 fps; antes 8,70), praça 4,29 ms, casa 2,85 ms. Ficou mais leve.
+  - Testes 13/13. Comparativo: `exports/previews/cidade_luz/rua_antes_depois.png`.
+- **Esquinas desentulhadas (2026-12-03):**
+  - Havia semáforo de caixa da malha (`Sector_11_Mobiliario`) na entrada da faixa, placa de pare colada nele e semáforo Kenney em cima do piso tátil.
+  - Agora: semáforos da malha removidos (`_remove_glb_traffic_signals` no `city_hub_v3_controller.gd`); 8 semáforos Kenney, 2 por cruzamento na diagonal, a 0,45 m do meio-fio e 3,7 m depois da faixa (`city_v3_living_props.gd`). Placas de pare saíram (cruzamento já tem semáforo). Piso tátil fica sozinho.
+  - `_strip_mesh_triangles_in_box` agora descarta superfície que fica vazia (antes dava erro de malha).
+  - Props não têm colisão; o bloqueio era visual. Capturas: `exports/previews/cidade_luz/esquinas/`. Testes 13/13.
+- **Visual fosco candy (aprovado e feito, 2026-12-03):** mais escuro, mais sombra, tudo fosco com cor viva.
+  - Luz (`day_night_sky_controller.gd`): exposição 0,82/0,70 (antes 0,92/0,79), luz ambiente 0,21–0,23 (antes 0,30–0,35), sol de dia 1,22, sombra do sol mais firme (blur 1,7), SSAO mais forte (raio 1,35, intensidade 2,1), saturação 1,22 e contraste 1,10.
+  - Fosco: novo `scripts/city/city_v3_candy_matte.gd`, aplicado no fim do `_ready` do hub sobre `_city_root`. Aspereza mínima 0,86, especular 0,28, metálico até 0,15; cores já coloridas ganham +28% de saturação, cinzas ficam neutros. Pula asfalto, vidro, água, emissivos, transparentes e personagens (malha com skin).
+  - Asfalto molhado bem leve: SSR desligado (`wet_road_ssr = false`); à noite a aspereza só desce para 0,66.
+  - FPS (antes, depois): avenida noite 8,14 para 7,89 ms; praça 4,56 para 4,31; casa 3,77 para 3,25. Ficou mais leve.
+  - Testes 13/13. Comparativos: `exports/previews/cidade_fosco/comparativo_*.png`.
+  - Depois: dia um pouco mais escuro (exposição de dia 0,64); gramado da cidade menos neon (no passe fosco).
+- **Horizonte com profundidade (aprovado e feito, 2026-12-03):** novo `scripts/city/city_v3_horizon.gd` (chamado no `_ready` do hub).
+  - Camada 1: anel de morros low poly de 119 a 300 m (malha única gerada no código, sem sombra), ~520 árvores de rua em MultiMesh, guard-rail com colisão no anel viário (110,6 m).
+  - Avenida segue pelas pontas até dois túneis (leste e oeste, boca em 133 m): corte com muro de arrimo em rampa, boca de concreto com faixa zebrada vermelho candy e branco, interior escuro com luminárias âmbar. O tráfego da avenida vai até 160 m e some dentro do túnel.
+  - Camada 2: cidade vizinha ao norte (70 blocos num MultiMesh, janelas acesas à noite por shader) + antena com luz vermelha. Morros do norte são baixos para ela aparecer.
+  - Camada 3: serra em duas camadas pintada no shader do céu (`day_night_sky_controller.gd`), muda de cor com o horário.
+  - Câmera do jogador: alcance de 360 para 900 m.
+  - FPS: avenida noite 7,73 ms, praça 4,00, casa 2,72 (sem custo perceptível). Testes 13/13. Capturas: `exports/previews/cidade_horizonte/` (`grid.png` = dia e noite).
+- **Paisagem em volta (aprovado e feito, 2026-12-03):** tudo em `scripts/city/city_v3_horizon.gd`.
+  - Sul: morros descem até praia de areia e mar (nível -4,5 m, shader com ondas, espuma na orla, turquesa candy). Píer de madeira com lampiões, 14 guarda-sóis, 7 veleiros balançando, farol listrado vermelho e branco sobre pedras com facho girando à noite. Céu sem serra para o lado do mar.
+  - Oeste: rio desce do morro noroeste, cachoeira em z -90/-80, ponte de pedra em z -30, chega ao mar no sudoeste. Leito cavado no relevo, pedras na margem, água com correnteza.
+  - Leste: floresta fechada de pinheiros, trilha de terra e cabana de tronco com janela acesa à noite.
+  - Norte: cidade vizinha com ~200 prédios (alguns de 95–125 m), caixas-d'água nos telhados; bairro de casinhas coloridas nas encostas (190 casas, janelas acesas à noite).
+  - Total ~1500 árvores de morro. FPS: avenida noite 8,46 ms (antes 7,73), praça 4,55, casa 3,53. Custo ~0,7 ms. Testes 13/13. Capturas: `exports/previews/cidade_paisagem/`.
+- **Polimento do horizonte (2026-12-03, pedido do criador):**
+  - Emenda cidade/fundo: o gramado de fundo agora começa colado no anel viário (cobre a faixa verde-neon da cidade), com a mesma cor do gramado da cidade nos primeiros 25 m; os morros só sobem depois de ~126 m.
+  - Túnel refeito: corte com chão plano entre dois muros de pedra que acompanham exatamente o morro (sem frestas), boca em x = 135 em pedra clara com base, pilares salientes com luminárias, moldura escura, faixa fina vermelho candy e creme e cornija. Sem "telhado" verde solto: o próprio morro cobre o túnel.
+  - Pista do túnel usa o mesmo material de asfalto e a mesma pintura da avenida (dupla amarela, tracejado em ±3,2 m, linha branca em ±6,4 m) e meio-fio da calçada da cidade.
+  - Casinhas novas: base de pedra, paredes com janelas, porta com degrau, telhado com beiral e chaminé; 130 casas, mínimo 16 m entre elas, só em terreno pouco inclinado e a partir de 145 m.
+  - FPS: avenida noite 8,29 ms, praça 4,19, casa 3,39. Testes 13/13. Capturas: `exports/previews/cidade_polimento/`.
+

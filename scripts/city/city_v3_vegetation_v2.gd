@@ -9,6 +9,7 @@ const SHADER_PATH: String = "res://assets/shaders/city/foliage_wind_tex.gdshader
 const KAY: String = "res://assets/models/vegetation/kaykit/"
 const MEGA: String = "res://assets/models/vegetation/megakit/"
 const KAY_TINT := Color(0.80, 0.86, 0.74)
+const STREET: String = "res://assets/models/vegetation/street/"
 
 ## chave -> [caminho, altura do modelo (m), tinta, sombra]
 const MODELS: Dictionary = {
@@ -25,6 +26,11 @@ const MODELS: Dictionary = {
 	"flower_yellow": [MEGA + "Flower_4_Group.gltf", 2.49, Color(0.95, 0.95, 0.95), false],
 	"fern": [MEGA + "Fern_1.gltf", 0.84, Color(0.86, 0.92, 0.82), false],
 	"pot_flowers": ["res://assets/models/vegetation/pot_stone_flowers.glb", 0.0, Color(1, 1, 1), false],
+	# Árvores finas de calçada (modelos próprios, 2026-12-03)
+	"rua_redonda": [STREET + "arvore_rua_redonda.glb", 4.4, Color(1, 1, 1), true],
+	"rua_coluna": [STREET + "arvore_rua_coluna.glb", 4.6, Color(1, 1, 1), true],
+	"rua_conica": [STREET + "arvore_rua_conica.glb", 4.5, Color(1, 1, 1), true],
+	"rua_vermelha": [STREET + "arvore_rua_vermelha.glb", 4.4, Color(1, 1, 1), true],
 }
 
 static var _shader: Shader
@@ -99,7 +105,7 @@ static func _model_batch(key: String, xforms: Array) -> MultiMeshInstance3D:
 		var lname: String = sm.resource_name.to_lower()
 		var cut: bool = sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or "leaves" in lname or "flowers" in lname
 		mat.set_shader_parameter("alpha_cut", 0.5 if cut else 0.0)
-		var tree: bool = key.begins_with("tree")
+		var tree: bool = key.begins_with("tree") or key.begins_with("rua_")
 		mat.set_shader_parameter("height_start", h * (0.42 if tree else 0.2))
 		mat.set_shader_parameter("height_range", h * 0.6)
 		mat.set_shader_parameter("sway_strength", 0.07 if tree else 0.04)
@@ -116,14 +122,14 @@ static func _model_batch(key: String, xforms: Array) -> MultiMeshInstance3D:
 	mmi.multimesh = mm
 	var shadow: bool = bool(spec[3])
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.visibility_range_end = 200.0 if key.begins_with("tree") else 95.0
+	mmi.visibility_range_end = 200.0 if (key.begins_with("tree") or key.begins_with("rua_")) else 95.0
 	return mmi
 
 
-## Canteiro de terra quadrado (1,5 m) com borda de pedra na base de cada árvore de rua.
+## Canteiro de terra quadrado (1,2 m) na base de cada árvore de rua.
 static func _pit_batch(xforms: Array) -> MultiMeshInstance3D:
 	var soil := BoxMesh.new()
-	soil.size = Vector3(1.45, 0.05, 1.45)
+	soil.size = Vector3(1.2, 0.05, 1.2)
 	var sm := StandardMaterial3D.new()
 	sm.albedo_color = Color(0.17, 0.11, 0.07)
 	sm.roughness = 0.95

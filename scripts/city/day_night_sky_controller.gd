@@ -93,6 +93,34 @@ void sky() {
 		col = mix(hor_col, gcol, clamp(-dir.y * 5.0, 0.0, 1.0));
 	}
 
+	// Serra pintada no horizonte (2026-12-03): duas camadas de montanhas, a de trás mais clara (névoa).
+	// Inteiros em sin(k * az) mantêm o contorno contínuo na volta completa.
+	float az = atan(dir.x, dir.z);
+	float far_ridge = 0.055 + 0.030 * sin(3.0 * az + 1.3) + 0.018 * sin(7.0 * az + 0.4)
+		+ 0.026 * (1.0 - abs(sin(5.0 * az + 2.1))) + 0.010 * sin(17.0 * az);
+	float near_ridge = 0.026 + 0.018 * sin(4.0 * az + 2.7) + 0.014 * (1.0 - abs(sin(9.0 * az + 0.8)))
+		+ 0.006 * sin(23.0 * az + 1.1);
+	// Sem serra sobre o mar (sul = +Z): ali o horizonte é a linha d'água.
+	float sea_dir = smoothstep(0.3, 0.7, dir.z / max(length(dir.xz), 0.0001));
+	far_ridge = mix(far_ridge, -1.0, sea_dir);
+	near_ridge = mix(near_ridge, -1.0, sea_dir);
+	vec3 haze = hor_col;
+	vec3 far_col = mix(haze, mix(vec3(0.28, 0.36, 0.52), vec3(0.42, 0.26, 0.40), sunset_factor), 0.42 + night_factor * 0.2);
+	vec3 near_col = mix(haze, mix(vec3(0.17, 0.26, 0.30), vec3(0.30, 0.16, 0.26), sunset_factor), 0.66 + night_factor * 0.25);
+	far_col = mix(far_col, vec3(0.010, 0.016, 0.036), night_factor * 0.85);
+	near_col = mix(near_col, vec3(0.006, 0.010, 0.022), night_factor * 0.9);
+	if (dir.y < 0.0 && sea_dir > 0.0) {
+		vec3 sea_far = mix(vec3(0.010, 0.020, 0.040), mix(vec3(0.30, 0.52, 0.62), vec3(0.62, 0.42, 0.40), sunset_factor), day_factor);
+		col = mix(col, mix(sea_far, hor_col, 0.35), sea_dir);
+	}
+	if (dir.y < far_ridge && dir.y > -0.25) {
+		float shade = smoothstep(far_ridge, far_ridge - 0.05, dir.y);
+		col = mix(far_col, far_col * 0.86, shade);
+	}
+	if (dir.y < near_ridge && dir.y > -0.25) {
+		col = near_col;
+	}
+
 	if (AT_CUBEMAP_PASS) {
 		col *= 0.45;
 	}
@@ -197,12 +225,34 @@ var _mood_lights: Array[Dictionary] = []
 ## Neblinas locais (FogVolume) que deixam os cones de luz visíveis: {"mat", "day", "night"}.
 var _mood_fogs: Array[Dictionary] = []
 var _day_f: float = 1.0
+## Materiais do asfalto que ficam "molhados" à noite: {"mat", "rough"} (rugosidade de dia).
+var _wet_mats: Array[Dictionary] = []
+var _vignette_mat: ShaderMaterial
+## Reflexos de tela no asfalto molhado (custa ~1 ms à noite). Desligado = só brilho especular dos postes.
+var wet_road_ssr: bool = false
+
+const VIGNETTE_SHADER_CODE: String = """
+shader_type canvas_item;
+render_mode unshaded;
+uniform float strength = 0.32;
+uniform float radius = 0.78;
+uniform float softness = 0.55;
+uniform vec4 tint : source_color = vec4(0.02, 0.015, 0.03, 1.0);
+void fragment() {
+	vec2 uv = SCREEN_UV - 0.5;
+	uv.x *= SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
+	float d = length(uv) * 1.414;
+	float v = smoothstep(radius - softness, radius + softness * 0.35, d);
+	COLOR = vec4(tint.rgb, v * strength);
+}
+"""
 
 
 func _ready() -> void:
 	_build_sky_and_sun()
 	_build_3d_cartoon_clouds()
 	_build_sun_shafts()
+	_build_vignette()
 	_apply_time_of_day()
 
 
@@ -313,6 +363,36 @@ func register_mood_fog(mat: FogMaterial, day_density: float, night_density: floa
 	_apply_time_of_day()
 
 
+## Asfalto: à noite a rugosidade cai e o SSR reflete postes e vitrines (efeito de rua molhada).
+func register_wet_road_material(mat: StandardMaterial3D) -> void:
+	if mat == null:
+		return
+	for item: Dictionary in _wet_mats:
+		if item["mat"] == mat:
+			return
+	_wet_mats.append({"mat": mat, "rough": mat.roughness})
+	_apply_time_of_day()
+
+
+func _build_vignette() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var layer := CanvasLayer.new()
+	layer.name = "CozyVignette"
+	layer.layer = -1  # acima do 3D, abaixo do HUD
+	add_child(layer)
+	var rect := ColorRect.new()
+	rect.name = "Vignette"
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = VIGNETTE_SHADER_CODE
+	_vignette_mat = ShaderMaterial.new()
+	_vignette_mat.shader = shader
+	rect.material = _vignette_mat
+	layer.add_child(rect)
+
+
 func register_night_emissive_material(mat: StandardMaterial3D) -> void:
 	if mat != null and not _night_lamp_mats.has(mat):
 		_night_lamp_mats.append(mat)
@@ -335,7 +415,7 @@ func _build_sky_and_sun() -> void:
 	# 2 splits com blend suave: corta quase pela metade as draw calls de sombra mantendo sombras limpas e macias.
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_blend_splits = true
-	_sun.shadow_blur = 2.65
+	_sun.shadow_blur = 1.7
 	_sun.shadow_bias = 0.045
 	_sun.shadow_normal_bias = 1.15
 	_sun.directional_shadow_max_distance = 102.0
@@ -364,13 +444,13 @@ func _build_sky_and_sun() -> void:
 	_env.tonemap_exposure = 0.96
 	# SSAO calibrado (G4): sombras de contato macias sob bancos, vasos, árvores e meios-fios sem escurecer demais.
 	_env.ssao_enabled = true
-	_env.ssao_radius = 0.86
-	_env.ssao_intensity = 1.28
-	_env.ssao_power = 1.45
+	_env.ssao_radius = 1.35
+	_env.ssao_intensity = 2.1
+	_env.ssao_power = 1.7
 	_env.ssao_detail = 0.48
 	_env.ssao_horizon = 0.06
 	_env.ssao_sharpness = 0.94
-	_env.ssao_light_affect = 0.16
+	_env.ssao_light_affect = 0.32
 	_env.ssil_enabled = false
 	_env.glow_enabled = true
 	_env.glow_intensity = 0.48
@@ -378,11 +458,23 @@ func _build_sky_and_sun() -> void:
 	_env.glow_hdr_threshold = 0.90
 	_env.adjustment_enabled = true
 	_env.adjustment_brightness = 1.02
-	_env.adjustment_contrast = 1.04
-	_env.adjustment_saturation = 1.02
+	_env.adjustment_contrast = 1.1
+	_env.adjustment_saturation = 1.22
+	# Névoa de distância (modo profundidade): perto fica limpo, o fundo da cidade some aos poucos na cor do céu.
 	_env.fog_enabled = true
+	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	_env.fog_sky_affect = 0.0
-	_env.fog_density = 0.0008
+	_env.fog_density = 0.55
+	_env.fog_depth_begin = 42.0
+	_env.fog_depth_end = 300.0
+	_env.fog_depth_curve = 1.7
+	_env.fog_aerial_perspective = 0.18
+	# Reflexos de tela (SSR) baratos: só ligam à noite, quando o asfalto fica molhado.
+	_env.ssr_enabled = false
+	_env.ssr_max_steps = 24
+	_env.ssr_fade_in = 0.2
+	_env.ssr_fade_out = 2.4
+	_env.ssr_depth_tolerance = 0.35
 	# Filtro de cor quente (LUT 1D): meios-tons acolhedores, altas luzes douradas, sombras limpas e ricas.
 	var grade := Gradient.new()
 	grade.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
@@ -490,7 +582,7 @@ func _apply_time_of_day() -> void:
 		var day_col := Color(1.0, 0.90, 0.74, 1.0)
 		var sunset_col := Color(1.0, 0.64, 0.34, 1.0)
 		_sun.light_color = day_col.lerp(sunset_col, sunset_f * 0.90)
-		_sun.light_energy = lerpf(0.32, 1.12, day_f) * (1.0 + sunset_f * 0.06)
+		_sun.light_energy = lerpf(0.32, 1.22, day_f) * (1.0 + sunset_f * 0.06)
 	else:
 		# Luar suave azulado para dar silhueta limpa às árvores e prédios sem lavar o céu noturno
 		_sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
@@ -502,17 +594,19 @@ func _apply_time_of_day() -> void:
 	var amb_sunset := Color(0.74, 0.48, 0.38, 1.0)
 	var amb_night := Color(0.11, 0.14, 0.25, 1.0)
 	_env.ambient_light_color = amb_night.lerp(amb_day, day_f).lerp(amb_sunset, sunset_f * 0.78)
-	_env.ambient_light_energy = lerpf(0.30, 0.35, day_f) * (1.0 - sunset_f * 0.06)
-	_env.tonemap_exposure = lerpf(0.92, 0.79, day_f)
+	# Fosco candy (2026-12-03): menos luz de preenchimento e exposição mais baixa = sombras com peso.
+	_env.ambient_light_energy = lerpf(0.21, 0.23, day_f) * (1.0 - sunset_f * 0.06)
+	_env.tonemap_exposure = lerpf(0.82, 0.64, day_f)
 	_env.adjustment_brightness = lerpf(1.02, 0.98, day_f)
 	_env.glow_hdr_threshold = lerpf(0.90, 1.38, day_f)
 	_env.glow_bloom = lerpf(0.15, 0.04, day_f)
 	_env.glow_intensity = lerpf(0.48, 0.24, day_f)
-	_env.fog_density = lerpf(0.00045, 0.00068, day_f) + sunset_f * 0.00028
+	_env.fog_density = lerpf(0.58, 0.36, day_f) + sunset_f * 0.08
+	_env.fog_depth_begin = lerpf(55.0, 70.0, day_f)
 	var fog_day := Color(0.88, 0.86, 0.80, 1.0)
 	var fog_sunset := Color(0.95, 0.60, 0.36, 1.0)
 	var fog_night := Color(0.016, 0.024, 0.052, 1.0)
-	_env.fog_light_color = fog_night.lerp(fog_day, day_f).lerp(fog_sunset, sunset_f * 0.82)
+	_env.fog_light_color = fog_night.lerp(fog_day, sqrt(day_f)).lerp(fog_sunset, sunset_f * 0.82)
 	# Neblina volumétrica leve de dia, dourada sutil no fim de tarde, e macia à noite nos postes
 	_env.volumetric_fog_density = lerpf(0.0024, 0.0014, day_f) + sunset_f * 0.0020
 	_sun.light_volumetric_fog_energy = lerpf(0.18, 0.95, day_f) + sunset_f * 0.45
@@ -543,6 +637,18 @@ func _apply_time_of_day() -> void:
 		var fm: FogMaterial = mf["mat"] as FogMaterial
 		if fm != null:
 			fm.density = lerpf(float(mf["day"]), float(mf["night"]), street_strength)
+
+	var wet_f: float = smoothstep(0.62, 0.96, street_strength)
+	_env.ssr_enabled = wet_road_ssr and wet_f > 0.05 and not _wet_mats.is_empty()
+	for wt: Dictionary in _wet_mats:
+		var wmt: StandardMaterial3D = wt["mat"] as StandardMaterial3D
+		if is_instance_valid(wmt):
+			# Asfalto só levemente úmido à noite (pedido do criador: bem leve, sem espelho).
+			wmt.roughness = lerpf(float(wt["rough"]), 0.66, wet_f)
+			wmt.metallic_specular = lerpf(0.4, 0.5, wet_f)
+
+	if _vignette_mat != null:
+		_vignette_mat.set_shader_parameter("strength", lerpf(0.34, 0.22, day_f))
 
 	for m: StandardMaterial3D in _night_lamp_mats:
 		if is_instance_valid(m):

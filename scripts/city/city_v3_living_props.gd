@@ -297,22 +297,18 @@ static func _place_nyc_steam_grates_and_manholes(parent: Node3D) -> void:
 # --- 2. SEMÁFOROS, PLACAS, POSTES, BOLLARDS E OBRAS ---
 
 static func _place_street_furniture_and_traffic_signs(parent: Node3D) -> void:
-	# Semáforos nos cruzamentos (luzes locais apontam em -X para yaw = 0)
-	var signals: Array[Array] = [
-		[Vector3(-33.5, 0.24, 50.2), 0.0],
-		[Vector3(33.5, 0.24, 29.8), PI],
-		[Vector3(-46.5, 0.24, 29.8), PI * 0.5],
-		[Vector3(46.5, 0.24, 50.2), -PI * 0.5],
-		[Vector3(-33.5, 0.24, -33.5), 0.0],
-		[Vector3(33.5, 0.24, -33.5), PI],
-	]
-	for s: Array in signals:
-		_spawn(parent, K_TRAFFIC_LIGHT, s[0] as Vector3, float(s[1]), 1.0)
+	# Semáforos (2026-12-03): um por aproximação, na diagonal de cada cruzamento interno, colado ao
+	# meio-fio (0,45 m) e logo depois da faixa de pedestres (3,7 m da rua transversal). Fica fora da
+	# linha de caminhada e do piso tátil. Luzes locais apontam em -X para yaw = 0.
+	for cx: float in [-40.0, 40.0]:
+		for cz: float in [40.0, -40.0]:
+			var hz: float = 9.2 if cz > 0.0 else 5.5
+			for corner: Vector2 in [Vector2(1.0, 1.0), Vector2(-1.0, -1.0)]:
+				var pos := Vector3(cx + corner.x * (5.5 + 0.45), 0.24, cz + corner.y * (hz + 3.7))
+				_spawn(parent, K_TRAFFIC_LIGHT, pos, corner.y * PI * 0.5, 1.0)
 
-	# Placas de trânsito (frente local = -X; afastadas dos semáforos!)
+	# Placas (frente local = -X). Cruzamentos com semáforo não levam placa de pare.
 	var signs: Array[Array] = [
-		[K_SIGN_STOP, Vector3(-47.2, 0.24, 50.4), 0.0],
-		[K_SIGN_STOP, Vector3(47.2, 0.24, 29.8), PI],
 		[K_SIGN_STREET, Vector3(-30.5, 0.24, 29.5), 0.0],
 		[K_SIGN_STREET, Vector3(30.5, 0.24, 29.5), PI * 0.5],
 		[K_SIGN_WARN, Vector3(-97.5, 0.24, 50.5), -PI * 0.75],

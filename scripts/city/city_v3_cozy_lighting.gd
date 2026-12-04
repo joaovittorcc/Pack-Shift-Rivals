@@ -66,8 +66,8 @@ static func _build_manifest_streetlamp_cones(
 		if pos_arr.size() < 3:
 			continue
 		var pos := Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
-		# Foca nas ruas principais e visíveis do bairro (dentro de ±96m)
-		if absf(pos.x) > 96.0 or absf(pos.z) > 96.0:
+		# Ruas do bairro inteiro, incluindo o anel externo (dentro de ±116m)
+		if absf(pos.x) > 116.0 or absf(pos.z) > 116.0:
 			continue
 		# Não coloca dentro do lote da Praça V4 (ela tem seus próprios 14 postes clássicos)
 		if CityHubV3Controller.PLAZA_LOT_RECT.has_point(Vector2(pos.x, pos.z)):
@@ -105,7 +105,7 @@ static func _build_manifest_streetlamp_cones(
 		holder.add_child(sp)
 		sky.register_mood_light(sp, 0.0, 3.8)
 		count += 1
-		if count >= 28:
+		if count >= 52:
 			break
 
 	return count

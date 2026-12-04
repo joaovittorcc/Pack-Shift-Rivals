@@ -121,6 +121,10 @@ Aprovado pelo criador:
 
 - Criador aprovou o pacote de luz da cidade: vinheta suave, névoa de distância, asfalto molhado com reflexo à noite e mais postes acesos. Sem perda relevante de FPS (~2%).
 - Casa dos vilões: garagem clandestina num canto meio escondido do mapa, visível de longe. Primeiro só imagens (Gemini) até aprovação. Local sugerido: canto nordeste, atrás do Posto Octane `[PROPOSTA]`.
+- Esquinas: no máximo um semáforo por esquina, junto ao meio-fio e depois da faixa de pedestres; nada em cima do piso tátil nem na linha de caminhada. Cruzamento com semáforo não leva placa de pare.
+- Direção visual da cidade: "fosco candy". Mais escuro e com mais sombra; materiais foscos (sem brilho plástico) e cores vivas tipo bala, com o vermelho candy de destaque. Asfalto molhado só bem leve, sem reflexo de espelho. Altera o asfalto molhado com SSR aprovado antes no mesmo dia.
+- Horizonte: a cidade fica cercada por morros com dois túneis nas pontas da avenida (o tráfego entra neles), uma cidade vizinha de fundo ao norte e uma serra pintada no céu. Nada disso é jogável; o limite do jogador continua o mesmo.
+- Paisagem em volta da cidade: mar ao sul (praia, píer, farol, veleiros), rio ao oeste (cachoeira e ponte), floresta ao leste (trilha e cabana) e cidade vizinha maior com bairro de casinhas ao norte.
 
 
 ## 2026-12-03 — Coleção Oficial de 26 Cartas Colecionáveis + Integração na UI
@@ -128,3 +132,4 @@ Aprovado pelo criador:
 - **Identidade visual das cartas (`assets/ui/cards/`):** todas as **26 cartas** (6 táticas + 20 carrinhos) seguem formato vertical **5:7 (`1000×1400` RGBA)** com alfa real nos cantos chanfrados, tipografia OFL **Barlow Condensed / Barlow** em português e zero marcas reais.
 - **Hierarquia por tipo e raridade:** molduras distintas para **Miniaturas** vs **Cartas Táticas** nas 5 raridades (`Comum`, `Incomum`, `Raro`, `Épico` holográfico, `Lendário` ouro campeão), acabamento especial iridescente com selo `EDIÇÃO +` nas 4 variantes `+` e verso oficial com o logo **PACK SHIFT RIVALS**.
 - **Componente único + shader vivo:** `CollectibleCard` (`scripts/ui/collectible_card.gd`) + `card_holo_foil.gdshader` (`assets/shaders/ui/`) integrados nas 7 telas do jogo (revelação de pacotes com flip, álbum, mochila, inspeção 3D lado a lado, lojas, celular > coleção e HUD de corrida).
+- **Chão e árvores da cidade (aprovado):** asfalto liso sem granulado; calçada em placas de concreto de 1,2 m, lote em pavers de 0,6 m e meio-fio claro. Árvores de calçada trocadas por modelos próprios finos (copa ~1,7 m, ~4,5 m de altura), mesmas posições e regra de uma espécie por tipo de rua. **Altera a Vegetação V2 de 2026-11-30** só na escolha dos modelos de árvore de rua. O pacote de ruas do zip não foi usado (sem licença).

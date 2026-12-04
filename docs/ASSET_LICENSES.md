@@ -8,6 +8,7 @@ Controle obrigatório conforme `AGENTS.md` e `docs/PLANO_MESTRE.md` Seção 39.1
 | `assets/models/city/loja3_rivals_shop.glb` | Gerado no Blender 5.3 (`assets/blender/gerar_loja3_rivals_shop.py`) a partir das pranchas do criador | Projeto Pack Shift Rivals | Própria (100% original) | 2026-11-30 | Loja 3 Rivals Shop; fontes do Windows só usadas para gerar malhas de texto (Arial Black, Arial, Segoe UI) |
 | `assets/models/vegetation/kaykit/` (Tree_1_B, Tree_1_C, Tree_2_C, Tree_2_E, Tree_4_A, Tree_4_B, Bush_3_A + forest_texture.png) | KayKit Forest Nature Pack 1.0 (FREE), arquivo baixado pelo criador | Kay Lousberg (www.kaylousberg.com) | CC0 1.0 (cópia em `License_KayKit.txt`) | 2026-11-30 | Árvores de rua e arbustos da vegetação V2; crédito opcional |
 | `assets/models/vegetation/megakit/` (TwistedTree_1, Bush_Common_Flowers, Flower_3_Group, Flower_4_Group, Fern_1 + texturas) | Stylized Nature MegaKit (Standard, grátis), arquivo baixado pelo criador | Quaternius (quaternius.com) | CC0 1.0 (cópia em `License_MegaKit.txt`) | 2026-11-30 | Árvore vermelha de destaque, flores, samambaias; crédito opcional |
+| `assets/models/vegetation/street/arvore_rua_*.glb` (redonda, coluna, cônica, vermelha) | Modelos próprios gerados por `tools/gerar_arvores_rua.py` (Blender 5.3) | Projeto Pack Shift Rivals | Próprio | 2026-12-03 | Árvores finas de calçada da vegetação V2 (substituem as KayKit/MegaKit nas ruas) |
 | `assets/models/cars/car_style_*.glb` (5 silhuetas 3D) | Criado no Blender 5.3 para este projeto | Projeto Pack Shift Rivals | Própria (100% original) | 2026-11-28 | Proporções originais, sem IP automotiva real |
 | `scripts/core/pbr_material_factory.gd` (texturas PBR) | Procedural (Godot `FastNoiseLite`) | Projeto Pack Shift Rivals | Própria (100% original) | 2026-11-28 | Asfalto, concreto, madeira, piso, reboco e grama |
 | `scripts/core/audio_manager.gd` (SFX e músicas) | Procedural (`AudioStreamWAV`) | Projeto Pack Shift Rivals | Própria (100% original) | 2026-11-28 | Sintetizado em tempo de execução |
@@ -37,3 +38,6 @@ Controle obrigatório conforme `AGENTS.md` e `docs/PLANO_MESTRE.md` Seção 39.1
 | `assets/ui/street/*.png` (58 arquivos: molduras 9-patch, botões, painéis, raridades, barras, minimapa, celular, logo, ícones e cursores) | Kit original renderizado em 4× supersampling (Pillow + fontes OFL Barlow) | Projeto Pack Shift Rivals | Própria (100% original) | 2026-12-02 | Identidade visual Street Rivals (preto, vermelho, prata metálico, creme e amarelo), sem marcas ou carros reais |
 
 > **Para novos downloads gratuitos (Kenney, Quaternius, Poly Haven, AmbientCG, Mixamo, Poly Pizza):** adicionar uma linha acima informando link exato e licença (`CC0` / `CC-BY` / `Standard`) antes de commitar.
+
+
+> **Avaliado e não usado (2026-12-03):** `free-modular-road-cozyseries.zip` (Downloads do criador): FBX com 36 peças de rua de 4 m + textura de paleta "SimplePolygon". Veio **sem arquivo de licença**; nada dele entrou no projeto.

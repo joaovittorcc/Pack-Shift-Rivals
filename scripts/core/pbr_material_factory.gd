@@ -171,15 +171,16 @@ static func upgrade_city_v3_material(src: Material, house_finish: bool = false) 
 	var is_headless: bool = (DisplayServer.get_name() == "headless")
 
 	if "asphalt" in lname:
-		mat.albedo_color = Color(0.16, 0.19, 0.24, 1.0) if "2" not in lname else Color(0.21, 0.24, 0.29, 1.0)
-		mat.roughness = 0.85
-		mat.metallic = 0.04
-		mat.uv1_scale = Vector3(0.4, 0.4, 0.4)
+		# Asfalto liso (2026-12-03): cinza-grafite uniforme, só uma variação larga e suave, sem granulado.
+		mat.albedo_color = Color(0.205, 0.215, 0.235, 1.0) if "2" not in lname else Color(0.24, 0.25, 0.27, 1.0)
+		mat.roughness = 0.82
+		mat.metallic = 0.0
+		mat.uv1_scale = Vector3(0.035, 0.035, 0.035)
 		if not is_headless:
-			mat.albedo_texture = _make_noise_tex(128, 0.15, Color(0.84, 0.86, 0.9), Color(1.0, 1.0, 1.0), 101)
+			mat.albedo_texture = _make_noise_tex(256, 0.012, Color(0.93, 0.94, 0.96), Color(1.0, 1.0, 1.0), 101)
 			mat.normal_enabled = true
-			mat.normal_scale = 0.28
-			mat.normal_texture = _make_normal_tex(128, 0.18, 101)
+			mat.normal_scale = 0.05
+			mat.normal_texture = _make_normal_tex(256, 0.05, 101)
 	elif "concrete" in lname or "curb" in lname or "paver" in lname or "roof" in lname:
 		if "paver2" in lname:
 			mat.albedo_color = Color(0.5, 0.54, 0.58, 1.0)
@@ -354,6 +355,69 @@ static func upgrade_city_v3_material(src: Material, house_finish: bool = false) 
 				mat.emission_energy_multiplier = 1.5
 	_cache[key] = mat
 	return mat
+
+
+## Calçada (2026-12-03): materiais próprios do setor de calçadas, com desenho de placas.
+## kind: "slab" (placas 1,2 m do passeio), "lot" (pavers 0,6 m do lote), "curb" (meio-fio claro).
+static func get_sidewalk_material(kind: String) -> StandardMaterial3D:
+	var key: String = "sidewalk_" + kind
+	if _cache.has(key):
+		return _cache[key] as StandardMaterial3D
+	var mat := StandardMaterial3D.new()
+	mat.resource_name = key
+	mat.uv1_triplanar = true
+	mat.roughness = 0.86
+	var headless: bool = DisplayServer.get_name() == "headless"
+	match kind:
+		"slab":
+			mat.albedo_color = Color(0.80, 0.79, 0.76, 1.0)
+			mat.uv1_scale = Vector3.ONE / 3.6
+			if not headless:
+				_apply_paving_textures(mat, 3, 0.035, 0.07, 41)
+		"lot":
+			mat.albedo_color = Color(0.78, 0.73, 0.66, 1.0)
+			mat.uv1_scale = Vector3.ONE / 3.6
+			if not headless:
+				_apply_paving_textures(mat, 6, 0.05, 0.09, 77)
+		_:
+			mat.albedo_color = Color(0.84, 0.83, 0.80, 1.0)
+			mat.roughness = 0.8
+	_cache[key] = mat
+	return mat
+
+
+## Gera albedo (placas com leve variação de tom + rejunte) e normal (rejunte afundado).
+static func _apply_paving_textures(mat: StandardMaterial3D, tiles: int, grout_frac: float, tone_var: float, seed_val: int) -> void:
+	var size: int = 512
+	var albedo := Image.create(size, size, false, Image.FORMAT_RGB8)
+	var height := Image.create(size, size, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var cell: float = float(size) / float(tiles)
+	var grout_px: float = maxf(1.5, cell * grout_frac)
+	var tones: Array[float] = []
+	for i: int in range(tiles * tiles):
+		tones.append(1.0 - rng.randf() * tone_var)
+	for y: int in range(size):
+		for x: int in range(size):
+			var cx: int = int(float(x) / cell)
+			var cy: int = int(float(y) / cell)
+			var fx: float = fmod(float(x), cell)
+			var fy: float = fmod(float(y), cell)
+			var edge: float = minf(minf(fx, cell - fx), minf(fy, cell - fy))
+			var g: float = clampf(edge / grout_px, 0.0, 1.0)
+			var tone: float = tones[cy * tiles + cx] * (0.985 + 0.015 * sin(float(x * 7 + y * 13)))
+			var v: float = lerpf(0.72, tone, g)
+			albedo.set_pixel(x, y, Color(v, v, v))
+			var h: float = lerpf(0.0, 1.0, smoothstep(0.0, 1.0, g))
+			height.set_pixel(x, y, Color(h, h, h))
+	albedo.generate_mipmaps()
+	height.bump_map_to_normal_map(2.0)
+	height.generate_mipmaps()
+	mat.albedo_texture = ImageTexture.create_from_image(albedo)
+	mat.normal_enabled = true
+	mat.normal_scale = 0.55
+	mat.normal_texture = ImageTexture.create_from_image(height)
 
 
 static func _make_noise_tex(tex_size: int, freq: float, col_a: Color, col_b: Color, seed_val: int) -> NoiseTexture2D:

@@ -3,8 +3,9 @@
 Gera data/city/vegetacao_v2.json com cada árvore, canteiro, vaso e flor da cidade.
 Regras (aprovadas pelo criador em 30/11/2026):
   - Árvores no meio-fio (0,95 m da borda), espaçamento regular (~11 m), uma espécie por tipo de rua:
-    avenida = copa redonda (KayKit Tree_1), ruas em volta da praça = copa quadrada (KayKit Tree_2),
-    anel externo = pinheiros (KayKit Tree_4); 4 árvores vermelhas (MegaKit TwistedTree) como destaque.
+    avenida = copa redonda, ruas em volta da praça = copa em coluna, anel externo = pinheirinho;
+    4 árvores vermelhas como destaque. Desde 03/12/2026 são árvores finas próprias
+    (tools/gerar_arvores_rua.py) no lugar das KayKit/MegaKit, que eram largas demais para a calçada.
   - Nada a menos de 6 m das esquinas (faixas e semáforos), 2,4 m dos postes, 1,6 m do mobiliário,
     3,5 m das portas dos prédios; nada na frente das lojas, da casa, do posto e dos portais da praça.
   - Cada árvore ganha um canteiro de terra com duas samambaias; vasos só em pares nas portas dos prédios;
@@ -118,10 +119,11 @@ def main():
             return 'anel'
         return 'praca'
 
+    # 2026-12-03: árvores finas próprias (tools/gerar_arvores_rua.py), copa ~1,7 m, para caber no passeio
     SPECIES = {
-        'avenida': [('tree_round_c', .85), ('tree_round_b', 1.25)],
-        'praca': [('tree_square_c', .95), ('tree_square_e', .76)],
-        'anel': [('tree_pine_a', 1.2), ('tree_pine_b', .95)],
+        'avenida': [('rua_redonda', .92), ('rua_redonda', 1.0)],
+        'praca': [('rua_coluna', 1.0), ('rua_coluna', .92)],
+        'anel': [('rua_conica', 1.0), ('rua_conica', .92)],
     }
     SPACING = 11.0
     for (i, j), (l, r, b, t) in bl.items():
@@ -155,7 +157,7 @@ def main():
     for tx, tz in [(47.0, -26.5), (47.0, 2.5), (-12.0, 30.5), (12.0, 30.5)]:
         best = min(range(len(trees)), key=lambda q: math.hypot(trees[q][0] - tx, trees[q][1] - tz))
         x, z, _, kind, _ = trees[best]
-        trees[best] = (x, z, 'tree_red', kind, .40)
+        trees[best] = (x, z, 'rua_vermelha', kind, 1.0)
     for idx, (x, z, sp, kind, sc) in enumerate(trees):
         yaw = (idx * 2.399) % (2 * math.pi)
         items.append({'m': sp, 'x': round(x, 2), 'z': round(z, 2), 'yaw': round(yaw, 3), 's': sc})

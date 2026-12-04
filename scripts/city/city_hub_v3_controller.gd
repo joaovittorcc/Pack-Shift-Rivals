@@ -99,6 +99,10 @@ var _sprint_intensity: float = 0.0
 var _previous_screen_space_aa: Viewport.ScreenSpaceAA
 
 
+const CANDY_MATTE := preload("res://scripts/city/city_v3_candy_matte.gd")
+const HORIZON := preload("res://scripts/city/city_v3_horizon.gd")
+
+
 func _ready() -> void:
 	_previous_screen_space_aa = get_viewport().screen_space_aa
 	if _previous_screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED:
@@ -111,6 +115,9 @@ func _ready() -> void:
 	CitySkyCharactersStaging.attach_to(self)
 	_build_concept_art_polish()
 	_build_traffic_from_manifest()
+	if _city_root != null:
+		CANDY_MATTE.apply(_city_root)
+		HORIZON.build(_city_root, _sky_controller)
 	_build_player_first_person()
 	_build_ui()
 	_build_gps_overlay()
@@ -376,6 +383,7 @@ func _build_city_v3_geometry() -> void:
 	if use_loja2:
 		trimesh_sectors.erase("Sector_06_TurboPro")
 	_process_glb_node(_city_root, trimesh_sectors)
+	_remove_glb_traffic_signals()
 	if CityV3VegetationV2.available():
 		_remove_legacy_street_trees()
 	if use_plaza_v4:
@@ -723,6 +731,19 @@ func _remove_legacy_street_trees() -> void:
 	furniture.mesh = out
 
 
+## Esquinas (2026-12-03): os semáforos de caixa da malha do mobiliário ficavam em cima da entrada da faixa
+## de pedestres. Saem todos; os semáforos ficam só em CityV3LivingProps, fora da linha de caminhada.
+func _remove_glb_traffic_signals() -> void:
+	var furniture: MeshInstance3D = _city_root.find_child("Sector_11_Mobiliario", true, false) as MeshInstance3D
+	if furniture == null:
+		return
+	for p: Vector2 in [
+		Vector2(-46.15, 51.7), Vector2(-33.85, 28.3), Vector2(33.85, 51.7), Vector2(46.15, 28.3),
+		Vector2(-46.15, -32.0), Vector2(-33.85, -48.0), Vector2(33.85, -32.0), Vector2(46.15, -48.0),
+	]:
+		_strip_mesh_triangles_in_box(furniture, AABB(Vector3(p.x - 0.6, 0.3, p.y - 0.6), Vector3(1.2, 4.6, 1.2)))
+
+
 func _strip_mesh_triangles_in_box(mi: MeshInstance3D, box: AABB) -> void:
 	var src: ArrayMesh = mi.mesh as ArrayMesh
 	if src == null:
@@ -743,12 +764,29 @@ func _strip_mesh_triangles_in_box(mi: MeshInstance3D, box: AABB) -> void:
 					kept.append(idx[t])
 					kept.append(idx[t + 1])
 					kept.append(idx[t + 2])
+			if kept.is_empty():
+				overrides.pop_back()
+				continue
 			arrays[Mesh.ARRAY_INDEX] = kept
 		out.add_surface_from_arrays(src.surface_get_primitive_type(s), arrays)
-		out.surface_set_material(s, src.surface_get_material(s))
+		out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(s))
 	mi.mesh = out
 	for s: int in range(overrides.size()):
 		mi.set_surface_override_material(s, overrides[s])
+
+
+## Calçadas (2026-12-03): passeio em placas, lote em pavers e meio-fio claro. Outros materiais seguem iguais.
+func _sidewalk_material_for(base: StandardMaterial3D) -> StandardMaterial3D:
+	var n: String = base.resource_name.to_lower()
+	if "paver2" in n:
+		return base
+	if "concrete" in n:
+		return PBRMaterialFactory.get_sidewalk_material("slab")
+	if "paver" in n:
+		return PBRMaterialFactory.get_sidewalk_material("lot")
+	if "curb" in n:
+		return PBRMaterialFactory.get_sidewalk_material("curb")
+	return base
 
 
 func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
@@ -762,11 +800,15 @@ func _process_glb_node(node: Node, trimesh_sectors: Array[String]) -> void:
 			for surf_idx: int in range(mi.mesh.get_surface_count()):
 				var src_mat: Material = mi.get_active_material(surf_idx)
 				var pbr_mat: StandardMaterial3D = PBRMaterialFactory.upgrade_city_v3_material(src_mat, house_surface)
+				if mi.name == "Sector_02_Calcadas":
+					pbr_mat = _sidewalk_material_for(pbr_mat)
 				mi.set_surface_override_material(surf_idx, pbr_mat)
 				if _sky_controller != null:
 					var mname: String = pbr_mat.resource_name.to_lower()
 					if "lamp" in mname or "window2" in mname:
 						_sky_controller.register_night_emissive_material(pbr_mat)
+					elif "asphalt" in mname:
+						_sky_controller.register_wet_road_material(pbr_mat)
 
 		if mi.name == "Prop_PortaoGaragem":
 			_garage_door = mi
@@ -1357,6 +1399,10 @@ func _build_traffic_from_manifest() -> void:
 				pts.append(Vector3(float(p[0]), 0.1, float(p[2])))
 		if pts.size() < 2:
 			continue
+		# Avenida segue até o fundo dos túneis do horizonte: o carro some lá dentro e renasce no outro túnel.
+		if str(path_name).begins_with("TRAFFIC_AVENIDA"):
+			pts[0].x = signf(pts[0].x) * 160.0
+			pts[pts.size() - 1].x = signf(pts[pts.size() - 1].x) * 160.0
 		var is_loop: bool = str(path_name).begins_with("TRAFFIC_OUTER")
 		var count: int = 2 if is_loop else 1
 		for k: int in range(count):
@@ -1464,7 +1510,7 @@ func _build_player_first_person() -> void:
 	_camera.position = Vector3(0.0, EYE_HEIGHT, 0.0)
 	_camera.fov = 74.0
 	_camera.near = 0.08
-	_camera.far = 360.0
+	_camera.far = 900.0
 	_player.add_child(_camera)
 	_camera.make_current()
 	_apply_look_rotation()
