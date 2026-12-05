@@ -135,3 +135,16 @@ Aprovado pelo criador:
 - **Hierarquia por tipo e raridade:** molduras distintas para **Miniaturas** vs **Cartas Táticas** nas 5 raridades (`Comum`, `Incomum`, `Raro`, `Épico` holográfico, `Lendário` ouro campeão), acabamento especial iridescente com selo `EDIÇÃO +` nas 4 variantes `+` e verso oficial com o logo **PACK SHIFT RIVALS**.
 - **Componente único + shader vivo:** `CollectibleCard` (`scripts/ui/collectible_card.gd`) + `card_holo_foil.gdshader` (`assets/shaders/ui/`) integrados nas 7 telas do jogo (revelação de pacotes com flip, álbum, mochila, inspeção 3D lado a lado, lojas, celular > coleção e HUD de corrida).
 - **Chão e árvores da cidade (aprovado):** asfalto liso sem granulado; calçada em placas de concreto de 1,2 m, lote em pavers de 0,6 m e meio-fio claro. Árvores de calçada trocadas por modelos próprios finos (copa ~1,7 m, ~4,5 m de altura), mesmas posições e regra de uma espécie por tipo de rua. **Altera a Vegetação V2 de 2026-11-30** só na escolha dos modelos de árvore de rua. O pacote de ruas do zip não foi usado (sem licença).
+
+## 2026-12-03 — NPCs
+
+- NPCs ficam com os **modelos originais**; a correção do braço é na animação (parada calma), não regerando modelo. Os modelos em pose T foram reprovados.
+
+## 2026-12-04 — Garagem dos vilões
+
+- Local decidido pelo criador: **local 1**, canto nordeste, atrás do Posto Octane, no lote da `Torre Leste` (x 84, z -83). Mapa em `docs/viloes/mapa_local_garagem.png`. Visual ainda depende das imagens.
+
+## 2026-12-04 - Exterior da casa e da garagem dos vilões
+
+- Direção visual aceita para seguir com as referências: casa cinza de dois andares com fachada simples, oficina lateral com neon vermelho e quintal de convívio à direita, no lote da Torre Leste. A ideia de acrescentar grafites à casa foi descartada. O Posto Octane recebe marcas leves de vandalismo.
+- O interior da oficina fica para uma etapa própria. Planta externa em `docs/viloes/ref/garagem_viloes_planta_cotada.png`, com dimensões propostas para conferir na blocagem.

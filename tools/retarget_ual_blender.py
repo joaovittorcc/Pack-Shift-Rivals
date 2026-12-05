@@ -66,6 +66,19 @@ def rot_of(m: Matrix) -> Quaternion:
     return m.to_3x3().normalized().to_quaternion()
 
 
+def is_t_pose(arm, max_drop_deg: float = 30.0) -> bool:
+    """True quando os dois braços em repouso estão perto da horizontal."""
+    import math
+    for side in ("l", "r"):
+        ua = arm.data.bones.get("upperarm_" + side)
+        if ua is None:
+            return False
+        d = (arm.matrix_world @ ua.tail_local) - (arm.matrix_world @ ua.head_local)
+        if math.degrees(math.atan2(-d.z, abs(d.x))) > max_drop_deg:
+            return False
+    return True
+
+
 def split_armpit(mesh, arm, band_deg: float = 7.0) -> None:
     """Separa braço e tronco na axila. Os modelos vêm em pose A com o braço quase colado no corpo;
     o rig automático divide os vértices da lateral entre braço e coluna e a pele estica quando o
@@ -112,12 +125,12 @@ def split_armpit(mesh, arm, band_deg: float = 7.0) -> None:
             if t_tot <= 1e-6 and w_arm < 1.0:
                 tgt_g = spine3 if spine3 is not None else vg["clavicle_" + side]
                 tgt_g.add([v.index], 1e-3, "REPLACE"); t_tot = 1e-3
-            for g in list(v.groups):
-                name = mesh.vertex_groups[g.group].name
-                if g.group in idx_arm:
-                    nw = g.weight / a_tot * w_arm
-                elif g.group in idx_torso:
-                    nw = g.weight / t_tot * (1.0 - w_arm)
+            items = [(mesh.vertex_groups[g.group].name, g.group, g.weight) for g in v.groups]
+            for name, gi, gw in items:
+                if gi in idx_arm:
+                    nw = gw / a_tot * w_arm
+                elif gi in idx_torso:
+                    nw = gw / t_tot * (1.0 - w_arm)
                 else:
                     continue
                 if nw < 1e-4:
@@ -316,9 +329,12 @@ def main() -> None:
             a.name = a.name[4:]
     tgt.animation_data.action = bpy.data.actions.get("Idle")
     cut_leg_bridges(tgt_mesh, head_w(tgt, tbones["pelvis"]).z)
-    clavicle_to_upperarm(tgt_mesh, tgt)
-    if "--no-axila" not in sys.argv:
-        split_armpit(tgt_mesh, tgt)
+    # Ajustes de ombro/axila só valem para os modelos antigos (braço junto ao corpo). Em pose T eles
+    # criam um corte duro no ombro e amassam o tecido.
+    if not is_t_pose(tgt):
+        clavicle_to_upperarm(tgt_mesh, tgt)
+        if "--no-axila" not in sys.argv:
+            split_armpit(tgt_mesh, tgt)
     for pb in tgt.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
 

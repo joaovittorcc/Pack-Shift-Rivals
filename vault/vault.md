@@ -563,7 +563,53 @@ Novos campos: dia, tutorial, histórico por rival, estado da praça/Bar, missõe
 - Clavículas ficam na pose de repouso (KEEP_REST) para o tronco não deformar; o peso da clavícula nos vértices além do ombro passa para o braço (pele acompanha o braço ao descer).
 - Ruby refeita: novo modelo do criador (Tripo, pose A) rigado com `--mirror-arm-from l` (novo flag em `rig_character_ual.py`, espelha os pontos do braço de um lado para o outro quando o cabelo atrapalha a detecção) e textura nova `ruby_04ee18ff-..._basecolor.jpg`.
 - Axila (01/12/2026): os modelos em pose A têm braço e tronco fundidos na lateral; a pele esticava de costas e ao mexer o braço. `split_armpit` no retarget divide cada vértice perto do ombro entre braço e tronco pelo plano que corta ao meio o ângulo braço/lateral do tronco (vista de frente), com faixa de transição de ±7°. Some o rasgo de costas e reduz a "teia"; em gesto de braço esticado para frente ainda sobra um pouco de manga pendurada (limite do modelo fundido; resolver de vez exigiria regerar em pose T). Desligável com `--no-axila`. Comparativos: `axila_*.png`, `todos_andar_costas.png`, `todos_gesto_braco.png`.
+- Ayana refeita no Tripo (02/12/2026): o criador fez uma imagem dela em pose T e ela foi gerada no MCP do Tripo (HD v3.1, PBR 2K, ~47 mil faces; modelo `01a234a6-0679-7580-82f3-6ce35806e3af` na conta Tripo; 1 geração de crédito). A referência fica em `_rig_src/ayana_referencia_poseT.webp`. O GLB do Tripo vem de frente para X: girar −90° em Z antes do rig. `rig_character_ual.py` agora detecta pose T sozinho (braço medido na horizontal, `detect_arm_side_tpose`). Resultado: braço separado do tronco, sem rasgo de costas nem teia no gesto (`ayana_tripo_poseT_antes_cima_depois_baixo.png`). Caminho para os outros 22: imagem em pose T de cada um + 1 geração no Tripo cada.
 - Validação: capturas frente/lado/andando dos 23 em `exports/previews/npc_postura/` (postura humana natural, braços ao lado do corpo); 13/13 suítes de teste aprovadas (0 falhas).
+- Pacote de imagens em pose T para o Antigravity (02/12/2026): `docs/tpose_npcs/` (tem `.gdignore`) com `PROMPT_ANTIGRAVITY.md` (contexto, prompt em inglês e regras), `referencias/` (23 imagens + `_MODELO_POSE_T_ayana.png`) e `saida/` (prontas: ayana, aisha, andre, cole_bennett, dante). Faltam 18 imagens. O Gemini no Chrome recusava às vezes e travava os downloads, então o criador passou a geração para o Antigravity, que salva em `saida/<id>_T.png` e faz o PDF `_FOLHA_POSE_T.pdf`. Depois vem Tripo, rig (`tools/tripo_integrar.sh <id> <glb>`) e animações. Já integrados no jogo a partir de pose T (20 de 23): ayana, aisha, andre, cole_bennett, dante, ethan, geisla, hana, haruki, jade, jay, juno, kiara, leo, marcus_reed, mika, noah, ruby, treinador, tyler (Antigravity gerou as imagens, Tripo HD v3.1 os modelos; ~30 créditos cada). Faltam roxy, vendedor_loja_1 e yuki (sem imagem em `saida/` ainda). Texturas antigas `<id>_<uuid>_basecolor/normal/rm` dos 20 foram removidas; as novas (`<id>_Color/NormalGL/ORM_<taskid>`) são extraídas pela Godot. 13/13 suítes passam. Prévias em `exports/previews/npc_poseT/`. `rig_character_ual.py` agora mede a meia-largura do tronco pelo mínimo de 4 fatias abaixo do ombro (jaqueta larga enganava a detecção).
+
+## 2026-12-02 — Corridas 3D (em desenho)
+
+- Pedido do criador: pistas mais bonitas e 3D, preview 3D antes da corrida, tela de corrida nova.
+- Criado `docs/pistas_ref/PROMPT_GEMINI.md` (prompt base + 20 temas). Aguardando imagens.
+- Nenhum código alterado; abordagem técnica aguardando aprovação.
+- NPCs `roxy`, `vendedor_loja_1`, `yuki`: imagens descartadas, ficam com modelo antigo.
+- Ideia do criador: pista grande exposta no Bar Rota 88; interagir leva a um "segundo mundo" com a pista 3D completa (inclinações, cenário por bioma). Primeiro bioma: planície. Prompt em `docs/pistas_ref/PROMPT_planicie.md`.
+- 2026-12-02: estilo aprovado = diorama low poly em base de madeira (`docs/pistas_ref/referencias/estilo_aprovado.jpg`). 10 pistas descritas curva a curva em `docs/pistas_ref/PROMPT_ANTIGRAVITY_PISTAS.md` (3 de 2 corredores, 4 de 4, 1 de 6, 2 de 8); Antigravity gera uma por vez com aprovação.
+- 2026-12-02: 10 pistas ajustadas para um só tema (campo/fazenda).
+
+
+---
+
+## 19. REDESIGN COMPLETO DA HUD — ESTILO "STREET RIVALS" (02/12/2026)
+
+Toda a interface do jogo foi refeita na direção de arte **Street Rivals** (referência `exports/previews/ui_redesign/referencias/street_rivals_estilo_celular_hud.webp`), substituindo o visual retrô pixelado por acabamento esportivo moderno em preto carbono, vermelho corrida, molduras metálicas prateadas com cantos chanfrados, detalhes quadriculados, riscos de tinta vermelha e realces amarelos/dourados.
+
+### 19.1 Kit de Arte e Tipografia OFL
+- **Fontes livres (`assets/fonts/`):** família **Barlow Condensed** (`ExtraBoldItalic`, `BoldItalic`, `SemiBoldItalic`, `Bold`, `SemiBold`, `Medium`) e **Barlow** (`Bold`, `BoldItalic`, `SemiBold`, `SemiBoldItalic`, `Medium`), acompanhadas da licença `assets/fonts/OFL.txt` (**SIL OFL 1.1**, registradas em `docs/ASSET_LICENSES.md`).
+- **Assets 2D (`assets/ui/street/`, 58 PNGs em RGBA com alfa real, sem halo, 4× supersampling):**
+  - Molduras 9-patch (`btn_normal/hover/pressed/disabled_9patch.png`, `menu_btn_border_9patch.png`, `panel_modal_9patch.png`, `panel_card_9patch.png`, `panel_card_hover_9patch.png`, `panel_agenda_9patch.png`, `panel_hud_plate_9patch.png`, `panel_alert_yellow_9patch.png`, `panel_keycap_9patch.png`).
+  - Cartas por raridade (`card_rarity_comum/incomum/raro/epico/lendario_9patch.png`) e barras de atributo listradas (`bar_bg_9patch.png`, `bar_fill_red/cyan/gold/green_9patch.png`).
+  - Logo oficial Street Rivals com coroa dourada e tipografia inclinada (`logo_street_rivals.png` e `logo_street_rivals_menu.png`), anel circular do minimapa com bandeira quadriculada, risco vermelho e selo `N` (`minimap_ring.png`), moldura e papel de parede do celular (`frame_phone_bezel.png`, `phone_wallpaper.png`), riscos de tinta (`ink_slash_red.png`), quadriculado inclinado (`checker_strip_angled.png`), cursores (`cursor_arrow.png`, `cursor_pointer.png`), ícones de HUD/celular (moeda `$`, sol, lua, relógio, alerta, mochila, agenda, contatos, configurações, missões, mensagens, banco, coleção, estatísticas, troféu, status bar) e 6 badges circulares de POI do mapa (`poi_*.png`).
+
+### 19.2 Sistemas de Interface Atualizados
+- **Tema central:** `scripts/ui/street_rivals_theme.gd`, `scripts/ui/street_stylebox.gd`, `scripts/ui/retro_hud_theme.gd` e `scripts/ui/ui_theme_factory.gd` (sem cache estático de `Texture2D` para evitar leaks no encerramento).
+- **HUD de Exploração, Minimapa Redondo e Celular (`scripts/ui/city_hud_overlay.gd`, `scripts/ui/city_minimap_control.gd`):**
+  - Minimapa **redondo** com máscara circular (`CLIP_CHILDREN_ONLY`), anel metálico/vermelho, ícones circulares de POI (mantidos em cache por instância `_poi_textures`) e seta direcional vermelho/branco.
+  - Placa de relógio/data ao lado do minimapa com alternância automática entre ícone de **Sol** (dia) e **Lua com estrelas** (noite).
+  - Card de alerta com faixa amarela `"Novo objetivo!"` + descrição ativa + keycap `[J]`.
+  - Placa `MOEDAS:` com medalhão dourado `$` sobreposto à esquerda.
+  - Celular moderno com barra de status (`PSR`, Wi-Fi, relógio, `100%` + bateria verde), logo sobre skyline/risco vermelho/quadriculado, card de Agenda com data vertical, grade 3×2 de apps com badge de mensagens e barra inferior de Estatísticas; Mochila `[Tab]` e Mapa ampliado `[M]` no mesmo padrão.
+- **Modais da Cidade & Correção da Prévia 3D (`scripts/ui/city_ui_controller.gd`, `scripts/race/car_mesh_factory.gd`):**
+  - Todas as telas (3 lojas, abertura/revelação de pacotes, scanner, álbum, inspeção 3D, Bar Rota 88, campeonatos, desafio de rival/loadout, dormir, pausa e opções) reestilizadas com painéis 9-patch, barras de atributo e hierarquia Street Rivals.
+  - **Bug corrigido:** em `CarMeshFactory.create_preview_viewport()`, `cam.look_at()` era chamado antes da cena entrar na `SceneTree`, deixando a câmera apontando para fora do carrinho; corrigido via `Transform3D(Basis.looking_at(...), cam_pos)` + `vp.world_3d = World3D.new()` + pedestal fosco, restaurando as prévias 3D rotativas nos modais de revelação de pacote, scanner e inspeção 3D.
+- **Menu Principal (`scripts/ui/main_menu_controller.gd`, `scripts/ui/menu/*`, shaders em `assets/shaders/menu/`):**
+  - Painel lateral carbono/vermelho/prata, logo Street Rivals, `RivalsButton` com moldura metálica chanfrada + `BarlowCondensed-ExtraBoldItalic` preservando `HoverFlag` exclusivo de hover e `CheckeredWipe` exclusivo de confirmação, modais (Configurações, Créditos, Confirmações), transição quadriculada e tela de carregamento no novo tema.
+- **HUD de Corrida (`scripts/race/race_presenter.gd`, `scripts/ui/race_minimap.gd`):**
+  - Barra superior de telemetria (bandeira, volta, posição dourada, cronômetro), classificação ao vivo, painel de cartas do rival/alvo, minimapa de pista estilizado com marcador dourado do jogador, contagem regressiva `3-2-1-VAI` gigante, deck de 3 cartas táticas chanfradas, barra de câmera e modais de Pausa e Resultado.
+
+### 19.3 Validação e Capturas
+- Capturas completas geradas em `exports/previews/ui_redesign/novo/` (`menu/`, `cidade/` e `corrida/` em `1280×720`, além de verificação em `1920×1080`).
+- **13/13 suítes de testes em `tests/unit/` aprovadas (0 falhas)**, incluindo `test_hud_and_phone.gd` (32/32), `test_main_menu.gd` (18139/18139), `test_race_simulation.gd` (13/13) e todas as rodadas noturnas.
 
 ## 2026-12-03 — Cidade: luz e vilões (fork)
 
@@ -617,6 +663,8 @@ Novos campos: dia, tutorial, histórico por rival, estado da praça/Bar, missõe
   - Pista do túnel usa o mesmo material de asfalto e a mesma pintura da avenida (dupla amarela, tracejado em ±3,2 m, linha branca em ±6,4 m) e meio-fio da calçada da cidade.
   - Casinhas novas: base de pedra, paredes com janelas, porta com degrau, telhado com beiral e chaminé; 130 casas, mínimo 16 m entre elas, só em terreno pouco inclinado e a partir de 145 m.
   - FPS: avenida noite 8,29 ms, praça 4,19, casa 3,39. Testes 13/13. Capturas: `exports/previews/cidade_polimento/`.
+
+
 - **Lote 1 da cidade: vizinhança da casa (2026-12-04, após volta guiada do criador):**
   - Plano de lotes em `docs/CIDADE_LOTES.md` (7 lotes + o que manter + futuro). Um lote por vez, com aprovação.
   - Novo kit `scripts/city/city_v3_neighborhood.gd`: casas cozy procedurais (parede pastel, telhado candy com beiral, janelas com veneziana e floreira, porta com marquise e luminária, jardim com cerca, caixa de correio, arbustos e árvore) e lanchonete (toldo listrado, vitrine, deck com mesas e guarda-sóis, hambúrguer gigante no telhado). Uma malha por material; colisão em caixa; janelas acendem à noite.
@@ -639,3 +687,42 @@ Novos campos: dia, tutorial, histórico por rival, estado da praça/Bar, missõe
   - Lote 7 (`build_storefronts`): Residencial Cedro saiu e virou duas casas. Térreo comercial automático nos prédios restantes, nas faces a até 7 m de rua: vitrines (`vidro_vitrine`, brilho 0,45 à noite), produtos, porta, toldo listrado, placa sem texto, floreiras. Torre Leste excluída (`NO_STOREFRONT`, garagem dos vilões). ACs dos prédios agora começam no 2º andar.
   - FPS noite: avenida 9,7 ms (103 fps), draws 2972; praça 5,6; casa 4,2. Testes 13/13. Capturas: `exports/previews/cidade_lote4_6/` e `cidade_lote7/`.
 
+## 20. Coleção Oficial de Cartas Colecionáveis (26 Cartas + Verso + Integração Total) — 2026-12-03
+
+### 20.1 Arte, Molduras e Verso (`assets/ui/cards/`)
+- **Formato oficial:** cartas verticais **5:7 (`1000×1400` RGBA)** com alfa real nos cantos chanfrados, sem marcas/logotipos reais e todo o texto em português composto com as fontes OFL do projeto (`BarlowCondensed-*` e `Barlow-*`).
+- **Molduras por raridade e tipo (`assets/ui/cards/molduras/`):**
+  - 5 raridades visualmente inconfundíveis à distância: **Comum** (aço escovado/vermelho), **Incomum** (esmeralda metálico), **Raro** (cobalto/ciano elétrico), **Épico** (foil prismático ametista/magenta/ciano) e **Lendário** (ouro solar campeão com coroa no topo e detalhes carmesim).
+  - Layouts distintos entre **Cartas de Miniaturas** (`frame_car_*.png`, chanfros assimétricos de corrida + faixa inclinada + telemetria de 3 barras) e **Cartas Táticas** (`frame_tactic_*.png`, silhueta octogonal com conduítes de energia laterais + módulo de efeito + pílulas de Duração e Máx./Corrida).
+  - **Variantes `+` (`frame_car_plus_overlay.png`):** selo `EDIÇÃO +`, emblema `C+`/`B+`/`A+`/`S+` dourado, faixa prismática iridescente no canto da arte e acabamento visual exclusivo diferenciado dos modelos base.
+  - **Verso (`card_back.png`)** com fibra de carbono, faixas Street Rivals, quadriculado e logo **PACK SHIFT RIVALS**; **Silhueta não descoberta (`card_undiscovered.png`)** para slots ainda bloqueados no álbum.
+- **26 artes exclusivas (`assets/ui/cards/arte/`) e 26 cartas finais (`assets/ui/cards/finais/`):**
+  - **6 Cartas Táticas (Classe C):** `card_turbo`, `card_recovery`, `card_missile`, `card_shield`, `card_freeze`, `card_final_surge` — ilustrações exclusivas em estilo cel-shaded/quadrinhos Street Rivals.
+  - **20 Miniaturas (Classes C, B, A, S + 4 variantes `+`):** todas com dados reais de `data/cars/*.tres` (`max_speed`, `acceleration`, `handling`, classe e raridade); 7 com ilustração 2D dedicada e 13 (após cota 429 da geração de imagens) com render 3D cel-shaded + contorno de nanquim preto dos modelos reais do jogo compostos sobre cenários estilizados exclusivos.
+- **Folha de contato completa:** `exports/previews/ui_redesign/cartas/folha_cartas.png` (26 cartas + verso).
+
+### 20.2 Componente Reutilizável e Shader Holográfico
+- **`scripts/ui/collectible_card.gd` (`CollectibleCard`):** componente único reutilizável para carros e cartas táticas, com proporção 5:7 travada, badges de quantidade (`×N`) e status escaneado (`✓` no canto superior esquerdo sem obstruir barras), estado verso/não descoberto, hover com elevação e `play_flip_reveal()` (animação de virada na abertura de pacotes).
+- **`assets/shaders/ui/card_holo_foil.gdshader`:** shader 2D leve de brilho diagonal holográfico/dourado/prismático aplicado automaticamente em cartas **Épicas**, **Lendárias** e **Edições `+`** respeitando a máscara alfa.
+
+### 20.3 Integração nas 7 Telas do Jogo
+1. **Abertura / Revelação de Pacotes (`scripts/ui/city_ui_controller.gd` -> `_show_pack_reveal`):** exibe `CollectibleCard` com virada animada (`play_flip_reveal`), selo `★ NOVO!`, shader holo/dourado e prévia 3D + atributos ao lado.
+2. **Álbum de Coleção (`scripts/ui/city_ui_controller.gd` -> `open_album`):** galeria visual em grade (`HFlowContainer`) com cartas descobertas clicáveis (abre inspeção 3D), botão `Vender 1 (+N)` em duplicatas, silhuetas `?` para não descobertos e seção visual das 6 cartas táticas.
+3. **Inspeção 3D (`scripts/ui/city_ui_controller.gd` -> `open_car_inspect_3d`):** vitrine lado a lado com a carta em destaque à esquerda e a miniatura 3D giratória + atributos à direita.
+4. **Lojas (`scripts/ui/city_ui_controller.gd` -> `open_shop`):** faixa de prévia com 2–3 miniaturas de `CollectibleCard` compatíveis com o pool de cada pacote.
+5. **Mochila (`scripts/ui/city_hud_overlay.gd` -> `_rebuild_backpack_view`):** miniatura de `CollectibleCard` clicável à esquerda de cada carro e carta tática no inventário.
+6. **Celular > Coleção (`scripts/ui/city_hud_overlay.gd` -> `_populate_page_collection`):** miniaturas de `CollectibleCard` (descobertas e silhuetas `?`) integradas aos cards do smartphone.
+7. **HUD de Corrida (`scripts/race/race_presenter.gd` -> `_build_hud` / `_update_hud`):** os 3 botões inferiores de cartas táticas exibem a arte real da carta ao lado da tecla `[1]/[2]/[3]`, estoque `×N` e status ao vivo (`PRONTO` / `RECARGA` / `SÓ NA ÚLT. VOLTA` / `SEM ESTOQUE`).
+
+### 20.4 Validação e Capturas
+- Capturas reais em `1280×720` salvas em `exports/previews/ui_redesign/cartas/` (folha de contato + todas as 7 telas do jogo), com save do usuário preservado/restaurado.
+- **13/13 suítes de testes em `tests/unit/` aprovadas (0 falhas).**
+- 2026-12-03: NPCs pose T reavaliados pelo criador (textura e ombros ruins). Geisla voltou ao modelo antigo (novo guardado em `exports/previews/npc_backup/`). `retarget_ual_blender.py` não aplica mais os ajustes de axila/clavícula em pose T; 19 reanimados. André e Cole estavam trocados e foram corrigidos. Defeitos restantes em vários; falta o criador escolher antigo ou novo (`exports/previews/npc_comparativo/`). Nada commitado.
+- 2026-12-03: criador reprovou os NPCs pose T; todos os originais restaurados (novos em `exports/previews/npc_backup/`). Causa vista: o `Idle` da UAL abre as pernas e puxa os braços para dentro; o modelo original parado é bom. Teste de Idle calmo na Geisla (fora do projeto) aguarda aprovação; Walk ainda não testado.
+- 2026-12-03: `tools/npc_calm_idle.py` aplicado aos 23 NPCs originais (novo `Idle` e `Idle_Talking` calmos; malha e textura iguais). 13 suítes passaram. `Walk` conferido só na Geisla (postura um pouco curvada, não alterado; o jogo só o usa no sandbox). Falta o criador ver no jogo. Nada commitado.
+- 2026-12-03: criador aprovou os NPCs originais com a nova pose parada ("Ficaram bons").
+- 2026-12-04: mapa visto de cima com o local sugerido da garagem dos vilões em `docs/viloes/mapa_local_garagem.png` (1 = nordeste, Torre Leste; 2 = noroeste). Criador vai gerar a imagem; local ainda não decidido.
+- 2026-12-04: local da garagem dos vilões decidido (local 1, lote da Torre Leste). Aguardando imagens do criador.
+
+- 2026-12-04: direção aceita para o exterior da Garagem dos Vilões no lote 1. Casa cinza de dois andares com fachada simples, oficina anexa com neon vermelho e quintal de convívio à direita. Vandalismo leve previsto para o Posto Octane. Interior da oficina pendente. Estudo cotado em `docs/viloes/ref/garagem_viloes_planta_cotada.png`, baseado na malha `cidade_v3.glb`. A casa e a oficina ainda são referências conceituais.
+- 2026-12-04: 17 referências externas da Garagem dos Vilões reunidas na pasta `garagem vilões/` na raiz do projeto: nove versões conceituais, seis vistas externas, mapa e planta cotada. A pasta tem `.gdignore` para manter as imagens fora da importação pelo Godot.

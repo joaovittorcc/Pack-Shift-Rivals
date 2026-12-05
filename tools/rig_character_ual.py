@@ -256,6 +256,48 @@ def detect_arm_side(verts, H, z_shoulder, side_sign: float):
     }
 
 
+def detect_arm_side_tpose(verts, H, z_shoulder, side_sign: float):
+    """Pose T: braço na horizontal. Segue o centro do braço em fatias verticais (X) do ombro à ponta da mão."""
+    # Meia-largura do tronco: mínimo entre fatias abaixo do ombro. Em jaquetas largas ou braço caído a fatia do peito
+    # pega a manga e o limite do tronco vai longe demais (ombro e cotovelo ficam fora do braço).
+    halves = []
+    for off in (0.10, 0.14, 0.18, 0.22):
+        sl = [v for v in slice_verts(verts, z_shoulder - off * H, 0.015 * H) if v.x * side_sign > 0.0]
+        if sl:
+            halves.append(percentile([v.x * side_sign for v in sl], 0.97))
+    torso_half = min(halves) * 1.08 if halves else 0.12 * H
+    upper = [v for v in verts if v.z > z_shoulder - 0.16 * H and v.z < z_shoulder + 0.10 * H and v.x * side_sign > torso_half]
+    tip_x = percentile([v.x * side_sign for v in upper], 0.995)
+
+    def center_at(x_abs, fallback_z):
+        sl = [v for v in upper if abs(v.x * side_sign - x_abs) < 0.012 * H]
+        if len(sl) < 4:
+            return Vector((side_sign * x_abs, 0.0, fallback_z))
+        zs = sorted(v.z for v in sl)
+        zc = 0.5 * (percentile(zs, 0.05) + percentile(zs, 0.95))
+        yc = sum(v.y for v in sl) / len(sl)
+        return Vector((side_sign * x_abs, yc, zc))
+
+    sx = torso_half * 0.80
+    shoulder = center_at(sx, z_shoulder)
+    shoulder.z = max(shoulder.z, z_shoulder - 0.02 * H)
+    wx = tip_x - 0.10 * H
+    wrist = center_at(wx, shoulder.z)
+    ex = sx + 0.52 * (wx - sx)
+    elbow = center_at(ex, shoulder.z)
+    elbow.y = max(elbow.y, 0.5 * (shoulder.y + wrist.y) + 0.006 * H)
+    hand_tip = center_at(tip_x - 0.01 * H, wrist.z)
+    print(f"  T-pose arm {side_sign:+.0f}: shoulder x={sx:.3f} elbow x={ex:.3f} wrist x={wx:.3f} tip x={tip_x:.3f}")
+    return {
+        "shoulder": shoulder,
+        "elbow": elbow,
+        "wrist": wrist,
+        "hand_tip": hand_tip,
+        "torso_boundary_x": torso_half,
+        "armpit_z": z_shoulder - 0.08 * H,
+    }
+
+
 def detect_landmarks(mesh_obj, H: float):
     verts = [v.co.copy() for v in mesh_obj.data.vertices]
 
@@ -337,8 +379,14 @@ def detect_landmarks(mesh_obj, H: float):
     head_top = Vector((0.0, neck_y, 0.965 * H))
 
     # Arms
-    arm_l = detect_arm_side(verts, H, z_shoulder, +1.0)
-    arm_r = detect_arm_side(verts, H, z_shoulder, -1.0)
+    sh_wide = [abs(v.x) for v in verts if abs(v.z - z_shoulder) < 0.06 * H]
+    if sh_wide and percentile(sh_wide, 0.995) > 0.30 * H:
+        print("  Pose T detectada (braços na horizontal)")
+        arm_l = detect_arm_side_tpose(verts, H, z_shoulder, +1.0)
+        arm_r = detect_arm_side_tpose(verts, H, z_shoulder, -1.0)
+    else:
+        arm_l = detect_arm_side(verts, H, z_shoulder, +1.0)
+        arm_r = detect_arm_side(verts, H, z_shoulder, -1.0)
 
     clav_l_head = Vector((0.022 * H, neck_y - 0.01 * H, z_shoulder + 0.01 * H))
     clav_r_head = Vector((-0.022 * H, neck_y - 0.01 * H, z_shoulder + 0.01 * H))
