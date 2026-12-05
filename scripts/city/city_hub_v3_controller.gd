@@ -101,6 +101,7 @@ var _previous_screen_space_aa: Viewport.ScreenSpaceAA
 
 const CANDY_MATTE := preload("res://scripts/city/city_v3_candy_matte.gd")
 const HORIZON := preload("res://scripts/city/city_v3_horizon.gd")
+const NEIGHBORHOOD := preload("res://scripts/city/city_v3_neighborhood.gd")
 
 
 func _ready() -> void:
@@ -108,8 +109,17 @@ func _ready() -> void:
 	if _previous_screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED:
 		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	_load_manifest()
+	# Vizinhança da casa (2026-12-04): prédios trocados por casas e lanchonete saem dos colisores/ACs.
+	var original_colliders: Array = _manifest.get("building_colliders", []) as Array
+	_manifest["building_colliders"] = NEIGHBORHOOD.filter_colliders(original_colliders)
 	_build_environment()
 	_build_city_v3_geometry()
+	if _city_root != null:
+		NEIGHBORHOOD.build(_city_root, _sky_controller, original_colliders)
+		NEIGHBORHOOD.build_cafe_block(_city_root, _sky_controller)
+		NEIGHBORHOOD.build_bar_block(_city_root, _sky_controller)
+		NEIGHBORHOOD.build_shop_and_posto(_city_root, _sky_controller)
+		NEIGHBORHOOD.build_storefronts(_city_root, _sky_controller, _manifest.get("building_colliders", []) as Array)
 	_build_interior_lighting()
 	_build_markers_and_npcs()
 	CitySkyCharactersStaging.attach_to(self)

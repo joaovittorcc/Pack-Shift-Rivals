@@ -617,4 +617,25 @@ Novos campos: dia, tutorial, histórico por rival, estado da praça/Bar, missõe
   - Pista do túnel usa o mesmo material de asfalto e a mesma pintura da avenida (dupla amarela, tracejado em ±3,2 m, linha branca em ±6,4 m) e meio-fio da calçada da cidade.
   - Casinhas novas: base de pedra, paredes com janelas, porta com degrau, telhado com beiral e chaminé; 130 casas, mínimo 16 m entre elas, só em terreno pouco inclinado e a partir de 145 m.
   - FPS: avenida noite 8,29 ms, praça 4,19, casa 3,39. Testes 13/13. Capturas: `exports/previews/cidade_polimento/`.
+- **Lote 1 da cidade: vizinhança da casa (2026-12-04, após volta guiada do criador):**
+  - Plano de lotes em `docs/CIDADE_LOTES.md` (7 lotes + o que manter + futuro). Um lote por vez, com aprovação.
+  - Novo kit `scripts/city/city_v3_neighborhood.gd`: casas cozy procedurais (parede pastel, telhado candy com beiral, janelas com veneziana e floreira, porta com marquise e luminária, jardim com cerca, caixa de correio, arbustos e árvore) e lanchonete (toldo listrado, vitrine, deck com mesas e guarda-sóis, hambúrguer gigante no telhado). Uma malha por material; colisão em caixa; janelas acendem à noite.
+  - Trocados: Torre Oeste -> lanchonete; Residencial Alameda -> 2 sobrados; Residencial Pinheiros (atrás da casa) -> sobrado lilás; Edifício Horizonte -> 2 casas baixas. Os prédios saem da malha `Sector_10_Edificios`; o colisor e os ACs saem do manifesto (`NEIGHBORHOOD.filter_colliders`).
+  - Bug corrigido: 4 postes de energia soltos na calçada removidos; cantinho de obra da frente dos sobrados removido (`city_v3_living_props.gd`).
+  - Lote vazio ao lado da casa fica livre: reservado para o editor de pista do jogador.
+  - FPS noite: avenida 9,18 ms (antes 8,46), praça 5,55, casa 4,17. Testes 13/13. Capturas: `exports/previews/cidade_lote1/`.
+- **Lote 2 da cidade: caminho da Loja 1 e o mar (2026-12-04):** Lote 1 aprovado pelo criador.
+  - Orla em `city_v3_horizon.gd` (`_build_orla`, `_build_boardwalk`): mirante caminhável no fim da rua x = -40 (z 111–119, guard-rail aberto ali, colisão no deck, guarda-corpo e portão), pórtico alto listrado com luzinhas, quiosque de coco, bancos, lunetas, bandeirolas, 2 OmniLight só à noite (`register_mood_light`). Passarela visual até a praia seguindo o morro, com lampiões e pórtico com pranchas. Corredor `in_orla` sem árvores, casas e guarda-sóis. Caixas da orla juntadas numa malha (`_merge_boxes`).
+  - Quarteirão do café em `city_v3_neighborhood.gd` (`build_cafe_block`): sorveteria com casquinha gigante e jardinzinho a leste; banca de flores e bicicletário a oeste.
+  - Kit: primitivas (cilindro/esfera) agora entram na malha única da construção; vitrine quase sem brilho de dia.
+  - FPS noite: avenida ~9,4–9,8 ms (Lote 1: 9,2), praça 5,6, casa 4,3. Testes 13/13. Capturas: `exports/previews/cidade_lote2/`.
+- **Lote 3 da cidade: em volta do Bar Rota 88 (2026-12-04):** Lote 2 aprovado pelo criador.
+  - `REPLACED` ganhou Hotel Rota e Galeria Central (saem da malha, do colisor e dos ACs). `build_bar_block`: sobrado + garagem aberta no lote do Hotel Rota; oficina de tunagem no lote da Galeria Central (box do meio oco e aberto com carro no elevador, OmniLight só à noite, pneu gigante, bandeira quadriculada, neon teal, pátio, pneus e tambores).
+  - Otimização do kit: todas as cores numa superfície com cor por vértice (`kit_vizinhanca_cores`, `vertex_color_is_srgb`, saturação candy aplicada em `_m`), primitivas embutidas na mesma malha, plantas em MultiMesh por modelo. Draw calls da avenida: 3159 para 2901.
+  - FPS noite (máquina mais lenta hoje; A/B no mesmo momento): avenida 9,1–9,5 ms sem os lotes, 9,7–10,0 com os 3 lotes (custo real ~0,5 ms); praça 5,6; casa 4,5. Testes 13/13. Capturas: `exports/previews/cidade_lote3/`.
+- **Lotes 4, 6 e 7 da cidade (2026-12-04, noite autônoma):** Lote 3 aprovado; o criador liberou seguir sozinho.
+  - Lote 4 (`build_shop_and_posto`, `_shop_parking`): estacionamento ao lado esquerdo do Rivals Shop (x 46,6–72,8, z -31 a -22,5) com vagas pintadas, carrinhos, cerca viva, carregadores, poste e mural candy na parede norte da loja.
+  - Lote 6 (`_posto_upgrade`, `_car_wash`): chão liso creme no `Sector_09_Posto` (superfície 0, `piso_posto_liso`), faixas pintadas, toldo e deck da conveniência, máquina de venda com LED, calibrador, expositor de óleo e pneus, floreiras; lava-rápido em (53, -66) com 2 OmniLight noturnas.
+  - Lote 7 (`build_storefronts`): Residencial Cedro saiu e virou duas casas. Térreo comercial automático nos prédios restantes, nas faces a até 7 m de rua: vitrines (`vidro_vitrine`, brilho 0,45 à noite), produtos, porta, toldo listrado, placa sem texto, floreiras. Torre Leste excluída (`NO_STOREFRONT`, garagem dos vilões). ACs dos prédios agora começam no 2º andar.
+  - FPS noite: avenida 9,7 ms (103 fps), draws 2972; praça 5,6; casa 4,2. Testes 13/13. Capturas: `exports/previews/cidade_lote4_6/` e `cidade_lote7/`.
 

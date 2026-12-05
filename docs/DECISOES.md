@@ -126,6 +126,8 @@ Aprovado pelo criador:
 - Horizonte: a cidade fica cercada por morros com dois túneis nas pontas da avenida (o tráfego entra neles), uma cidade vizinha de fundo ao norte e uma serra pintada no céu. Nada disso é jogável; o limite do jogador continua o mesmo.
 - Paisagem em volta da cidade: mar ao sul (praia, píer, farol, veleiros), rio ao oeste (cachoeira e ponte), floresta ao leste (trilha e cabana) e cidade vizinha maior com bairro de casinhas ao norte.
 
+- Cidade (2026-12-04): **menos prédio, mais vida de bairro** perto dos caminhos do jogador (casas, lojinhas, lanchonete); prédio alto só no fundo. Mudanças visuais em **lotes** aprovados um por vez (`docs/CIDADE_LOTES.md`). O **lote vazio ao lado da casa** fica reservado para o futuro editor de pista do jogador. Turbo Pro fica como está.
+- Cidade (2026-12-04): Lotes 1, 2 e 3 aprovados pelo criador. Ele liberou seguir sozinho nos lotes seguintes (4, 6 e 7 feitos, aguardando aprovação). **Praça (Lote 5) só depois de conversar com o criador.**
 
 ## 2026-12-03 — Coleção Oficial de 26 Cartas Colecionáveis + Integração na UI
 

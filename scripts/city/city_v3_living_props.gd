@@ -317,12 +317,7 @@ static func _place_street_furniture_and_traffic_signs(parent: Node3D) -> void:
 	for sg: Array in signs:
 		_spawn(parent, str(sg[0]), sg[1] as Vector3, float(sg[2]), 1.0)
 
-	# Postes de energia nas bordas dos quarteirões (os postes da avenida já existem na malha da cidade)
-	for p_pos: Vector3 in [
-		Vector3(-97.5, 0.24, 72.0), Vector3(-97.5, 0.24, -10.0),
-		Vector3(97.5, 0.24, 72.0), Vector3(97.5, 0.24, -68.0),
-	]:
-		_spawn(parent, K_POLE, p_pos, 0.0, 1.15)
+	# Postes de energia removidos (2026-12-04): ficavam soltos no meio da calçada, sem fiação.
 
 	# Balizadores (Bollards) protegendo calçadas na frente das lojas e faixas
 	for bx: float in [-22.5, -20.5, -11.5, -9.5]:
@@ -333,8 +328,7 @@ static func _place_street_furniture_and_traffic_signs(parent: Node3D) -> void:
 		_spawn(parent, P_BOLLARD, Vector3(-46.2, 0.24, bz), 0.0, 1.05)
 		_spawn(parent, P_BOLLARD, Vector3(46.2, 0.24, bz), 0.0, 1.05)
 
-	# 2 Cantinhos de obra estilizados fora das faixas de tráfego e longe de árvores/postes (cones, barreiras e luz)
-	_spawn_roadwork_corner(parent, Vector3(-58.5, 0.24, 29.8), 0.08)
+	# Cantinho de obra estilizado fora das faixas de tráfego (o da frente dos sobrados saiu em 2026-12-04)
 	_spawn_roadwork_corner(parent, Vector3(32.8, 0.24, -46.8), -0.4)
 
 
@@ -448,7 +442,8 @@ static func _place_building_ac_units(parent: Node3D, manifest: Dictionary) -> vo
 		var face_south: bool = cz > 0.0
 		var wall_z: float = cz - sz * 0.5 - 0.14 if face_south else cz + sz * 0.5 + 0.14
 		var yaw: float = PI if face_south else 0.0
-		for level_y: float in [3.2, 6.4]:
+		# Térreo comercial (2026-12-04) ocupa até ~4 m: ACs começam no 2º andar.
+		for level_y: float in [6.4, 9.6]:
 			var off_x: float = -sx * 0.26 if int(level_y) % 2 == 0 else sx * 0.24
 			_spawn(parent, P_AC_UNIT, Vector3(cx + off_x, level_y, wall_z), yaw, 1.1)
 

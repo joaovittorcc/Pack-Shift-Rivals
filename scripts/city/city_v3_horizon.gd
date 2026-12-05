@@ -36,6 +36,10 @@ const TRAIL: PackedVector2Array = [Vector2(118.0, -6.0), Vector2(142.0, -14.0), 
 const CABIN_POS: Vector2 = Vector2(210.0, -46.0)
 const LIGHTHOUSE_POS: Vector2 = Vector2(178.0, 222.0)
 const PIER_X: float = -22.0
+## Orla (Lote 2, 2026-12-04): mirante no fim da rua x = -40 e passarela de madeira até a praia.
+const ORLA_X: float = -40.0
+const MIRANTE_Z0: float = 111.2
+const MIRANTE_Z1: float = 119.0
 const TREE_MODELS: Array[String] = [
 	"res://assets/models/vegetation/street/arvore_rua_redonda.glb",
 	"res://assets/models/vegetation/street/arvore_rua_conica.glb",
@@ -114,6 +118,7 @@ func _build(sky: Node) -> void:
 	_build_skyline()
 	_build_sea()
 	_build_beach()
+	_build_orla()
 	_build_lighthouse()
 	_build_boats()
 	_build_river()
@@ -221,6 +226,11 @@ func height_at(x: float, z: float) -> float:
 	return h
 
 
+## Corredor da orla (mirante + passarela): sem árvores, casas nem guarda-sóis.
+func in_orla(x: float, z: float) -> bool:
+	return absf(x - ORLA_X) < 8.0 and z > 105.0
+
+
 ## Células do corte da avenida (entre os muros, antes da boca do túnel): chão plano.
 func in_cut(cx: float, cz: float) -> bool:
 	return cz > CUT_Z0 and cz < CUT_Z1 and absf(cx) < PORTAL_X
@@ -318,6 +328,8 @@ func _build_hill_trees() -> void:
 		var cheb: float = maxf(absf(x), absf(z))
 		if cheb < INNER + 5.0:
 			continue
+		if in_orla(x, z):
+			continue
 		if absf(z - AVENUE_Z) < 19.0 and absf(x) < TUNNEL_END_X + 10.0:
 			continue
 		# Bosques: árvores agrupadas onde o ruído é alto.
@@ -390,6 +402,9 @@ func _build_guardrail() -> void:
 		var along_x: bool = side < 2
 		var fixed: float = r if side % 2 == 0 else -r
 		var segs: Array[Vector2] = [Vector2(-r, r)]
+		if along_x and fixed > 0.0:
+			# Abertura para o mirante da orla.
+			segs = [Vector2(-r, ORLA_X - 4.2), Vector2(ORLA_X + 4.2, r)]
 		if not along_x:
 			segs = [Vector2(-r, AVENUE_Z - AVENUE_HALF - 0.4), Vector2(AVENUE_Z + AVENUE_HALF + 0.4, r)]
 		for sg: Vector2 in segs:
@@ -765,7 +780,7 @@ func _build_beach() -> void:
 	var candy: Array[Color] = [Color(0.92, 0.16, 0.24), Color(0.10, 0.70, 0.72), Color(1.0, 0.76, 0.12), Color(0.98, 0.45, 0.62)]
 	for i: int in range(14):
 		var x: float = rng.randf_range(-150.0, 150.0)
-		if absf(x - PIER_X) < 8.0:
+		if absf(x - PIER_X) < 8.0 or absf(x - ORLA_X) < 6.0:
 			continue
 		var z: float = coast_z(x) - rng.randf_range(6.0, 16.0)
 		var y: float = height_at(x, z)
@@ -784,6 +799,302 @@ func _build_beach() -> void:
 		top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(top)
 		_box(self, Vector3(x + 1.2, y + 0.05, z + 0.6), Vector3(0.9, 0.06, 1.8), _mat(candy[(i + 1) % candy.size()], 1.0))
+
+
+# ---------------------------------------------------------------- orla (Lote 2)
+
+## Mirante de madeira colado ao anel viário (caminhável, com guarda-corpo e colisão), quiosque listrado,
+## bancos, lunetas, varal de bandeirolas e postes; dele sai uma passarela que desce o morro até a praia,
+## com lampiões que acendem à noite e um pórtico com pranchas de surfe na areia. A passarela é só visual
+## (portãozinho fechado no mirante), porque o morro não tem colisão.
+func _build_orla() -> void:
+	var root := Node3D.new()
+	root.name = "Orla"
+	add_child(root)
+	var wood := _mat(Color(0.66, 0.46, 0.28), 1.0)
+	var wood_dark := _mat(Color(0.46, 0.30, 0.18), 1.0)
+	var white := _mat(Color(0.97, 0.95, 0.90), 1.0)
+	var red := _mat(Color(0.86, 0.18, 0.20), 1.0)
+	var teal := _mat(Color(0.12, 0.55, 0.58), 1.0)
+	var yellow := _mat(Color(1.0, 0.78, 0.20), 1.0)
+	var dark := _mat(Color(0.22, 0.24, 0.28), 0.8)
+	var lamp := _glow_mat(Color(1.0, 0.80, 0.50))
+	_night_glow.append(lamp)
+	var x0: float = ORLA_X - 9.0
+	var x1: float = ORLA_X + 9.0
+	var z0: float = MIRANTE_Z0
+	var z1: float = MIRANTE_Z1
+	var top: float = 0.42
+	var body := StaticBody3D.new()
+	body.name = "OrlaColisao"
+	root.add_child(body)
+	# Deck.
+	_box(root, Vector3(ORLA_X, top - 0.3, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.6, z1 - z0), wood)
+	var bx: float = x0 + 0.5
+	while bx < x1:
+		_box(root, Vector3(bx, top + 0.005, (z0 + z1) * 0.5), Vector3(0.05, 0.01, z1 - z0), wood_dark)
+		bx += 0.6
+	_box(root, Vector3(ORLA_X, top - 0.35, z0 - 0.3), Vector3(8.4, 0.25, 0.6), wood)
+	_collision(body, Vector3(ORLA_X, top - 0.3, (z0 + z1) * 0.5), Vector3(x1 - x0, 0.6, z1 - z0))
+	# Guarda-corpo: laterais, fundo (com portãozinho fechado no meio) e frente (aberta só na entrada).
+	var rails: Array[Array] = [
+		[Vector3(x0, 0, z0), Vector3(x0, 0, z1)], [Vector3(x1, 0, z0), Vector3(x1, 0, z1)],
+		[Vector3(x0, 0, z1), Vector3(ORLA_X - 1.8, 0, z1)], [Vector3(ORLA_X + 1.8, 0, z1), Vector3(x1, 0, z1)],
+		[Vector3(x0, 0, z0), Vector3(ORLA_X - 4.2, 0, z0)], [Vector3(ORLA_X + 4.2, 0, z0), Vector3(x1, 0, z0)],
+	]
+	for r: Array in rails:
+		var a: Vector3 = r[0]
+		var b: Vector3 = r[1]
+		var mid: Vector3 = (a + b) * 0.5
+		var length: float = a.distance_to(b)
+		var along_x: bool = absf(b.x - a.x) > 0.1
+		var size := Vector3(length + 0.12, 0.1, 0.12) if along_x else Vector3(0.12, 0.1, length + 0.12)
+		_box(root, Vector3(mid.x, top + 1.05, mid.z), size, white)
+		_box(root, Vector3(mid.x, top + 0.55, mid.z), Vector3(size.x, 0.06, size.z) * Vector3(1, 1, 1), white)
+		var steps: int = maxi(1, int(length / 1.5))
+		for i: int in range(steps + 1):
+			var p: Vector3 = a.lerp(b, float(i) / float(steps))
+			_box(root, Vector3(p.x, top + 0.55, p.z), Vector3(0.12, 1.1, 0.12), white)
+		_collision(body, Vector3(mid.x, top + 0.6, mid.z), Vector3(maxf(size.x, 0.2), 1.3, maxf(size.z, 0.2)))
+	# Portãozinho fechado com corrente (a passarela é só para olhar).
+	for sx: float in [-1.8, 1.8]:
+		_box(root, Vector3(ORLA_X + sx, top + 0.65, z1), Vector3(0.22, 1.3, 0.22), wood_dark)
+	_box(root, Vector3(ORLA_X, top + 0.9, z1), Vector3(3.4, 0.05, 0.05), dark)
+	_box(root, Vector3(ORLA_X, top + 0.75, z1 + 0.02), Vector3(0.6, 0.4, 0.04), yellow)
+	_collision(body, Vector3(ORLA_X, top + 0.6, z1), Vector3(3.6, 1.3, 0.3))
+	# Bancos virados para o mar.
+	for bxp: float in [ORLA_X - 5.0, ORLA_X + 5.0]:
+		_box(root, Vector3(bxp, top + 0.42, z1 - 1.4), Vector3(2.0, 0.08, 0.5), wood)
+		_box(root, Vector3(bxp, top + 0.75, z1 - 1.68), Vector3(2.0, 0.5, 0.06), wood)
+		for lx: float in [-0.85, 0.85]:
+			_box(root, Vector3(bxp + lx, top + 0.21, z1 - 1.4), Vector3(0.08, 0.42, 0.45), dark)
+	# Lunetas.
+	for lx2: float in [ORLA_X - 2.6, ORLA_X + 2.6]:
+		_box(root, Vector3(lx2, top + 0.6, z1 - 0.6), Vector3(0.14, 1.2, 0.14), dark)
+		var scope := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.12
+		cyl.bottom_radius = 0.18
+		cyl.height = 0.7
+		cyl.radial_segments = 10
+		scope.mesh = cyl
+		scope.material_override = teal
+		scope.position = Vector3(lx2, top + 1.35, z1 - 0.55)
+		scope.rotation = Vector3(PI * 0.5 - 0.12, 0.0, 0.0)
+		root.add_child(scope)
+	# Quiosque listrado no canto oeste do deck.
+	var kx: float = x0 + 2.2
+	var kz: float = z0 + 2.4
+	_box(root, Vector3(kx, top + 0.55, kz), Vector3(2.8, 1.1, 1.6), teal)
+	_box(root, Vector3(kx, top + 1.14, kz), Vector3(3.0, 0.08, 1.8), white)
+	for cx: float in [-1.3, 1.3]:
+		for cz: float in [-0.7, 0.7]:
+			_box(root, Vector3(kx + cx, top + 1.7, kz + cz), Vector3(0.1, 1.2, 0.1), white)
+	var stripes: int = 8
+	for i: int in range(stripes):
+		var sx2: float = -1.6 + 3.2 * (float(i) + 0.5) / float(stripes)
+		_box(root, Vector3(kx + sx2, top + 2.4, kz), Vector3(3.2 / float(stripes) + 0.005, 0.12, 2.4), red if i % 2 == 0 else white)
+		_box(root, Vector3(kx + sx2, top + 2.2, kz + 1.2), Vector3(3.2 / float(stripes) + 0.005, 0.32, 0.04), red if i % 2 == 0 else white)
+	var cone := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.05
+	cm.bottom_radius = 1.6
+	cm.height = 0.9
+	cm.radial_segments = 4
+	cone.mesh = cm
+	cone.material_override = red
+	cone.position = Vector3(kx, top + 2.92, kz)
+	cone.rotation.y = PI * 0.25
+	root.add_child(cone)
+	for k: int in range(3):
+		var coco := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.16
+		sm.height = 0.32
+		sm.radial_segments = 8
+		sm.rings = 4
+		coco.mesh = sm
+		coco.material_override = _mat(Color(0.40, 0.62, 0.22), 1.0)
+		coco.position = Vector3(kx - 0.8 + k * 0.5, top + 1.34, kz + 0.4)
+		root.add_child(coco)
+	_box(root, Vector3(kx + 0.9, top + 1.3, kz + 0.45), Vector3(0.3, 0.3, 0.3), yellow)
+	_collision(body, Vector3(kx, top + 0.6, kz), Vector3(2.8, 1.2, 1.6))
+	# Postes nos cantos + varal de bandeirolas candy entre eles.
+	var poles: Array[Vector3] = [Vector3(x0 + 0.3, 0, z0 + 0.3), Vector3(x1 - 0.3, 0, z0 + 0.3), Vector3(x0 + 0.3, 0, z1 - 0.3), Vector3(x1 - 0.3, 0, z1 - 0.3)]
+	for p: Vector3 in poles:
+		_box(root, Vector3(p.x, top + 1.9, p.z), Vector3(0.16, 3.8, 0.16), dark)
+		_box(root, Vector3(p.x, top + 3.9, p.z), Vector3(0.42, 0.4, 0.42), lamp)
+		_box(root, Vector3(p.x, top + 4.15, p.z), Vector3(0.55, 0.1, 0.55), dark)
+	var flag_cols: Array[Material] = [red, yellow, teal, white]
+	for pair: Array in [[poles[0], poles[3]], [poles[1], poles[2]]]:
+		var a2: Vector3 = pair[0]
+		var b2: Vector3 = pair[1]
+		var n: int = 16
+		for i: int in range(n):
+			var t: float = (float(i) + 0.5) / float(n)
+			var p2: Vector3 = a2.lerp(b2, t)
+			var sag: float = 0.6 * sin(t * PI)
+			var flag := MeshInstance3D.new()
+			var pm := PrismMesh.new()
+			pm.size = Vector3(0.36, 0.42, 0.02)
+			flag.mesh = pm
+			flag.material_override = flag_cols[i % flag_cols.size()]
+			flag.position = Vector3(p2.x, top + 3.35 - sag, p2.z)
+			flag.rotation = Vector3(0.0, atan2(b2.x - a2.x, b2.z - a2.z) + PI * 0.5, PI)
+			flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(flag)
+	# Pórtico alto de entrada (listrado candy, com luzinhas) e mastros com flâmulas: chama o olho desde a cidade.
+	for sx: float in [-1.0, 1.0]:
+		var px: float = ORLA_X + sx * 4.5
+		for k: int in range(6):
+			_box(root, Vector3(px, top + 0.5 + k * 1.0, z0 + 0.2), Vector3(0.5, 1.0, 0.5), red if k % 2 == 0 else white)
+		_box(root, Vector3(px, top + 6.15, z0 + 0.2), Vector3(0.7, 0.3, 0.7), white)
+		_box(root, Vector3(px, top + 6.5, z0 + 0.2), Vector3(0.5, 0.4, 0.5), lamp)
+		var mast_x: float = ORLA_X + sx * 8.6
+		_box(root, Vector3(mast_x, top + 4.5, z1 - 0.3), Vector3(0.14, 9.0, 0.14), white)
+		var pennant := MeshInstance3D.new()
+		var pm2 := PrismMesh.new()
+		pm2.size = Vector3(1.0, 2.2, 0.03)
+		pennant.mesh = pm2
+		pennant.material_override = teal if sx < 0.0 else yellow
+		pennant.position = Vector3(mast_x + sx * -0.0 + 1.1 * (-sx), top + 8.4, z1 - 0.3)
+		pennant.rotation = Vector3(0.0, 0.0, PI * 0.5 * sx)
+		root.add_child(pennant)
+	_box(root, Vector3(ORLA_X, top + 5.75, z0 + 0.2), Vector3(9.6, 0.7, 0.5), red)
+	_box(root, Vector3(ORLA_X, top + 5.75, z0 + 0.48), Vector3(8.6, 0.42, 0.06), white)
+	for k: int in range(9):
+		var wx: float = ORLA_X - 4.0 + k * 1.0
+		_box(root, Vector3(wx, top + 5.75, z0 + 0.53), Vector3(0.36, 0.18, 0.05), [teal, yellow, red][k % 3])
+	for k: int in range(12):
+		_box(root, Vector3(ORLA_X - 4.4 + k * 0.8, top + 5.3, z0 + 0.48), Vector3(0.14, 0.14, 0.14), lamp)
+	# Floreiras nas pontas da entrada.
+	for fx: float in [ORLA_X - 5.2, ORLA_X + 5.2]:
+		_box(root, Vector3(fx, top + 0.3, z0 + 0.5), Vector3(1.6, 0.6, 0.7), wood_dark)
+		for k: int in range(4):
+			_box(root, Vector3(fx - 0.55 + k * 0.37, top + 0.68, z0 + 0.5), Vector3(0.26, 0.22, 0.26), [red, yellow, _mat(Color(0.95, 0.55, 0.75), 1.0), white][k])
+	# Luz quente de verdade no deck à noite (2 luzes, apagadas de dia).
+	for lp: Vector3 in [Vector3(ORLA_X - 3.5, top + 4.2, (z0 + z1) * 0.5), Vector3(ORLA_X + 4.0, top + 4.2, (z0 + z1) * 0.5)]:
+		var omni := OmniLight3D.new()
+		omni.light_color = Color(1.0, 0.74, 0.45)
+		omni.omni_range = 11.0
+		omni.light_energy = 0.0
+		omni.shadow_enabled = false
+		omni.position = lp
+		root.add_child(omni)
+		if is_instance_valid(_sky) and _sky.has_method("register_mood_light"):
+			_sky.call("register_mood_light", omni, 0.0, 1.8)
+	_build_boardwalk(root, z1, wood, wood_dark, white, lamp, red, yellow, teal)
+	_merge_boxes(root)
+
+
+## Passarela do mirante até a praia: tábuas seguindo o morro, pilares, corrimão de corda e lampiões.
+func _build_boardwalk(root: Node3D, start_z: float, wood: Material, wood_dark: Material, white: Material, lamp: Material, red: Material, yellow: Material, teal: Material) -> void:
+	var end_z: float = coast_z(ORLA_X) - 7.0
+	var step: float = 2.0
+	var planks: Array = []
+	var posts: Array = []
+	var ropes: Array = []
+	var prev := Vector3(ORLA_X, 0.42, start_z)
+	var z: float = start_z + step
+	var count: int = 0
+	while z <= end_z:
+		var y: float = maxf(height_at(ORLA_X, z), SEA_LEVEL + 0.6) + 0.45
+		y = minf(y, prev.y + 0.4)
+		var cur := Vector3(ORLA_X, y, z)
+		var mid: Vector3 = (prev + cur) * 0.5
+		var pitch: float = atan2(prev.y - cur.y, cur.z - prev.z)
+		var basis := Basis(Vector3.RIGHT, pitch)
+		var length: float = prev.distance_to(cur)
+		planks.append(Transform3D(basis * Basis.from_scale(Vector3(3.0, 0.14, length + 0.05)), mid))
+		for sx: float in [-1.45, 1.45]:
+			ropes.append(Transform3D(basis * Basis.from_scale(Vector3(0.07, 0.07, length + 0.05)), mid + Vector3(sx, 0.95, 0.0)))
+		if count % 2 == 0:
+			var ground: float = height_at(ORLA_X, z)
+			for sx: float in [-1.45, 1.45]:
+				var top_y: float = y + 1.0
+				var h: float = top_y - ground + 0.3
+				posts.append(Transform3D(Basis().scaled(Vector3(0.18, h, 0.18)), Vector3(ORLA_X + sx, ground - 0.3 + h * 0.5, z)))
+		if count % 8 == 4:
+			var side: float = -1.6 if (count / 8) % 2 == 0 else 1.6
+			_box(root, Vector3(ORLA_X + side, y + 1.6, z), Vector3(0.12, 3.2, 0.12), wood_dark)
+			_box(root, Vector3(ORLA_X + side, y + 3.2, z), Vector3(0.36, 0.36, 0.36), lamp)
+			_box(root, Vector3(ORLA_X + side, y + 3.43, z), Vector3(0.5, 0.1, 0.5), wood_dark)
+		prev = cur
+		z += step
+		count += 1
+	_multimesh("OrlaTabuas", _box_mesh(wood), planks, _fill_white(planks.size()))
+	_multimesh("OrlaPilares", _box_mesh(wood_dark), posts, _fill_white(posts.size()))
+	_multimesh("OrlaCorrimao", _box_mesh(_mat(Color(0.86, 0.78, 0.62), 1.0)), ropes, _fill_white(ropes.size()))
+	# Pórtico na areia com bandeirolas e pranchas de surfe encostadas.
+	var gy: float = prev.y
+	var gz: float = prev.z + 1.0
+	for sx: float in [-1.9, 1.9]:
+		_box(root, Vector3(ORLA_X + sx, gy + 1.6, gz), Vector3(0.3, 3.4, 0.3), white)
+	_box(root, Vector3(ORLA_X, gy + 3.35, gz), Vector3(4.6, 0.4, 0.4), red)
+	_box(root, Vector3(ORLA_X, gy + 3.6, gz), Vector3(4.8, 0.1, 0.5), white)
+	var board_cols: Array[Material] = [teal, yellow, red]
+	for i: int in range(3):
+		var board := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.22
+		cyl.bottom_radius = 0.22
+		cyl.height = 2.1
+		cyl.radial_segments = 8
+		board.mesh = cyl
+		board.scale = Vector3(1.0, 1.0, 0.25)
+		board.material_override = board_cols[i]
+		board.position = Vector3(ORLA_X + 2.6 + i * 0.5, gy + 0.95, gz - 0.2)
+		board.rotation = Vector3(-0.12, 0.2 * i, -0.18)
+		root.add_child(board)
+
+
+## Junta as caixas soltas de um nó numa malha só (uma superfície por material) para cortar draw calls.
+func _merge_boxes(root: Node3D) -> void:
+	var sts: Dictionary = {}
+	for c: Node in root.get_children():
+		var mi := c as MeshInstance3D
+		if mi == null or not (mi.mesh is BoxMesh) or mi.material_override == null:
+			continue
+		var mat: Material = mi.material_override
+		if not sts.has(mat):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			sts[mat] = st
+		(sts[mat] as SurfaceTool).append_from(mi.mesh, 0, mi.transform)
+		root.remove_child(mi)
+		mi.queue_free()
+	var mesh := ArrayMesh.new()
+	for mat: Variant in sts.keys():
+		(sts[mat] as SurfaceTool).commit(mesh)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, mat as Material)
+	var out := MeshInstance3D.new()
+	out.name = root.name + "Malha"
+	out.mesh = mesh
+	root.add_child(out)
+
+
+func _box_mesh(mat: Material) -> BoxMesh:
+	var bm := BoxMesh.new()
+	var m: StandardMaterial3D = (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+	m.vertex_color_use_as_albedo = true
+	bm.material = m
+	return bm
+
+
+func _fill_white(n: int) -> Array:
+	var cols: Array = []
+	cols.resize(n)
+	cols.fill(Color.WHITE)
+	return cols
+
+
+func _collision(body: StaticBody3D, center: Vector3, size: Vector3) -> void:
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	cs.position = center
+	body.add_child(cs)
 
 
 func _build_lighthouse() -> void:
@@ -1012,6 +1323,8 @@ func _build_houses() -> void:
 		if forest_f(x, z) > 0.4 or (absf(z - AVENUE_Z) < 30.0 and absf(x) < 215.0):
 			continue
 		if x < -95.0 and river_info(x, z).x < 26.0:
+			continue
+		if absf(x - ORLA_X) < 14.0 and z > 100.0:
 			continue
 		if z > coast_z(x) - 34.0:
 			continue
